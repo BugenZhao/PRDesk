@@ -65,6 +65,8 @@ struct ItemListView: View {
     let highlightsSelection: Bool
     /// The filter the rows were last laid out for.
     @State private var settledFilter = ""
+    /// The list (Desk, Parity, Inbox) the rows were last laid out for.
+    @State private var settledMode: AppModel.ListMode?
     /// The list's width, which a held row's preview is sized from.
     @State private var width: CGFloat = 375
 
@@ -126,9 +128,15 @@ struct ItemListView: View {
         .environment(\.defaultMinListHeaderHeight, 0)
         .refreshable { await model.sync() }
         // Rows move to their new places (a Status set, a section folded), except while the
-        // filter is typed: every keystroke would start another move over the last.
-        .animation(model.filterText == settledFilter ? .snappy(duration: 0.25) : nil, value: model.rows)
+        // filter is typed (every keystroke would start another move over the last) and when
+        // another list is chosen: moving one list's sections into another's left a header's
+        // material behind, stretched over a section's rows, until the list was scrolled away.
+        .animation(
+            model.filterText == settledFilter && model.mode == settledMode ? .snappy(duration: 0.25) : nil,
+            value: model.rows
+        )
         .onChange(of: model.filterText) { settledFilter = model.filterText }
+        .onChange(of: model.mode, initial: true) { settledMode = model.mode }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
