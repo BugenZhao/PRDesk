@@ -7,6 +7,8 @@ struct ListPane: View {
     let density: RowDensity
     /// Side by side with the detail, the selected row stays marked.
     let highlightsSelection: Bool
+    /// How wide a held row's preview can be (`DeskLayout.previewMaxWidth`).
+    let previewMaxWidth: CGFloat
     @Binding var showsSettings: Bool
     @FocusState private var isFilterFocused: Bool
     @State private var isSearching = false
@@ -18,7 +20,7 @@ struct ListPane: View {
                 ColumnTitles(density: density, isParity: model.mode == .parity, sort: $model.sort)
                 Divider()
             }
-            ItemListView(density: density, highlightsSelection: highlightsSelection)
+            ItemListView(density: density, highlightsSelection: highlightsSelection, previewMaxWidth: previewMaxWidth)
                 .overlay { emptyState }
         }
         .searchable(text: $model.filterText, isPresented: $isSearching, prompt: "Filter")
@@ -63,12 +65,11 @@ struct ItemListView: View {
     @Environment(AppModel.self) private var model
     let density: RowDensity
     let highlightsSelection: Bool
+    let previewMaxWidth: CGFloat
     /// The filter the rows were last laid out for.
     @State private var settledFilter = ""
     /// The list (Desk, Parity, Inbox) the rows were last laid out for.
     @State private var settledMode: AppModel.ListMode?
-    /// The list's width, which a held row's preview is sized from.
-    @State private var width: CGFloat = 375
 
     struct Group: Identifiable {
         let section: ListSection
@@ -110,7 +111,7 @@ struct ItemListView: View {
                     ForEach(group.entries) { entry in
                         ItemRowButton(
                             entry: entry, density: density, isParity: isParity,
-                            isSelected: selection == entry.selection, previewWidth: previewWidth
+                            isSelected: selection == entry.selection, previewMaxWidth: previewMaxWidth
                         )
                     }
                 } header: {
@@ -137,14 +138,6 @@ struct ItemListView: View {
         )
         .onChange(of: model.filterText) { settledFilter = model.filterText }
         .onChange(of: model.mode, initial: true) { settledMode = model.mode }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-    }
-
-    /// A held row's preview: within what the system gives a preview (`ItemPreview`), never wider
-    /// than reads well. The system keeps a preview centered on its row and inside the window's
-    /// margins, which an iPad's are wide: measured beside the detail, 117 pt less than the list.
-    private var previewWidth: CGFloat {
-        min(highlightsSelection ? max(width - 120, 300) : width - 34, 440)
     }
 }
 
@@ -195,7 +188,7 @@ private struct ItemRowButton: View {
     let density: RowDensity
     let isParity: Bool
     let isSelected: Bool
-    let previewWidth: CGFloat
+    let previewMaxWidth: CGFloat
 
     var body: some View {
         let row = entry.row
@@ -232,7 +225,7 @@ private struct ItemRowButton: View {
         .contextMenu {
             ItemMenu(item: row.item, model: model)
         } preview: {
-            ItemPreview(row: row, model: model, width: previewWidth)
+            ItemPreview(row: row, model: model, maxWidth: previewMaxWidth)
         }
     }
 

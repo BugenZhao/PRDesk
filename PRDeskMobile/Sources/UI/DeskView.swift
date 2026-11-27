@@ -70,7 +70,10 @@ struct DeskView: View {
         Group {
             if layout.isMeasured {
                 NavigationSplitView(columnVisibility: columnVisibility, preferredCompactColumn: compactColumn(layout)) {
-                    ListPane(density: layout.density, highlightsSelection: !layout.isListPage, showsSettings: $showsSettings)
+                    ListPane(
+                        density: layout.density, highlightsSelection: !layout.isListPage,
+                        previewMaxWidth: layout.previewMaxWidth, showsSettings: $showsSettings
+                    )
                         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
                         .navigationSplitViewColumnWidth(min: 400, ideal: 460, max: 480)
                         .navigationBarTitleDisplayMode(.inline)

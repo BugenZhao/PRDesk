@@ -45,6 +45,14 @@ struct DeskLayout: Equatable {
     /// The list is a sidebar that floats over the detail rather than standing beside it.
     var listFloats: Bool { !isListPage && !isWide }
 
+    /// The widest a held row's preview can be shown at its own size (`ItemPreview`): measured
+    /// (iOS 27.2), the system's limit is 343 pt in a window that isn't compact, whatever the
+    /// list's width (beside the detail, over it, or the whole window wide), and the window's
+    /// width less 16.5 pt a side in a compact one (369 pt on a 402 pt phone).
+    var previewMaxWidth: CGFloat {
+        isCompact ? width - 34 : 342
+    }
+
     var density: RowDensity {
         RowDensity(listWidth: listWidth > 0 ? listWidth : (isListPage ? width : 460), prefersTwoLines: prefersTwoLines)
     }
