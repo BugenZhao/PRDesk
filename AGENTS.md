@@ -384,6 +384,14 @@ are used off the main actor); no glass on content (cards, chips, rows).
   horizontal scroll view's pan under the finger once that pan begins, even one at its start with
   bounces off, or made to wait on an edge recognizer of our own. The detail's pager turns its pan
   off for a touch that lands at the window's edge on its first page (`FirstPageEdgeYield`).
+- A context menu's preview (`contextMenu(menuItems:preview:)`) is shown at its own size only up
+  to the system's limit (iOS 27.2: 343 pt wide on an iPad wherever the list is, the window less
+  16.5 pt a side on a phone). Past it UIKit shrinks the frame by one factor while SwiftUI lays the
+  view out in the smaller frame, cut at every side: `ItemPreview` keeps within
+  `DeskLayout.previewMaxWidth` and scales itself down if it is still given less.
+- Animating the list's rows (`.animation(value: model.rows)`) when another list (tab) is chosen
+  left a section header's material behind, stretched over a section's rows, once the list was
+  scrolled back to its top: the change of list isn't animated.
 - A view whose body reads the detail's tab re-makes its toolbar items when the tab changes, which
   cuts the segments' animation short: `DetailPane.body` leaves the tab to `ActivePage`,
   `DetailTabs` and `DetailPager`.
