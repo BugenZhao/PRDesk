@@ -132,10 +132,11 @@ struct ItemListView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
-    /// A held row's preview: a little inside the list on a phone, a little past it beside the
-    /// detail (a sidebar is narrow for a long title), never wider than reads well.
+    /// A held row's preview: within what the system gives a preview (`ItemPreview`), never wider
+    /// than reads well. The system keeps a preview centered on its row and inside the window's
+    /// margins, which an iPad's are wide: measured beside the detail, 117 pt less than the list.
     private var previewWidth: CGFloat {
-        min(max(width - 24, 340), 440)
+        min(highlightsSelection ? max(width - 120, 300) : width - 34, 440)
     }
 }
 
