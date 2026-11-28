@@ -390,8 +390,9 @@ are used off the main actor); no glass on content (cards, chips, rows).
   view out in the smaller frame, cut at every side: `ItemPreview` keeps within
   `DeskLayout.previewMaxWidth` and scales itself down if it is still given less.
 - Animating the list's rows (`.animation(value: model.rows)`) when another list (tab) is chosen
-  left a section header's material behind, stretched over a section's rows, once the list was
-  scrolled back to its top: the change of list isn't animated.
+  left a pinned section header's blur stretched over a section's rows, once the list was
+  scrolled back to its top (the list's own blur: it did so with no background of ours on the
+  header): the change of list isn't animated.
 - A view whose body reads the detail's tab re-makes its toolbar items when the tab changes, which
   cuts the segments' animation short: `DetailPane.body` leaves the tab to `ActivePage`,
   `DetailTabs` and `DetailPager`.

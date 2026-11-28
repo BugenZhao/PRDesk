@@ -130,8 +130,9 @@ struct ItemListView: View {
         .refreshable { await model.sync() }
         // Rows move to their new places (a Status set, a section folded), except while the
         // filter is typed (every keystroke would start another move over the last) and when
-        // another list is chosen: moving one list's sections into another's left a header's
-        // material behind, stretched over a section's rows, until the list was scrolled away.
+        // another list is chosen: moving one list's sections into another's left a pinned
+        // header's blur (the system's own) stretched over a section's rows, until the list was
+        // scrolled away.
         .animation(
             model.filterText == settledFilter && model.mode == settledMode ? .snappy(duration: 0.25) : nil,
             value: model.rows
@@ -141,9 +142,8 @@ struct ItemListView: View {
     }
 }
 
-/// A section's title and count; tapping folds it. A band of plain material from edge to edge
-/// (glass glints as rows pass, which tires the eye): pinned at the list's top, rows show dimly
-/// under it.
+/// A section's title and count; tapping folds it. No ground of its own: pinned at the list's
+/// top, the list puts it in the bar's blur, rows passing dimly under both.
 private struct SectionHeader: View {
     @Environment(AppModel.self) private var model
     let group: ItemListView.Group
@@ -173,7 +173,6 @@ private struct SectionHeader: View {
             .padding(.horizontal, 10)
             .frame(height: 30)
             .contentShape(Rectangle())
-            .background(.regularMaterial)
         }
         .buttonStyle(.plain)
         .listRowInsets(EdgeInsets())
