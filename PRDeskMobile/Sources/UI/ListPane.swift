@@ -119,10 +119,8 @@ struct ItemListView: View {
                 }
             }
         }
+        // The list's own ground: a sidebar's tinted gray beside the detail, white as a page.
         .listStyle(.plain)
-        // The desk's own ground rather than a sidebar's gray: the rows' tints are read against it.
-        .scrollContentBackground(.hidden)
-        .background(Color(uiColor: .systemBackground))
         .listSectionSpacing(0)
         .contentMargins(.top, 0, for: .scrollContent)
         .environment(\.defaultMinListRowHeight, 0)
@@ -142,8 +140,9 @@ struct ItemListView: View {
     }
 }
 
-/// A section's title and count; tapping folds it. No ground of its own: pinned at the list's
-/// top, the list puts it in the bar's blur, rows passing dimly under both.
+/// A section's title and count; tapping folds it. A faint fill of the system's own, over the
+/// list's ground (a sidebar's glass, or white as a page), sets it apart from the rows; pinned at
+/// the list's top, the list puts it in the bar's blur.
 private struct SectionHeader: View {
     @Environment(AppModel.self) private var model
     let group: ItemListView.Group
@@ -173,6 +172,7 @@ private struct SectionHeader: View {
             .padding(.horizontal, 10)
             .frame(height: 30)
             .contentShape(Rectangle())
+            .background(Color(uiColor: .quaternarySystemFill))
         }
         .buttonStyle(.plain)
         .listRowInsets(EdgeInsets())
