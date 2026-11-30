@@ -356,6 +356,8 @@ private struct ItemRowButton: View {
         } else if model.isChoosing {
             model.toggleChosen(entry.selection)
         } else {
+            // Picked while its detail is still leaving: it comes back.
+            model.stayInDetail()
             model.selection = entry.selection
         }
     }

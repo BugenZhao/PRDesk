@@ -86,6 +86,7 @@ struct DeskView: View {
                         pages: pages, showsLinks: !layout.isMeasured || layout.width >= 500,
                         showsWrites: !(layout.listFloats && isListShown(layout))
                     )
+                    .onDisappear { model.detailLeft() }
                 }
                 // The split view goes by the size class: told the width is compact, it is the
                 // one column a phone has, with the list the whole window wide (the table).
@@ -110,7 +111,7 @@ struct DeskView: View {
         // The filter is the list's: asked for by key while the list is away, it comes back.
         .onChange(of: model.filterFocusRequest) {
             if layout.isListPage {
-                model.selection = nil
+                closeDetail(layout)
             } else {
                 withAnimation { setListShown(true, layout) }
             }
@@ -128,7 +129,11 @@ struct DeskView: View {
         .onChange(of: model.awaitsRestoredSelection) { showChosenColumns() }
         // The window is arranged another way (turned, resized), or the app is back in front:
         // the system has had its say about the columns, and the viewer's choice goes back in.
-        .onChange(of: arrangement, initial: true) { settle() }
+        .onChange(of: arrangement, initial: true) {
+            // No longer one column, or another: a detail on its way off is off.
+            model.detailLeft()
+            settle()
+        }
         .onChange(of: scenePhase) { old, new in
             // On its way back in front: the columns as the viewer left them, before the first frame.
             if old == .background, new == .inactive { showChosenColumns() }
@@ -136,7 +141,8 @@ struct DeskView: View {
         }
         .focusedSceneValue(\.deskActions, DeskActions(
             toggleList: { withAnimation { setListShown(!isListShown(layout), layout) } },
-            toggleTable: { setTable(!layout.isTable, layout) }
+            toggleTable: { setTable(!layout.isTable, layout) },
+            closeDetail: { closeDetail(layout) }
         ))
         .onChange(of: undoManager.map(ObjectIdentifier.init), initial: true) {
             if let undoManager { model.use(undoManager) }
@@ -217,6 +223,8 @@ struct DeskView: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(500))
             showChosenColumns()
+            // Should it have gone off unseen (the app was put away meanwhile).
+            if layout.isListPage, UISplitViewController.desk?.showsListAlone == true { model.detailLeft() }
             // By the split view itself: the detail's `onAppear` comes as the app starts too, with
             // the list on top, and the width renewed then is the list gone narrow and back.
             if layout.isTable, model.selection == nil, let split = UISplitViewController.desk, !split.showsListAlone {
@@ -244,13 +252,24 @@ struct DeskView: View {
         }
     }
 
-    /// In one column, the detail is on top while there is a selection; going back drops it.
+    /// Closes the detail: in one column it goes off the list, beside the list it goes empty.
+    private func closeDetail(_ layout: DeskLayout) {
+        if layout.isListPage { model.leaveDetail() } else { model.selection = nil }
+        // Nothing to go off: the detail never came on.
+        if UISplitViewController.desk?.showsListAlone == true { model.detailLeft() }
+    }
+
+    /// In one column, the detail is on top while there is a selection; going back drops it, once
+    /// the detail is off (the split view writes this as it starts to go).
     /// Only there: as a sidebar the list isn't a column to go back to, and what the split view
     /// writes then (it does, after having been one column) must not cost the selection.
     private func compactColumn(_ layout: DeskLayout) -> Binding<NavigationSplitViewColumn> {
         Binding(
-            get: { model.selection == nil ? .sidebar : .detail },
-            set: { if $0 == .sidebar, layout.isListPage { model.selection = nil } }
+            get: { model.selection == nil || model.isLeavingDetail ? .sidebar : .detail },
+            set: { column in
+                guard layout.isListPage else { return }
+                if column == .sidebar { model.leaveDetail() } else { model.stayInDetail() }
+            }
         )
     }
 
@@ -326,6 +345,8 @@ struct DeskActions {
     var toggleList: () -> Void
     /// The list as a table the whole window wide, or back as the sidebar.
     var toggleTable: () -> Void
+    /// Nothing selected: the list alone in one column, an empty detail beside it.
+    var closeDetail: () -> Void
 }
 
 extension FocusedValues {

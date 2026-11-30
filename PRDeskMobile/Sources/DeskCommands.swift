@@ -50,7 +50,7 @@ struct DeskCommands: Commands {
                 .keyboardShortcut("k", modifiers: [])
             // Out of choosing first, the open item staying.
             Button("Deselect") {
-                if model.isChoosing { model.stopChoosing() } else { model.selection = nil }
+                if model.isChoosing { model.stopChoosing() } else { desk?.closeDetail() }
             }
             .keyboardShortcut(.escape, modifiers: [])
             .disabled(!model.hasSelection && !model.isChoosing)

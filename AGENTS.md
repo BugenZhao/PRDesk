@@ -233,6 +233,11 @@ are used off the main actor); no glass on content (cards, chips, rows).
   the split view itself (`showsListAlone`): the detail's `onAppear` comes as the app starts too,
   with the list on top, and taken for the detail showing it had `settle` renew the compact width
   (the list went wide, narrow, wide at every start).
+- Going back in one column, the split view writes `preferredCompactColumn = .sidebar` as the pop
+  starts, 0.7 s before the detail is off: the selection dropped then, the pane went to its
+  placeholder and that slid away. The write sets `isLeavingDetail` (which the column follows) and
+  the selection goes with the detail's `onDisappear`; another row picked, or the same one,
+  meanwhile keeps it. Close a detail with `DeskView.closeDetail`, not by setting the selection.
 - The detail's bar title is a view of our own in `ToolbarItem(placement: .title)`, which the
   system keeps between the bar's buttons (a `principal` item took the width it liked, over them).
   The bar centers it at the width it asks for, so it asks for more than any bar has

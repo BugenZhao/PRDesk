@@ -106,6 +106,19 @@ final class AppModel {
         }
     }
 
+    /// In one column (iOS): the selected item's detail is on its way off the list. The selection
+    /// stays until it is off, so what leaves is the item, not the pane with nothing selected.
+    /// Another item selected meanwhile, it is over.
+    private(set) var isLeavingDetail = false
+
+    func leaveDetail() { if selection != nil { isLeavingDetail = true } }
+
+    /// The detail stays after all (a swipe back let go of, its row picked again).
+    func stayInDetail() { if isLeavingDetail { isLeavingDetail = false } }
+
+    /// The detail is off the list.
+    func detailLeft() { if isLeavingDetail { selection = nil } }
+
     // MARK: Choosing
 
     /// The iPad and the iPhone choose several items apart from the one that is open (the Mac
@@ -2115,6 +2128,7 @@ final class AppModel {
 
     private func selectionChanged(from old: TableSelection?) {
         guard selection?.itemID != old?.itemID else { return }
+        if isLeavingDetail { isLeavingDetail = false }
         recordHistory(from: old)
         if let linkedComment, selectedItem?.repoNumber != linkedComment.key { self.linkedComment = nil }
         if let checksShownFor, selectedItem?.repoNumber != checksShownFor { self.checksShownFor = nil }
