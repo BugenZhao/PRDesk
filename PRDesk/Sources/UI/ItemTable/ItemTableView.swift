@@ -930,6 +930,16 @@ final class ItemNSTableView: NSTableView {
         return text.flatMap { ItemLink($0) }
     }
 
+    /// The list of a window, for ⌘V and the list's keys while the focus is elsewhere in it.
+    static func list(in window: NSWindow?) -> ItemNSTableView? {
+        window?.contentView?.firstDescendant(of: ItemNSTableView.self)
+    }
+
+    /// Whether ⌘V in a window would open a link in its list.
+    static func canPaste(in window: NSWindow?) -> Bool {
+        link(on: .general) != nil && list(in: window) != nil
+    }
+
     override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
         guard let manager = listUndoManager else { return super.validateUserInterfaceItem(item) }
         switch item.action {
@@ -1049,4 +1059,26 @@ final class ItemRowView: NSTableRowView {
 extension Notification.Name {
     /// Asks the item table to put its columns back in their first order and widths.
     static let resetItemTableColumns = Notification.Name("PRDeskResetItemTableColumns")
+}
+
+private extension NSView {
+    func firstDescendant<View: NSView>(of type: View.Type) -> View? {
+        for subview in subviews {
+            if let match = subview as? View ?? subview.firstDescendant(of: type) { return match }
+        }
+        return nil
+    }
+}
+
+/// ⌘V with nothing in the window focused, as after the page that had the focus gave way to
+/// another: the app's delegate is the last to be asked for an action.
+extension PushDelegate: @MainActor NSUserInterfaceValidations {
+    @objc func paste(_ sender: Any?) {
+        ItemNSTableView.list(in: NSApp.keyWindow)?.paste(sender)
+    }
+
+    func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        guard item.action == #selector(paste(_:)) else { return true }
+        return ItemNSTableView.canPaste(in: NSApp.keyWindow)
+    }
 }

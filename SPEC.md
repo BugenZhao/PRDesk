@@ -463,7 +463,7 @@ well
 | `⌥⌘1` / `⌥⌘2` | Switch a PR's detail to Conversation / Commits |
 | `⌘B` | Show / hide the detail pane (kept across relaunches) |
 | `⌃⌥⌘D` | Global: open the issue / PR of Yab's current tab in the desk (§6, back to the desk from the browser) |
-| `⌘V` | With the list focused, open the issue / PR the link on the clipboard points to |
+| `⌘V` | Outside text fields (in the list or the detail pages, or with nothing focused), open the issue / PR the link on the clipboard points to |
 | `⌥↑` / `⌥↓` | Move along the selected PR's stack to the next level (toward the base / the top, §6) |
 
 A row's context menu has the commands that take an item, each with its key beside it, in groups:
@@ -685,7 +685,7 @@ the iPad to read rather than work out again (§9, Badges).
   and `/checks` opens the checks popover; `#issuecomment-…`, `#discussion_r…`, `#pullrequestreview-…` and the like scroll
   to that comment once it appears in the conversation (if the cache doesn't have it yet, once the
   live detail arrives). If the tab isn't an issue / PR of these two repositories, an alert says so.
-  Without Yab: `⌘V` to paste a link with the list focused, dropping a link on the list, or typing a
+  Without Yab: `⌘V` to paste a link outside text fields, dropping a link on the list, or typing a
   link in the filter field and pressing `↩` does the same; `#123` in the filter field is fetched on
   `↩` only when nothing in the list matches, otherwise `↩` goes back to the list as usual
 - **Back / forward**: ⌘[ / ⌘] (and the mouse's side buttons) move between items that were

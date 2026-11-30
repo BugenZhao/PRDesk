@@ -64,12 +64,23 @@ final class DocumentWebView: WKWebView {
     override func keyDown(with event: NSEvent) {
         if event.modifierFlags.intersection([.command, .control]).isEmpty,
            event.charactersIgnoringModifiers != "\u{1b}",
-           let table = window?.contentView?.firstDescendant(of: ItemNSTableView.self),
+           let table = ItemNSTableView.list(in: window),
            table.keyHandler?(event) == true
         {
             return
         }
         super.keyDown(with: event)
+    }
+
+    /// Edit > Paste (⌘V) opens a copied link, as in the list: there is nothing to paste into here.
+    /// WebKit's own method isn't in its headers, so this overrides it by its selector.
+    @objc(paste:) func paste(_ sender: Any?) {
+        ItemNSTableView.list(in: window)?.paste(sender)
+    }
+
+    override func validateUserInterfaceItem(_ item: any NSValidatedUserInterfaceItem) -> Bool {
+        guard item.action == #selector(paste(_:)) else { return super.validateUserInterfaceItem(item) }
+        return ItemNSTableView.canPaste(in: window)
     }
 
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
@@ -88,15 +99,6 @@ final class DocumentWebView: WKWebView {
             if item.isSeparatorItem, previousWasSeparator { menu.removeItem(item) } else { previousWasSeparator = item.isSeparatorItem }
         }
         if let last = menu.items.last, last.isSeparatorItem { menu.removeItem(last) }
-    }
-}
-
-private extension NSView {
-    func firstDescendant<View: NSView>(of type: View.Type) -> View? {
-        for subview in subviews {
-            if let match = subview as? View ?? subview.firstDescendant(of: type) { return match }
-        }
-        return nil
     }
 }
 
