@@ -420,7 +420,8 @@ private struct ColumnTitles: View {
                     title("Link", nil, width: widths.link, alignment: .leading)
                 }
             } else if density.showsAuthorName {
-                Reveal(part: \.showsAuthorName, floor: widths.avatar) {
+                // Over the picture alone there is no title.
+                Reveal(part: \.showsAuthorName, floor: widths.avatar, fades: true) {
                     title("Author", .author, width: widths.author, alignment: .leading)
                 }
             } else {
@@ -431,13 +432,13 @@ private struct ColumnTitles: View {
             HStack(spacing: 0) {
                 title("CI", .ci, width: widths.ci, alignment: .center)
                 if density.showsSize {
-                    Reveal(part: \.showsSize, anchor: .trailing) {
-                        title("Size", .size, width: widths.size, alignment: .trailing).padding(.leading, RowColumns.spacing)
+                    Reveal(part: \.showsSize, gap: RowColumns.spacing, anchor: .trailing) {
+                        title("Size", .size, width: widths.size, alignment: .trailing)
                     }
                 }
                 if density.showsAge {
-                    Reveal(part: \.showsAge, anchor: .trailing) {
-                        title("Age", .age, width: widths.updated, alignment: .trailing).padding(.leading, RowColumns.spacing)
+                    Reveal(part: \.showsAge, gap: RowColumns.spacing, anchor: .trailing) {
+                        title("Age", .age, width: widths.updated, alignment: .trailing)
                     }
                 }
             }

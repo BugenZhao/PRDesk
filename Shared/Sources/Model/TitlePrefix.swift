@@ -74,12 +74,14 @@ extension TitlePrefix {
         return tag
     }
 
+    private static var bracketed: Regex<(Substring, Substring)> { /\[([^\]\n]+)\]/ }
+
     /// The prefix with its tags shortened, e.g. "[Rust Frontend][Bugfix] " → "[RF][Fix] " and
     /// "fix(rust): " → "fix: "; nil when that saves nothing.
     static func abbreviate(_ prefix: Substring) -> String? {
         let short: String
         if prefix.hasPrefix("[") {
-            let tags = prefix.matches(of: /\[([^\]\n]+)\]/).map { "[\(abbreviate(tag: $0.1))]" }
+            let tags = prefix.matches(of: bracketed).map { "[\(abbreviate(tag: $0.1))]" }
             short = tags.joined() + " "
         } else if let match = prefix.prefixMatch(of: /([A-Za-z][\w .\/-]*?)(?:\([^)\n]*\))?!?:\s+/) {
             short = abbreviate(tag: match.1) + ": "
@@ -87,5 +89,30 @@ extension TitlePrefix {
             return nil
         }
         return short.count < prefix.count ? short : nil
+    }
+
+    /// A tag as it is and as it is shortened: the same where it has no shorter form, and nothing
+    /// in short for what the short forms leave out.
+    struct TagForms: Equatable {
+        let short: String
+        let full: String
+    }
+
+    /// The title's tags one by one, and the rest of it with the space before: for one form going
+    /// over into the other. Nil where the short form saves nothing.
+    static func tagForms(_ title: String) -> (tags: [TagForms], rest: String)? {
+        let (prefix, rest) = split(title)
+        guard let short = abbreviate(prefix)?.trimmingCharacters(in: .whitespaces) else { return nil }
+        let full = prefix.trimmingCharacters(in: .whitespaces)
+        var tags = full.matches(of: bracketed).map { TagForms(short: "[\(abbreviate(tag: $0.1))]", full: String($0.0)) }
+        let joined = tags.map(\.full).joined()
+        if tags.isEmpty || !full.hasPrefix(joined) {
+            // Not in brackets ("fix(rust): "), or with spaces between them, which the short form drops.
+            tags = [TagForms(short: short, full: full)]
+        } else if full != joined {
+            // The colon after an issue template's tags.
+            tags.append(TagForms(short: "", full: String(full.dropFirst(joined.count))))
+        }
+        return (tags, " " + rest)
     }
 }

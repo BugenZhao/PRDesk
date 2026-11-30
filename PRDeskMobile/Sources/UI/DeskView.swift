@@ -39,12 +39,7 @@ struct DeskView: View {
     @State private var width: CGFloat = 0
     /// Where the desk begins in the window (below the status bar, on a phone).
     @State private var origin = CGPoint.zero
-    /// The list's own width, which as a sidebar the split view decides, as far as the rows go by it.
-    @State private var listWidth: CGFloat = 0
-    /// The same as it is just now, also while the list moves between widths, and as it last was
-    /// as a sidebar: read by no view, so a step passed on the way makes nothing anew.
-    @State private var measured = MeasuredWidth()
-    @State private var rowMove = RowMove()
+    @State private var listWidth = ListWidth()
     @State private var pages = DetailPages()
     @State private var showsSettings = false
     /// The menu a detail page asked for.
@@ -52,7 +47,7 @@ struct DeskView: View {
 
     private var layout: DeskLayout {
         DeskLayout(
-            width: width, listWidth: listWidth, isCompact: sizeClass == .compact,
+            width: width, listWidth: listWidth.step, isCompact: sizeClass == .compact,
             prefersTable: width >= DeskLayout.wideMinWidth ? tableWhenWide : tableWhenNarrow,
             prefersTwoLines: rowLines == .two
         )
@@ -74,15 +69,12 @@ struct DeskView: View {
             if layout.isMeasured {
                 NavigationSplitView(columnVisibility: columnVisibility, preferredCompactColumn: compactColumn(layout)) {
                     ListPane(
-                        density: rowMove.density ?? layout.density, highlightsSelection: !layout.isListPage,
+                        density: layout.density, highlightsSelection: !layout.isListPage,
                         previewMaxWidth: layout.previewMaxWidth, showsWrites: layout.isListPage || layout.listFloats,
                         searchTakesBar: !layout.isCompact, showsSettings: $showsSettings
                     )
-                        .onGeometryChange(for: CGFloat.self) { RowDensity.step($0.size.width) } action: { width in
-                            measured.list = width
-                            guard !rowMove.isMoving else { return }
-                            listWidth = width
-                            if !layout.isListPage { measured.sidebar = width }
+                        .onGeometryChange(for: CGFloat.self) { RowDensity.step($0.size.width) } action: {
+                            listWidth.measure($0, isSidebar: !layout.isListPage)
                         }
                         .navigationSplitViewColumnWidth(min: 400, ideal: 460, max: 480)
                         .navigationBarTitleDisplayMode(.inline)
@@ -97,7 +89,7 @@ struct DeskView: View {
                 }
                 // The split view goes by the size class: told the width is compact, it is the
                 // one column a phone has, with the list the whole window wide (the table).
-                .environment(rowMove)
+                .environment(listWidth)
                 .environment(\.horizontalSizeClass, layout.isTable && !renewsCompact ? .compact : sizeClass)
             } else {
                 Color.clear
@@ -148,10 +140,6 @@ struct DeskView: View {
         ))
         .onChange(of: undoManager.map(ObjectIdentifier.init), initial: true) {
             if let undoManager { model.use(undoManager) }
-        }
-        // Where the list ended up, should that be another width than was made ready for.
-        .onChange(of: rowMove.isMoving) { _, isMoving in
-            if !isMoving, measured.list > 0 { listWidth = measured.list }
         }
         .onAppear {
             // Start WebKit ahead of the first selection, and open the repository's own links here.
@@ -240,12 +228,8 @@ struct DeskView: View {
     /// top (the detail is pushed over it only for a selection), as a sidebar it is out.
     private func setTable(_ isTable: Bool, _ layout: DeskLayout) {
         guard !layout.isCompact else { return }
-        // The rows' steps at either end: the width is the window's as a table, as a sidebar what
-        // the split view gave it last.
-        let from = layout.density
-        let end = isTable ? RowDensity.step(layout.width) : measured.sidebar
-        ListTransition.run(rowMove, from: from, to: RowDensity(listWidth: end, prefersTwoLines: from.prefersTwoLines)) {
-            listWidth = end
+        // The width it ends at: the window's as a table, what the split view gave it last as a sidebar.
+        ListTransition.run(listWidth, to: isTable ? RowDensity.step(layout.width) : listWidth.sidebarStep) {
             if layout.isWide { tableWhenWide = isTable } else { tableWhenNarrow = isTable }
             if isTable {
                 model.selection = nil
@@ -330,13 +314,6 @@ struct DeskView: View {
         ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItem(placement: .bottomBar) { ChosenMoreMenu() }
     }
-}
-
-/// Widths of the list, as steps (`RowDensity.step`).
-@MainActor
-private final class MeasuredWidth {
-    var list: CGFloat = 0
-    var sidebar = RowDensity.step(460)
 }
 
 /// What the menu bar's commands ask of the desk's window, whose layout only it knows.
