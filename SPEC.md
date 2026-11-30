@@ -481,7 +481,7 @@ frontend): **AMD**, **Intel**, **IBM**, **Hugging Face**, **Mistral AI**, **Meta
 **DaoCloud**, **Huawei**, **Microsoft**, **Alibaba**, **Ant Group**, **ByteDance**, **Moonshot AI**,
 **Arm**, **Samsung**, **EmbeddedLLM**, **Cohere**, and the companies of the people met most often in
 the threads the viewer took part in: **Amazon**, **Baseten**, **DigitalOcean**, **Tencent**,
-**CoreWeave**; and **llm-d**, a project several of those companies run
+**CoreWeave**, **Prime Intellect**, **Canva**; and **llm-d**, a project several of those companies run
 together, which doesn't stand in for anyone's employer. Projects come before companies: vLLM, then
 llm-d, then the employer (e.g. llm-d then Red Hat). The icons are bundled in the app, never fetched, and are
 transparent graphic marks without text where possible: vLLM, Inferact, NVIDIA, AMD (the arrow),
@@ -490,8 +490,9 @@ mostly come from Simple Icons (AMD and Moonshot white in dark mode), as do Amazo
 in dark mode) and DigitalOcean; Cohere's and Tencent's from Lobe Icons (MIT, Cohere's dark green and
 Tencent's blue lightened in dark mode); the GitHub org avatars of Red
 Hat, Google, Hugging Face, Microsoft and ByteDance are transparent marks themselves, bundled as
-128 px PNGs, and Baseten's (its glyph, cut from the green square, white in dark mode) and
-CoreWeave's (cut to its circle) are made transparent; text-only logos (Intel, IBM, Arm, Samsung, EmbeddedLLM) are drawn as small squares in
+128 px PNGs, and Baseten's (its glyph, cut from the green square, white in dark mode),
+CoreWeave's (cut to its circle) and Prime Intellect's (black, white in dark mode) are made
+transparent; text-only logos (Intel, IBM, Arm, Samsung, EmbeddedLLM, Canva) are drawn as small squares in
 the brand color with an abbreviation; llm-d's is the hexagon mark from its website's logo
 (Apache-2.0, with its own dark variant). vLLM also has a lower, gray tier (the logo desaturated) for
 members of the `vllm-project` org and repository collaborators (triage permission or above) who

@@ -2,13 +2,14 @@ import Foundation
 
 /// Affiliations shown as badges next to author names, projects before employers: vLLM itself and
 /// llm-d, then the companies whose people do most of the work in the repository (picked from the
-/// top contributors over half a year, overall and in the Rust frontend), in roughly that order.
+/// top contributors over half a year, overall and in the Rust frontend), in roughly that order,
+/// and those met since then.
 enum Org: String, CaseIterable, Codable, Sendable, Identifiable {
     case vllm, llmd
     case inferact, redhat, nvidia
     case amd, intel, ibm, huggingface, mistral, meta, google, daocloud, huawei, microsoft
     case alibaba, antgroup, bytedance, moonshot, arm, samsung, embeddedllm, cohere
-    case amazon, baseten, digitalocean, tencent, coreweave
+    case amazon, baseten, digitalocean, tencent, coreweave, primeintellect, canva
 
     var id: String { rawValue }
 
@@ -181,6 +182,13 @@ enum Org: String, CaseIterable, Codable, Sendable, Identifiable {
             Profile(displayName: "CoreWeave", shortLabel: "CW", filterNames: ["coreweave"], githubOrgs: ["coreweave"],
                     companyPatterns: ["coreweave"], emailDomains: ["coreweave.com"], loginSuffixes: ["-coreweave"],
                     logoAsset: "org-coreweave")
+        case .primeintellect:
+            Profile(displayName: "Prime Intellect", shortLabel: "PI", filterNames: ["primeintellect", "prime"],
+                    githubOrgs: ["PrimeIntellect-ai"], companyPatterns: ["prime intellect", "primeintellect"],
+                    emailDomains: ["primeintellect.ai"], logoAsset: "org-primeintellect")
+        case .canva:
+            Profile(displayName: "Canva", shortLabel: "Ca", filterNames: ["canva"], githubOrgs: ["Canva"],
+                    companyPatterns: ["canva"], emailDomains: ["canva.com"], brandTile: ("C", "7D2AE8"))
         case .llmd:
             Profile(displayName: "llm-d", shortLabel: "ld", filterNames: ["llm-d", "llmd"],
                     githubOrgs: ["llm-d", "llm-d-incubation"], companyPatterns: ["llm d"], logoAsset: "org-llmd")
