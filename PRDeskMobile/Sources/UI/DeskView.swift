@@ -63,6 +63,12 @@ struct DeskView: View {
         return layout.isListPage ? .page : layout.listFloats ? .floating : .beside
     }
 
+    /// The width class the split view is given, which it goes by: told the width is compact, it
+    /// is the one column a phone has, with the list the whole window wide (the table).
+    private func splitWidthClass(_ layout: DeskLayout) -> UserInterfaceSizeClass? {
+        layout.isTable && !renewsCompact ? .compact : sizeClass
+    }
+
     var body: some View {
         let layout = layout
         Group {
@@ -87,10 +93,8 @@ struct DeskView: View {
                         showsWrites: !(layout.listFloats && isListShown(layout))
                     )
                 }
-                // The split view goes by the size class: told the width is compact, it is the
-                // one column a phone has, with the list the whole window wide (the table).
                 .environment(listWidth)
-                .environment(\.horizontalSizeClass, layout.isTable && !renewsCompact ? .compact : sizeClass)
+                .environment(\.horizontalSizeClass, splitWidthClass(layout))
             } else {
                 Color.clear
             }
@@ -276,7 +280,10 @@ struct DeskView: View {
                 ) { setTable(!layout.isTable, layout) }
             }
         }
-        ToolbarItem(placement: .bottomBar) { SyncStatusButton() }
+        // A new view for each of the split view's ways (one column, two), whose bottom bars are two:
+        // its label can be a spinner, so to UIKit it is a custom view, and a bar that had it before
+        // the other one took it doesn't take it back (glass with no symbol).
+        ToolbarItem(placement: .bottomBar) { SyncStatusButton().id(splitWidthClass(layout)) }
         ToolbarSpacer(.flexible, placement: .bottomBar)
         if layout.isCompact {
             DefaultToolbarItem(kind: .search, placement: .bottomBar)

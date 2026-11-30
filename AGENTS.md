@@ -241,6 +241,17 @@ are used off the main actor); no glass on content (cards, chips, rows).
   left this view centered, and a view in `.largeTitle` didn't show at all. The title is always
   there and fades by opacity once the header's own title has scrolled under the bar. The header
   is an overlay clipped at the bar's edge, or it shows through the bar's buttons.
+- A toolbar item whose label is only text or a symbol is a bar button of UIKit's; any other (one
+  that can be a spinner) is a custom view, and one view is in one bar. One column and two have
+  different bottom bars, and going from one to the other the next bar takes the view; the bar of
+  one column, shown again, comes back as it was (the same `ToolbarTAMICAdaptorView`, by the window's
+  `recursiveDescription`) and doesn't take it back: glass with nothing in it. Such an item gets an
+  `id` by the width class the split view is given (`splitWidthClass`), so a new view comes with
+  each change. Seen at every return to the Full-Width List (9 of 10 toggles, the first being the
+  bar's own first), and at starts while those took the compact width away and back.
+- Known, not fixed: where the two ways a device is held have different list widths (the sidebar
+  upright, the Full-Width List on its side), turning it to the one not started in shows no bottom
+  bar at all. It is there again on turning back, or once the compact width is renewed.
 - Going between one column and two (the Full-Width List), the split view changes at once:
   `withAnimation` around it animates nothing. But the list lives through it (the same hosting
   controller, collection view and cells, put into another navigation controller), so
