@@ -343,7 +343,7 @@ enum Stacks {
     }
 }
 
-/// A GitHub stack as the detail query returns it.
+/// A GitHub stack, as the detail of any PR in it last told: stored once for all of them.
 struct PRStack: Codable, Equatable, Sendable {
     struct Entry: Codable, Equatable, Sendable {
         var position: Int
@@ -357,9 +357,40 @@ struct PRStack: Codable, Equatable, Sendable {
         var headRef: String
     }
 
+    /// The most entries the detail query asks for.
+    static let entryLimit = 30
+
+    var repo: String
     var number: Int
     /// Base first.
     var entries: [Entry]
+    var fetchedAt: Date
+
+    func contains(_ number: Int) -> Bool { entries.contains { $0.number == number } }
+
+    /// The stack's members by now: as fetched, and as `items` (the repository's stored PRs) say
+    /// since. Storing a stack writes its members' rows too, so a row that differs is newer.
+    func members(amending items: [Item]) -> [Entry] {
+        let known = Dictionary(items.map { ($0.number, $0) }, uniquingKeysWith: { a, _ in a })
+        var members = entries.compactMap { entry -> Entry? in
+            guard let item = known[entry.number] else { return entry }
+            guard item.stackNumber == number else { return nil }
+            guard item.fetchedAt > fetchedAt else { return entry }
+            return Entry(item, position: item.stackPosition ?? entry.position)
+        }
+        members += items.filter { $0.stackNumber == number && !contains($0.number) }
+            .map { Entry($0, position: $0.stackPosition ?? 0) }
+        return members.sorted { $0.position < $1.position }
+    }
+}
+
+extension PRStack.Entry {
+    init(_ item: Item, position: Int) {
+        self.init(
+            position: position, number: item.number, title: item.title, state: item.state, isDraft: item.isDraft,
+            closedAt: item.closedAt, baseRef: item.baseRef ?? "", headRef: item.headRef ?? ""
+        )
+    }
 }
 
 /// The stack an item is in, as the detail header shows it: its GitHub stack and the PRs based on
@@ -452,10 +483,10 @@ struct StackLadder: Equatable {
     /// Most PRs the ladder gathers by branch.
     private static let limit = 30
 
-    /// The ladder for `item`: its GitHub stack (from the detail, or else its members here), the
-    /// PRs below it by base branch, and the open PRs based on any of their branches, among
-    /// `items`. Nil when the item stands alone.
-    static func of(_ item: Item, stack: PRStack?, items: [Item], upstreamOf: (Item) -> Item?) -> StackLadder? {
+    /// The ladder for `item`: its GitHub stack (of those known, or else its members among
+    /// `items`), the PRs below it by base branch, and the open PRs based on any of their branches,
+    /// among `items`. Nil when the item stands alone.
+    static func of(_ item: Item, stacks: [PRStack], items: [Item], upstreamOf: (Item) -> Item?) -> StackLadder? {
         guard item.kind == .pullRequest else { return nil }
         let local = items.filter { $0.kind == .pullRequest && $0.repo.caseInsensitiveCompare(item.repo) == .orderedSame }
         let byNumber = Dictionary(local.map { ($0.number, $0) }, uniquingKeysWith: { a, _ in a })
@@ -464,29 +495,25 @@ struct StackLadder: Equatable {
             zip(local, Stacks.commitParents(of: local)).compactMap { item, parent in parent.map { (item.number, local[$0].number) } },
             uniquingKeysWith: { a, _ in a }
         )
-        func entry(_ item: Item, position: Int) -> PRStack.Entry {
-            PRStack.Entry(
-                position: position, number: item.number, title: item.title, state: item.state, isDraft: item.isDraft,
-                closedAt: item.closedAt, baseRef: item.baseRef ?? "", headRef: item.headRef ?? ""
-            )
-        }
-
         // The GitHub stack, base first; its members are linked by position, not branch, since a
         // merged member keeps the base branch it had.
         var number: Int?
         var entries: [PRStack.Entry] = []
-        if let stack, stack.entries.count > 1, stack.entries.contains(where: { $0.number == item.number }) {
-            number = stack.number
-            entries = stack.entries
-        } else if stack == nil, let stackNumber = item.stackNumber {
-            let members = local.filter { $0.stackNumber == stackNumber }.sorted { ($0.stackPosition ?? 0) < ($1.stackPosition ?? 0) }
-            if members.count > 1 {
+        let known = stacks.filter { $0.repo.caseInsensitiveCompare(item.repo) == .orderedSame }
+        // A stored PR's row follows the stacks stored since; one only opened from a link doesn't.
+        let stackNumber = byNumber[item.number].map(\.stackNumber)
+            ?? known.first { $0.contains(item.number) }?.number ?? item.stackNumber
+        if let stackNumber {
+            let stack = known.first { $0.number == stackNumber }
+                ?? PRStack(repo: item.repo, number: stackNumber, entries: [], fetchedAt: .distantPast)
+            let members = stack.members(amending: local)
+            if members.count > 1, members.contains(where: { $0.number == item.number }) {
                 number = stackNumber
-                entries = members.map { entry($0, position: $0.stackPosition ?? 0) }
+                entries = members
             }
         }
         let stacked = Set(entries.map(\.number))
-        if entries.isEmpty { entries = [entry(item, position: 0)] }
+        if entries.isEmpty { entries = [PRStack.Entry(item, position: 0)] }
 
         // Down by base branch, or the commits it starts with, from the lowest PR.
         var seen = Set(entries.map(\.number))
@@ -500,7 +527,7 @@ struct StackLadder: Equatable {
             return onCommits[lowest.number].flatMap { seen.contains($0) ? nil : byNumber[$0] }
         }
         while entries.count < limit, let lowest = entries.first, let below = below(lowest) {
-            entries.insert(entry(below, position: 0), at: 0)
+            entries.insert(PRStack.Entry(below, position: 0), at: 0)
             seen.insert(below.number)
         }
         // Up: open PRs based on any branch here or starting with the commits of a PR here, and on
@@ -515,14 +542,14 @@ struct StackLadder: Equatable {
             }
             .sorted { $0.number < $1.number }
             .prefix(limit - entries.count)
-            let added = above.map { entry($0, position: 0) }
+            let added = above.map { PRStack.Entry($0, position: 0) }
             entries += added
             seen.formUnion(above.map(\.number))
             frontier = added
         }
         guard entries.count > 1 else { return nil }
 
-        // Each PR's GitHub stack and place in it: the detail's, or else as last fetched here.
+        // Each PR's GitHub stack and place in it: the one shown, or else as last fetched here.
         let places: [(stack: Int, position: Int)?] = entries.map { entry in
             if let number, stacked.contains(entry.number) { return (number, entry.position) }
             guard let item = byNumber[entry.number], let stack = item.stackNumber, let position = item.stackPosition else { return nil }

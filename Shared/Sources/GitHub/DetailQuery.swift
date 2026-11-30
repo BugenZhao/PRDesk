@@ -56,7 +56,7 @@ enum DetailQuery {
             id bodyHTML bodyText headRefName baseRefName updatedAt \(reactions)
             stack {
               number
-              entries(first: 30) {
+              entries(first: \(PRStack.entryLimit)) {
                 nodes { position pullRequest { number title state isDraft mergedAt closedAt baseRefName headRefName } }
               }
             }
@@ -339,8 +339,8 @@ enum DetailQuery {
         let number: Int
         let entries: Nodes<Entry>
 
-        var stack: PRStack {
-            PRStack(number: number, entries: entries.values.compactMap { entry in
+        func stack(repo: String, fetchedAt: Date) -> PRStack {
+            PRStack(repo: repo, number: number, entries: entries.values.compactMap { entry in
                 entry.pullRequest.map { pr in
                     PRStack.Entry(
                         position: entry.position, number: pr.number, title: pr.title,
@@ -348,7 +348,7 @@ enum DetailQuery {
                         isDraft: pr.isDraft, closedAt: pr.mergedAt ?? pr.closedAt, baseRef: pr.baseRefName, headRef: pr.headRefName
                     )
                 }
-            }.sorted { $0.position < $1.position })
+            }.sorted { $0.position < $1.position }, fetchedAt: fetchedAt)
         }
     }
 
@@ -586,7 +586,8 @@ enum DetailQuery {
 extension SyncEngine {
     /// Fetches the full detail of one item, following timeline pages. A PR's checks are fetched
     /// alongside the timeline rather than after it. The item comes along as the lists see it, and
-    /// is stored if it is already (`AppDatabase.refreshStored`): `nil` if GitHub gave none.
+    /// is stored if it is already (`AppDatabase.refreshStored`): `nil` if GitHub gave none. A PR's
+    /// stack is stored for every PR in it, not with this one's detail.
     func fetchDetail(of item: Item) async throws -> (detail: ItemDetail, item: Item?) {
         let (owner, name) = Self.split(item.repo)
         let number = item.number
@@ -597,6 +598,7 @@ extension SyncEngine {
         var entries: [TimelineEntry] = []
         var first: DetailQuery.Subject?
         var fresh: Item?
+        var fetchedAt = Date()
         var pages = 0
         repeat {
             let response = try await client.query(
@@ -605,7 +607,10 @@ extension SyncEngine {
                 as: DetailQuery.Response.self
             )
             guard let subject = response.repository?.issueOrPullRequest else { throw SyncError.notFound(repo: item.repo, number: number) }
-            if first == nil { fresh = response.repository?.item?.item(fetchedAt: Date()) }
+            if first == nil {
+                fetchedAt = Date()
+                fresh = response.repository?.item?.item(fetchedAt: fetchedAt)
+            }
             first = first ?? subject
             entries += subject.timelineItems.nodes.compactMap { $0?.entry }
             let pageInfo = subject.timelineItems.pageInfo
@@ -619,7 +624,7 @@ extension SyncEngine {
         // Stored only once every part is in: a write is a change of the stored items, which asks
         // for the shown item's detail again while it is older than the item, so a fetch that
         // stored and then failed would be asked for again at once, and fail again, for good.
-        if let fresh { try await db.refreshStored(fresh) }
+        if let fresh { try await db.refreshStored(fresh, stack: subject.stack?.stack(repo: fresh.repo, fetchedAt: fetchedAt)) }
         let detail = ItemDetail(
             number: number,
             id: subject.id,
@@ -627,7 +632,6 @@ extension SyncEngine {
             bodyText: subject.bodyText,
             headRef: subject.headRefName,
             baseRef: subject.baseRefName,
-            stack: subject.stack?.stack,
             reactions: DetailQuery.ReactionGroup.reactions(subject.reactionGroups),
             entries: entries,
             checks: checks,

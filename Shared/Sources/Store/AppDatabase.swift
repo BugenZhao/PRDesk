@@ -340,8 +340,24 @@ final class AppDatabase: Sendable {
                 t.add(column: "adoptNote", .text)
             }
         }
+        migrator.registerMigration("v33") { db in
+            // Were in each member's detail; they come in again with the details.
+            try db.create(table: "stack") { t in
+                t.column("repo", .text).notNull().collate(.nocase)
+                t.column("number", .integer).notNull()
+                t.column("entries", .text).notNull()
+                t.column("fetchedAt", .datetime).notNull()
+                t.primaryKey(["repo", "number"])
+            }
+        }
         return migrator
     }
+}
+
+// MARK: - Stacks
+
+extension PRStack: FetchableRecord, PersistableRecord {
+    static let databaseTableName = "stack"
 }
 
 // MARK: - Items
@@ -363,12 +379,49 @@ extension AppDatabase {
 
     /// Stores an item fetched apart from the syncs (with its detail) if it is stored already and
     /// isn't older than what is: an item only opened from a link stays unstored, and a sync that
-    /// landed meanwhile isn't undone.
-    func refreshStored(_ item: Item) async throws {
+    /// landed meanwhile isn't undone. `stack` is the GitHub stack a PR was in by then, nil for none:
+    /// stored either way, so whichever of its PRs is opened, the others show it as it is now.
+    func refreshStored(_ item: Item, stack: PRStack?) async throws {
         try await writer.write { db in
-            guard let stored = try Date.fetchOne(db, sql: "SELECT updatedAt FROM item WHERE id = ?", arguments: [item.id]),
-                  stored <= item.updatedAt else { return }
-            try Self.store(item, in: db)
+            if let stored = try Date.fetchOne(db, sql: "SELECT updatedAt FROM item WHERE id = ?", arguments: [item.id]),
+               stored <= item.updatedAt
+            {
+                try Self.store(item, in: db)
+            }
+            if item.kind == .pullRequest { try Self.store(stack, of: item, in: db) }
+        }
+    }
+
+    /// Stores the stack `item` (just fetched) is in: the stack itself, kept in no other, and the
+    /// place in it in its members' rows, which the list goes by.
+    private static func store(_ stack: PRStack?, of item: Item, in db: Database) throws {
+        let others = try PRStack.filter(Column("repo") == item.repo).fetchAll(db)
+        // Two members' details can come in out of order.
+        guard !others.contains(where: {
+            ($0.number == stack?.number || $0.contains(item.number)) && $0.fetchedAt > item.fetchedAt
+        }) else { return }
+        let members = Set(stack?.entries.map(\.number) ?? []).union([item.number])
+        for var other in others where other.number != stack?.number && other.entries.contains(where: { members.contains($0.number) }) {
+            other.entries.removeAll { members.contains($0.number) }
+            if other.entries.isEmpty { try other.delete(db) } else { try other.update(db) }
+        }
+        func place(_ number: Int, stack: Int?, position: Int?) throws {
+            try db.execute(sql: """
+                UPDATE item SET stackNumber = :stack, stackPosition = :position
+                WHERE kind = 'pr' AND repo = :repo COLLATE NOCASE AND number = :number
+                  AND (stackNumber IS NOT :stack OR stackPosition IS NOT :position)
+                """, arguments: ["stack": stack, "position": position, "repo": item.repo, "number": number])
+        }
+        guard let stack else { return try place(item.number, stack: nil, position: nil) }
+        try stack.save(db)
+        for entry in stack.entries { try place(entry.number, stack: stack.number, position: entry.position) }
+        // Those that left it; unless there are more members than were fetched.
+        if stack.entries.count < PRStack.entryLimit {
+            let left = try Int.fetchAll(
+                db, sql: "SELECT number FROM item WHERE kind = 'pr' AND repo = ? COLLATE NOCASE AND stackNumber = ?",
+                arguments: [item.repo, stack.number]
+            )
+            for number in left where !members.contains(number) { try place(number, stack: nil, position: nil) }
         }
     }
 
@@ -567,6 +620,8 @@ struct Snapshot: Equatable, Sendable {
     var baseline: Date?
     /// The triage board, by item number.
     var board: [Int: BoardEntry] = [:]
+    /// The GitHub stacks seen in details.
+    var stacks: [PRStack] = []
 }
 
 extension AppDatabase {
@@ -582,7 +637,8 @@ extension AppDatabase {
                     items: Item.order(Item.Columns.updatedAt.desc).fetchAll(db),
                     states: Dictionary(uniqueKeysWithValues: ItemState.fetchAll(db).map { ($0.itemID, $0) }),
                     baseline: baseline,
-                    board: Dictionary(uniqueKeysWithValues: BoardEntry.fetchAll(db).map { ($0.number, $0) })
+                    board: Dictionary(uniqueKeysWithValues: BoardEntry.fetchAll(db).map { ($0.number, $0) }),
+                    stacks: PRStack.fetchAll(db)
                 )
             }
             .removeDuplicates()

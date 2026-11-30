@@ -585,7 +585,8 @@ the iPad to read rather than work out again (§9, Badges).
     GitHub, Escape leaves it as it was (an empty or unchanged title does nothing; line breaks
     become spaces). The new title shows in the header and the list at once and the old one comes
     back if the write fails
-- **Stack**: when the PR is in a stack (the official stack from the detail query, plus PRs found by
+- **Stack**: when the PR is in a stack (the official stack, stored once for all its PRs and brought
+  up to date, here and in the lists, by the detail of any of them; plus PRs found by
   following base branches (or the commits a PR starts with) down and open PRs on any of those
   branches (or starting with those PRs' commits), all looked up among local items), the header
   shows a small table with the same tree rail as the list on its left (nodes in place of state

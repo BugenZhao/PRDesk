@@ -275,7 +275,6 @@ final class AppModel {
     private(set) var detail: ItemDetail? {
         didSet {
             if let detail { rememberDetail(detail) }
-            if detail?.stack != oldValue?.stack || detail?.id != oldValue?.id { updateStackLadder() }
         }
     }
 
@@ -285,7 +284,7 @@ final class AppModel {
     private func updateStackLadder() {
         let ladder = selectedItem.flatMap { item in
             StackLadder.of(
-                item, stack: detail?.id == item.id ? detail?.stack : nil, items: snapshot.items,
+                item, stacks: snapshot.stacks, items: snapshot.items,
                 upstreamOf: { [stagingUpstream] in stagingUpstream[$0.id] }
             )
         }

@@ -9,8 +9,6 @@ struct ItemDetail: Codable, Equatable, Sendable {
     var bodyText: String
     var headRef: String?
     var baseRef: String?
-    /// The GitHub stack a PR is in.
-    var stack: PRStack? = nil
     /// Reactions to the description.
     var reactions: [Reaction]
     var entries: [TimelineEntry]
