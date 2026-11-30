@@ -55,6 +55,7 @@ struct MainView: View {
                     model.filterText = ""
                     return true
                 },
+                onSelectRows: { model.selectRows($0) },
                 onAutoSelect: { model.autoSelect($0) },
                 onOpenLink: { model.open($0) },
                 onStepInStack: { model.stepInStack($0) },

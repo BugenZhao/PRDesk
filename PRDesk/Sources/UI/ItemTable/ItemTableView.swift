@@ -28,6 +28,8 @@ struct ItemTableView: NSViewRepresentable {
     var onFocusComposer: () -> Void
     /// Clears the list filter; false if there was none.
     var onClearFilter: () -> Bool
+    /// Every selected row, told before `selection` (the one the detail shows) moves.
+    var onSelectRows: (Set<TableSelection>) -> Void
     /// Selection made by the table itself (e.g. moving to a neighbor when the selected row goes
     /// away); unlike user selection it must not count as opening the item.
     var onAutoSelect: (TableSelection?) -> Void
@@ -201,7 +203,7 @@ struct ItemTableView: NSViewRepresentable {
                     // detail pane), and is highlighted again where it was once the section opens.
                     if table.selectedRow != -1 { table.deselectAll(nil) }
                 } else if let replacement = nearestItemRow(to: lastSelectedRow) {
-                    // The selected item left its section (e.g. triaged out of Triage): select its neighbor.
+                    // The selected item is gone, or not in the list now asked for: select its neighbor.
                     select(replacement, scroll: true)
                     let id = rows[replacement].selectionID
                     DispatchQueue.main.async { self.parent.onAutoSelect(id) }
@@ -861,6 +863,7 @@ struct ItemTableView: NSViewRepresentable {
             let row = table.selectedRow
             if row >= 0 { lastSelectedRow = row }
             shownSelection = rows.indices.contains(row) ? rows[row].selectionID : nil
+            parent.onSelectRows(Set(table.selectedRowIndexes.compactMap { rows.indices.contains($0) ? rows[$0].selectionID : nil }))
             parent.selection = shownSelection
         }
 

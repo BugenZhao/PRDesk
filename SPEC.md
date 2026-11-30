@@ -373,9 +373,15 @@ its group when it stands in for Good or Desk), and the counts of Good and Desk l
 show, empty ones too (with a count of 0); a group header's tooltip explains what the group holds
 and how it relates to the board. Collapsed state persists, and expanding / collapsing doesn't move
 the scroll position. While filtering, all matches show regardless of collapsing. An item whose
-Status changes animates to its new group (fading out if the new group is collapsed), and the
-selection lands on the next item in its old place; expanding / collapsing and filtering animate
-too, however many rows. Group headers are separated by lines
+Status changes animates to its new group (fading out if the new group is collapsed); expanding /
+collapsing and filtering animate too, however many rows. Group headers are separated by lines
+
+**Selected rows stay put**: only I move the selection. Whatever changes about a selected item (a
+Status or pin set here, what opening it fetched, a sync, another device), its row shows the change
+but stays in its group and place, and goes where it belongs once I select something else; so `j` and
+`⌥↓` go on from where I was. All rows of a multiple selection stay, and an item opened from a link
+stays in that group after it is added. Another tab or filter shows every row where it belongs. A
+neighbor is selected only for an item that is gone or that the new filter or tab leaves out
 
 **Stacks**: PRs of one stack in the same group sit together, base on top and the top of the stack at
 the bottom, the whole run placed where the base would sort under the current sort (on any column).

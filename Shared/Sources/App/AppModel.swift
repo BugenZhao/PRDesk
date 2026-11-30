@@ -102,7 +102,70 @@ final class AppModel {
             if selection != oldValue { Defaults.set(selection, for: .selection) }
             selectionChanged(from: oldValue)
             updateStackLadder()
+            if selection.map({ !selectedRows.contains($0) }) ?? true { selectRows(selection.map { [$0] } ?? []) }
         }
+    }
+
+    // MARK: Held rows
+
+    /// Every selected row: several on the Mac, where `selection` is the one the detail shows.
+    @ObservationIgnored private var selectedRows: Set<TableSelection> = []
+    /// The selected rows as they were when selected. Whatever changes about them, from here or
+    /// elsewhere, they stay in that section and sort as they did then, until the selection moves
+    /// on or another list is asked for (the tab, the filter): only the viewer moves the selection.
+    @ObservationIgnored private var heldRows: [TableSelection: ItemRow] = [:]
+    /// Those of `heldRows` that would be somewhere else by now.
+    @ObservationIgnored private var displacedRows: Set<TableSelection> = []
+    /// The list the rows are held in.
+    @ObservationIgnored private var heldList: (mode: ListMode, filter: String, sort: ItemSort)?
+    @ObservationIgnored private var isRebuilding = false
+
+    /// Takes `selected` for the selected rows; those that no longer are go where they belong.
+    func selectRows(_ selected: Set<TableSelection>) {
+        guard selected != selectedRows else { return }
+        selectedRows = selected
+        heldRows = heldRows.filter { selected.contains($0.key) }
+        holdSelectedRows()
+        if !displacedRows.isSubset(of: selected), !isRebuilding { rebuild() }
+    }
+
+    private func holdSelectedRows() {
+        guard selectedRows.contains(where: { heldRows[$0] == nil }) else { return }
+        for case let .item(section, row) in rows {
+            let key = TableSelection(section: section, itemID: row.item.id)
+            if selectedRows.contains(key), heldRows[key] == nil { heldRows[key] = row }
+        }
+    }
+
+    /// Adds the held rows `members` lacks to the sections they are held in, each taken from the
+    /// section it belongs in by now (`home`).
+    private func addHeldRows(to members: inout [ListSection: [ItemRow]], row: (Item) -> ItemRow?, home: (ItemRow) -> ListSection?) {
+        for key in heldRows.keys {
+            guard let row = itemsByID[key.itemID].flatMap(row) else { continue }
+            if key.section != .opened {
+                guard members[key.section]?.contains(where: { $0.item.id == key.itemID }) != true else { continue }
+                members[key.section, default: []].append(row)
+                displacedRows.insert(key)
+            }
+            guard key.section != .recent, let home = home(row), home != key.section else { continue }
+            // Shown in both: a pinned item has a row in Pinned and, off the Desk, one of its own.
+            if home == .pinned, rows.contains(where: { $0.selectionID == TableSelection(section: .pinned, itemID: key.itemID) }) { continue }
+            if key.section == .pinned, home != .working, home != .good { continue }
+            members[home]?.removeAll { $0.item.id == key.itemID }
+        }
+    }
+
+    /// Shows `rows`. With another list than the rows were held in, what is selected goes where it
+    /// belongs, and is held as it is in this one.
+    private func show(_ rows: [TableRow], isOtherList: Bool, displaced: Set<TableSelection>, home: (ItemRow) -> ListSection?) {
+        self.rows = rows
+        guard isOtherList else { return }
+        if let selection, displaced.contains(selection), selection.section != .opened,
+           let item = itemsByID[selection.itemID], let section = home(row(for: item)), section != selection.section
+        {
+            autoSelect(TableSelection(section: section, itemID: item.id))
+        }
+        holdSelectedRows()
     }
 
     /// Whether anything is selected. Observed apart from `selection`, so views that only care
@@ -1839,6 +1902,8 @@ final class AppModel {
     private static let dashboardSections: [ListSection] = [.recent, .pinned, .good, .working, .triage, .backlog, .closed, .skipped, .muted]
 
     private func rebuild() {
+        isRebuilding = true
+        defer { isRebuilding = false }
         let selectedBefore = selection.flatMap { itemsByID[$0.itemID] }
         itemsByID = Dictionary(uniqueKeysWithValues: snapshot.items.map { ($0.id, $0) })
         if let selection, itemsByID[selection.itemID] != selectedBefore { selectedItemRevision += 1 }
@@ -1850,8 +1915,44 @@ final class AppModel {
             }
             botSends[id] = left.isEmpty ? nil : left
         }
+        let displaced = displacedRows
+        displacedRows = []
+        let isOtherList = heldList.map { $0.mode != mode || $0.filter != filterText } ?? true
+        if isOtherList {
+            heldRows = [:]
+        } else if heldList?.sort != sort {
+            // Asked for in another order: theirs by now.
+            heldRows = Dictionary(uniqueKeysWithValues: heldRows.map { key, held in (key, itemsByID[key.itemID].map(row(for:)) ?? held) })
+        }
+        heldList = (mode, filterText, sort)
+        // What the rows sort by: for the held ones, as they were. Recently viewed and the Inbox have
+        // orders of their own.
+        let heldItems = Dictionary(
+            heldRows.filter { ![.recent, .inbox, .opened].contains($0.key.section) }.map { ($0.key.itemID, $0.value) },
+            uniquingKeysWith: { a, _ in a }
+        )
+        let placed = { (row: ItemRow) in heldItems[row.item.id] ?? row }
+        let sort = sort
+        let inOrder = { (a: ItemRow, b: ItemRow) in sort.areInIncreasingOrder(placed(a), placed(b)) }
+        for (key, held) in heldRows where heldItems[key.itemID] != nil {
+            guard let row = itemsByID[key.itemID].map(row(for:)) else { continue }
+            if sort.areInIncreasingOrder(held, row) || sort.areInIncreasingOrder(row, held) || held.insight.isMine != row.insight.isMine
+                || held.insight.turn != row.insight.turn || held.isMerging != row.isMerging
+            {
+                displacedRows.insert(key)
+            }
+        }
+
         // Opened items that were added since are on the desk now; follow the selection there.
-        let added = openedItems.filter { item in itemsByID[item.id].map(isOnDesk) ?? false }
+        let added = openedItems.filter { item in
+            guard itemsByID[item.id].map(isOnDesk) ?? false else { return false }
+            let key = TableSelection(section: .opened, itemID: item.id)
+            guard heldRows[key] == nil else {
+                displacedRows.insert(key)
+                return false
+            }
+            return true
+        }
         if !added.isEmpty {
             openedItems.removeAll { item in added.contains { $0.id == item.id } }
             if let selection, selection.section == .opened, let item = itemsByID[selection.itemID], added.contains(where: { $0.id == item.id }),
@@ -1924,27 +2025,31 @@ final class AppModel {
         if mode == .parity {
             var rows = openedRows
             var count = 0
+            var shown = parity.mapValues { rows in
+                rows.filter { filter.isEmpty || filter.matches($0, badges: badges, contribution: contribution) }
+            }
+            addHeldRows(to: &shown, row: { item in
+                paritySections[item.id].flatMap { parity[$0]?.first { $0.item.id == item.id } } ?? row(for: item)
+            }, home: { paritySections[$0.item.id] })
             // Stack members in other sections (or filtered out) show as stubs.
             let pool = parity.values.flatMap { $0.map(\.item) }
             for section in Parity.sections {
-                let members = (parity[section] ?? [])
-                    .filter { filter.isEmpty || filter.matches($0, badges: badges, contribution: contribution) }
-                    .sorted(by: sort.areInIncreasingOrder)
+                let members = (shown[section] ?? []).sorted(by: inOrder)
                 count += members.count
                 let isCollapsed = filter.isEmpty && collapsed.contains(section)
                 rows.append(.header(section, count: members.count, collapsed: isCollapsed))
                 if !isCollapsed {
-                    rows += Stacks.grouped(Self.yourMoveFirst(members), among: pool).map { .item(section, $0) }
+                    rows += Stacks.grouped(Self.first(members) { placed($0).insight.turn == .me }, among: pool).map { .item(section, $0) }
                 }
             }
             visibleCount = count
-            self.rows = rows
+            show(rows, isOtherList: isOtherList, displaced: displaced) { paritySections[$0.item.id] }
             return
         }
 
         if mode == .inbox {
             let byRepoNumber = Dictionary(snapshot.items.map { ($0.repoNumber, $0) }, uniquingKeysWith: { a, _ in a })
-            let rows: [ItemRow] = inbox.compactMap { note in
+            var rows: [ItemRow] = inbox.compactMap { note in
                 guard let item = byRepoNumber[note.repoNumber] else { return nil }
                 var row = row(for: item)
                 if row.triage == .muted { return nil }
@@ -1952,11 +2057,30 @@ final class AppModel {
                 return filter.matches(row, badges: badges, contribution: contribution) ? row : nil
             }
             visibleCount = rows.count
-            self.rows = openedRows + [.header(.inbox, count: rows.count, collapsed: false)] + rows.map { .item(.inbox, $0) }
+            for (key, held) in heldRows where key.section == .inbox {
+                if let row = rows.first(where: { $0.item.id == key.itemID }) {
+                    if row.note?.updatedAt != held.note?.updatedAt { displacedRows.insert(key) }
+                } else if let item = itemsByID[key.itemID] {
+                    var row = row(for: item)
+                    row.note = held.note
+                    rows.append(row)
+                    displacedRows.insert(key)
+                }
+            }
+            if !displacedRows.isEmpty {
+                let at = { (row: ItemRow) in
+                    (self.heldRows[TableSelection(section: .inbox, itemID: row.item.id)] ?? row).note?.updatedAt ?? .distantPast
+                }
+                rows.sort { at($0) > at($1) }
+            }
+            show(
+                openedRows + [.header(.inbox, count: rows.count, collapsed: false)] + rows.map { .item(.inbox, $0) },
+                isOtherList: isOtherList, displaced: displaced
+            ) { _ in nil }
             return
         }
 
-        let ordered = visible.sorted(by: sort.areInIncreasingOrder)
+        let ordered = visible.sorted(by: inOrder)
         var members: [ListSection: [ItemRow]] = [:]
         members[.recent] = Array(visible
             .filter { $0.state.viewedAt != nil }
@@ -1966,12 +2090,19 @@ final class AppModel {
         for row in ordered {
             if let section = ListSection.dashboardSection(of: row), section != .pinned { members[section, default: []].append(row) }
         }
+        addHeldRows(to: &members, row: { item in
+            let row = row(for: item)
+            return row.board?.isForeign == true ? nil : row
+        }, home: ListSection.dashboardSection(of:))
+        for section in Set(displacedRows.map(\.section)) where section != .recent {
+            members[section]?.sort(by: inOrder)
+        }
         for section in [ListSection.working, .good, .backlog] {
-            members[section] = Self.mineFirst(members[section] ?? [])
+            members[section] = Self.first(members[section] ?? []) { placed($0).insight.isMine }
         }
         // What waits for 🚀 comes before what Merger is already merging.
         let good = members[.good] ?? []
-        members[.good] = good.filter { !$0.isMerging } + good.filter(\.isMerging)
+        members[.good] = Self.first(good) { !placed($0).isMerging }
         // Stacks stay together, where their base sorts; Recently viewed keeps its order (by when
         // each item was opened). Pinned sorts like the rest, so its stacks group too.
         // Members in other sections (or filtered out) show as stubs on the rail.
@@ -1999,17 +2130,17 @@ final class AppModel {
                 rows += items.map { .item(section, $0) }
             }
         }
-        self.rows = rows
+        show(rows, isOtherList: isOtherList, displaced: displaced, home: ListSection.dashboardSection(of:))
     }
 
-    /// Stable partition putting items whose turn is the viewer's first.
-    private static func yourMoveFirst(_ rows: [ItemRow]) -> [ItemRow] {
-        rows.filter { $0.insight.turn == .me } + rows.filter { $0.insight.turn != .me }
+    /// Stable partition putting the rows `isFirst` holds for first.
+    private static func first(_ rows: [ItemRow], where isFirst: (ItemRow) -> Bool) -> [ItemRow] {
+        rows.filter(isFirst) + rows.filter { !isFirst($0) }
     }
 
     /// The viewer's own items first; each part keeps its order.
     private static func mineFirst(_ rows: [ItemRow]) -> [ItemRow] {
-        rows.filter(\.insight.isMine) + rows.filter { !$0.insight.isMine }
+        first(rows, where: \.insight.isMine)
     }
 }
 
