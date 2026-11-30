@@ -41,6 +41,11 @@ struct BotSendSheet: View {
                     }
                 }
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
+            if let excess {
+                Text("\(excess) characters too long for a draft in Grok Bot: shorten the note, send fewer items, or set the bot's webhook in Settings.")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
@@ -51,6 +56,7 @@ struct BotSendSheet: View {
                 }
                 .keyboardShortcut(.return, modifiers: .command)
                 .buttonStyle(.borderedProminent)
+                .disabled(excess != nil)
                 .help("Send (⌘↩)")
             }
         }
@@ -62,6 +68,12 @@ struct BotSendSheet: View {
             .presentationDetents([.medium])
         #endif
         .onAppear { noteFocused = true }
+    }
+
+    /// How much too long the message is, as it would go out.
+    private var excess: Int? {
+        let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        return GrokBot.excess(of: GrokBot.message(pending.request, items: pending.items, note: note.isEmpty ? nil : note), for: pending.request)
     }
 
     /// Without a webhook the phone hands the message to Grok Bot as a draft, sent from there.

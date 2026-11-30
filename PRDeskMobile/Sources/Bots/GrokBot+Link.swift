@@ -13,9 +13,14 @@ extension GrokBot {
         guard UUID(uuidString: bot) != nil else {
             throw GrokBotError.failed("Set the id of \(bot) in Settings: Grok Bot opens a bot by its id.")
         }
-        let draft = String(text.prefix(maxDraftLength))
-        guard let url = draftURL(text: draft, bot: bot) else { throw GrokBotError.failed("Couldn't make the Grok Bot link.") }
-        if isDryRun("open Grok Bot with a draft for \(bot): \(draft)") { return }
+        // Cut short, it would leave items out without a word.
+        guard text.count <= maxDraftLength else {
+            throw GrokBotError.failed(
+                "The message is \(text.count - maxDraftLength) characters longer than Grok Bot takes as a draft. Send fewer items, or set the bot's webhook in Settings."
+            )
+        }
+        guard let url = draftURL(text: text, bot: bot) else { throw GrokBotError.failed("Couldn't make the Grok Bot link.") }
+        if isDryRun("open Grok Bot with a draft for \(bot): \(text)") { return }
         guard await UIApplication.shared.open(url) else {
             throw GrokBotError.failed("Grok Bot didn't open. Is it installed?")
         }

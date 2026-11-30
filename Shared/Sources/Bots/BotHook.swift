@@ -77,6 +77,16 @@ extension GrokBot {
         BotHook.stored(for: request.role) != nil
     }
 
+    /// How much longer `text` is than the draft it would be for `request`'s bot can take; nil
+    /// where it fits, or goes out by the webhook, which has no such limit.
+    static func excess(of text: String, for request: BotRequest) -> Int? {
+        #if os(macOS)
+            nil
+        #else
+            sendsDirectly(request) || text.count <= maxDraftLength ? nil : text.count - maxDraftLength
+        #endif
+    }
+
     /// Sends `text` for `request` by the bot's webhook; without one the phone leaves it as a draft
     /// in Grok Bot. Returns whether it went out.
     static func deliver(_ text: String, for request: BotRequest) async throws -> Bool {
