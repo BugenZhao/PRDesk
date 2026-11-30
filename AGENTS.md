@@ -34,6 +34,8 @@ pairing record (once, on one network with the Mac; again after pairing it anew).
 devices by Bonjour, which Tailscale doesn't carry: the script runs Xcode Tailscale Bridge (built
 by `setup-bridge.sh` at a commit that was read first) for the install alone, after the devices in
 reach without it, as the bridge announces a device whether or not it is on the Mac's network.
+An iPhone on cellular alone, online in Tailscale, refused the connection (iOS wasn't listening for
+installs), and the script says so before it builds.
 It depends on what Apple doesn't document (`remotepairingd`'s log, the ports it picks), so a
 system update can break it. Not after every change, which
 would stop the app in the user's hand all day: when pushing, or when asked. A new device is set

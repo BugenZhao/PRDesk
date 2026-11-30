@@ -31,13 +31,13 @@ trap 'exit 130' INT TERM HUP
 BRIDGE=.build/xcode-tailscale-bridge/.build/release/XcodeTailscaleBridge
 RECORDS=~/Library/Application\ Support/XcodeTailscaleBridge/devices.json
 TAILSCALE=$(command -v tailscale || echo /Applications/Tailscale.app/Contents/MacOS/Tailscale)
-# One line a device: its id, whether it is in reach (yes; tailscale: no, but online there and
-# known to the bridge; no), its name.
+# One line a device: its id, whether it is in reach (yes; tailscale: no, but it takes connections
+# there and the bridge knows it; deaf: online there and takes none, as without Wi-Fi; no), its name.
 devices() {
   xcrun devicectl list devices -j "$LIST" >/dev/null 2>&1 </dev/null
   { [[ -x "$BRIDGE" && -f "$RECORDS" ]] && TERM=dumb "$TAILSCALE" status --json 2>/dev/null || true; } >"$LIST.tailscale"
   python3 - "$LIST" "$RECORDS" <<'PY'
-import json, sys
+import json, socket, sys
 
 def read(path):
     try:
@@ -46,8 +46,20 @@ def read(path):
         return None
 
 status = read(sys.argv[1] + ".tailscale") or {}
-online = {peer.get("DNSName", "").split(".")[0] for peer in (status.get("Peer") or {}).values() if peer.get("Online")}
-bridged = {device["udid"] for device in read(sys.argv[2]) or [] if device["tailscale"] in online}
+online = {peer.get("DNSName", "").split(".")[0]: peer["TailscaleIPs"][0]
+          for peer in (status.get("Peer") or {}).values() if peer.get("Online") and peer.get("TailscaleIPs")}
+bridged = {device["udid"]: (online[device["tailscale"]], device["port"])
+           for device in read(sys.argv[2]) or [] if device["tailscale"] in online}
+
+def over_tailscale(udid):
+    if udid not in bridged:
+        return "no"
+    try:
+        socket.create_connection(bridged[udid], 5).close()
+    except OSError:
+        return "deaf"
+    return "tailscale"
+
 for device in json.load(open(sys.argv[1]))["result"]["devices"]:
     hardware, connection = device.get("hardwareProperties", {}), device.get("connectionProperties", {})
     if hardware.get("reality") != "physical" or hardware.get("platform") != "iOS" or connection.get("pairingState") != "paired":
@@ -55,14 +67,14 @@ for device in json.load(open(sys.argv[1]))["result"]["devices"]:
     udid = hardware.get("udid", device["identifier"])
     reach = "yes"
     if connection.get("tunnelState") in (None, "unavailable"):
-        reach = "tailscale" if udid in bridged else "no"
+        reach = over_tailscale(udid)
     print("\t".join([udid, reach, device.get("deviceProperties", {}).get("name", "?")]))
 PY
 }
 DEVICES=$(devices)
 [[ -n "$DEVICES" ]] || { echo "No paired iPad or iPhone." >&2; exit 1; }
-if ! print -r -- "$DEVICES" | awk -F'\t' '$2 != "no"' | grep -q .; then
-  print -r -- "$DEVICES" | awk -F'\t' '{print "Not in reach: " $3}'
+if ! print -r -- "$DEVICES" | awk -F'\t' '$2 == "yes" || $2 == "tailscale"' | grep -q .; then
+  print -r -- "$DEVICES" | awk -F'\t' '{print "Not in reach" ($2 == "deaf" ? " (online in Tailscale, but takes no installs: is it on Wi-Fi?)" : "") ": " $3}'
   exit 1
 fi
 
@@ -103,6 +115,8 @@ relaunch() {
 print -r -- "$DEVICES" | while IFS=$'\t' read -r id reach name; do
   if [[ "$reach" == "no" ]]; then
     echo "Not in reach, left as it is: $name"
+  elif [[ "$reach" == "deaf" ]]; then
+    echo "Online in Tailscale, but takes no installs (is it on Wi-Fi?), left as it is: $name"
   elif [[ "$reach" == "yes" ]]; then
     if install "$id"; then relaunch "$id" "$name" ""; else echo "Couldn't install on $name"; failed=1; fi
   fi
