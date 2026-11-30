@@ -427,6 +427,9 @@ final class AppModel {
 
     /// Bumped to move keyboard focus to the filter field or back to the table.
     private(set) var filterFocusRequest = 0
+    /// The filter was asked for by key and isn't there to type in yet: keys meanwhile are meant
+    /// for it, and are no commands (iOS, where the list may have to come back first).
+    @ObservationIgnored private(set) var isFocusingFilter = false
     private(set) var tableFocusRequest = 0
     private(set) var composerFocusRequest = 0
 
@@ -1845,7 +1848,12 @@ final class AppModel {
         }
     }
 
-    func requestFilterFocus() { filterFocusRequest += 1 }
+    func requestFilterFocus() {
+        filterFocusRequest += 1
+        isFocusingFilter = true
+    }
+
+    func filterFocusDone() { isFocusingFilter = false }
     func requestTableFocus() { tableFocusRequest += 1 }
 
     func toggleCollapsed(_ section: ListSection) {

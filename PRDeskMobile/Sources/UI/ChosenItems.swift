@@ -161,6 +161,39 @@ struct ChooseAllButton: View {
     }
 }
 
+struct ChoosingDoneButton: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Button("Done", systemImage: "checkmark", role: .confirm) {
+            withAnimation { model.stopChoosing() }
+        }
+    }
+}
+
+/// What the bar over the list has while choosing, over the list's foot while a search has the bar.
+/// Over it, not at its head: that moved the rows from under the fingers choosing them.
+struct ChoosingStrip: View {
+    var body: some View {
+        ZStack {
+            HStack {
+                ChooseAllButton()
+                    .tint(.primary)
+                    .padding(.leading, 12)
+                Spacer()
+                ChoosingDoneButton()
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderedProminent)
+                    .buttonBorderShape(.circle)
+            }
+            ChosenCount()
+        }
+        .padding(6)
+        .frame(maxWidth: 420)
+        .glassEffect(.regular.tint(Color(uiColor: .tertiarySystemBackground).opacity(0.8)), in: .capsule)
+    }
+}
+
 /// A menu's item for what several items may have: checked where all do, a dash where only some.
 private struct GroupToggle<Label: View>: View {
     private struct Source {

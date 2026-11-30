@@ -12,6 +12,8 @@ struct ListPane: View {
     /// How a write goes is said over the list's foot while it is choosing: the status button
     /// isn't there then, nor the detail beside it.
     let showsWrites: Bool
+    /// A search takes the whole bar over the list (not on a phone, whose bar can stay).
+    let searchTakesBar: Bool
     @Binding var showsSettings: Bool
     @FocusState private var isFilterFocused: Bool
     @State private var isSearching = false
@@ -33,10 +35,14 @@ struct ListPane: View {
             ItemListView(density: density, highlightsSelection: highlightsSelection, previewMaxWidth: previewMaxWidth, rowStart: $rowStart)
                 .overlay { emptyState }
                 .overlay(alignment: .bottom) {
-                    WriteStatus(isShown: showsWrites && model.isChoosing)
-                        .padding(.bottom, 8)
-                        .padding(.horizontal, 16)
+                    VStack(spacing: 8) {
+                        WriteStatus(isShown: showsWrites && model.isChoosing)
+                        if showsStrip { ChoosingStrip() }
+                    }
+                    .padding(.bottom, 8)
+                    .padding(.horizontal, 10)
                 }
+                .contentMargins(.bottom, showsStrip ? 60 : 0, for: .scrollContent)
         }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { listStart = $0 }
         .searchable(text: $model.filterText, isPresented: $isSearching, prompt: "Filter")
@@ -44,17 +50,24 @@ struct ListPane: View {
         // Return on a link, or on a `#n` nothing listed matches, opens the item (as the Mac's
         // field does) and puts the field away; on a filter it only puts the keyboard away.
         .onSubmit(of: .search) {
-            if model.submitFilter() { isSearching = false }
+            if model.submitFilter() { isSearching = false } else { isFilterFocused = false }
         }
-        .onChange(of: model.filterFocusRequest) { isFilterFocused = true }
+        .onChange(of: model.filterFocusRequest) {
+            Task {
+                await FilterField.focus()
+                model.filterFocusDone()
+            }
+        }
         // Where the field would be a bar under the list (a phone), it is a button until used.
         .searchToolbarBehavior(.minimize)
         // A search puts the bar over the list away, which while choosing has the way out of it and
-        // the count.
+        // the count: on a phone it can stay, on an iPad the field is in its place (`ChoosingStrip`).
         .searchPresentationToolbarBehavior(model.isChoosing ? .avoidHidingContent : .automatic)
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
     }
+
+    private var showsStrip: Bool { searchTakesBar && isSearching && model.isChoosing }
 
     /// Why the list is empty, when it is: nothing synced yet, or no way to.
     @ViewBuilder private var emptyState: some View {
@@ -79,6 +92,38 @@ struct ListPane: View {
             Button("Settings") { showsSettings = true }
             Button("Try Again") { Task { await model.sync() } }
         }
+    }
+}
+
+/// The filter's field, put in front for typing by key. SwiftUI's own ways (`searchFocused`,
+/// `isPresented`) do nothing while the field is a button: its search bar is in no window then, and
+/// they say it is focused while the keys typed next go on as commands (Pin, Merge). The bar's search
+/// controller does it.
+@MainActor
+private enum FilterField {
+    static func focus() async {
+        // Asked for while the list is away, it is on its way back (`DeskView`).
+        for _ in 0 ..< 40 {
+            if let search = listSearch {
+                search.isActive = true
+                if search.searchBar.searchTextField.becomeFirstResponder() { return }
+            }
+            try? await Task.sleep(for: .milliseconds(30))
+        }
+    }
+
+    /// The list's search controller, once the list is on screen: the window's only one.
+    private static var listSearch: UISearchController? {
+        UIApplication.shared.connectedScenes
+            .compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }
+            .lazy.compactMap(search(in:)).first
+    }
+
+    private static func search(in controller: UIViewController) -> UISearchController? {
+        // Not on its way in (the detail being popped off it): what is asked of it then is undone.
+        if let search = controller.navigationItem.searchController, controller.viewIfLoaded?.window != nil,
+           controller.transitionCoordinator == nil { return search }
+        return controller.children.lazy.compactMap(search(in:)).first
     }
 }
 

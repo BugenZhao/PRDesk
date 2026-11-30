@@ -403,7 +403,13 @@ are used off the main actor); no glass on content (cards, chips, rows).
   as on the accent color (white text where a color isn't said, a white disc for its circle), unlike
   in a sidebar. A row's modifiers for the list (`tag`, insets) are lost under `onGeometryChange`:
   put that inside. A row's `contextMenu` and swipes don't come in edit mode. A search that is
-  active hides the bar over the list: `searchPresentationToolbarBehavior(.avoidHidingContent)`.
+  active hides the bar over the list: `searchPresentationToolbarBehavior(.avoidHidingContent)` keeps
+  it on a phone, not on an iPad, where the field is in its place (`ChoosingStrip`, over the list's
+  foot: anything put in at its head moves the rows from under the fingers choosing them).
+- While the search field is a button, `searchFocused` and `searchable(isPresented:)` set to true do
+  nothing but say they did (the search bar is in no window): `/` left the keys typed next as
+  commands. `FilterField` activates the list's `UISearchController` itself, once the list isn't in a
+  transition, and no single key is a command meanwhile (`isFocusingFilter`).
 - Views in a `ScrollView` can't reach under the bars with `ignoresSafeArea`, and a
   `safeAreaInset` on the scroll view pushes its content down. The detail's pager (`DetailPager`)
   gives each page negative padding to the window's edges and `safeAreaPadding` back, and the

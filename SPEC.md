@@ -906,7 +906,9 @@ lines or one (•••, two by default):
 - `⌘Z` / `⇧⌘Z`, and the system's undo gestures, undo and redo list actions as on the Mac
 - The filter (§4.4) is the system's search field, behind a button: in the bar over the list on
   an iPad, at the list's foot on a phone. Return on a link or a `#123` opens that item, as on
-  the Mac (§6)
+  the Mac (§6), and otherwise puts the keyboard away. `/` brings the list back if it is away (back
+  from the detail where it is a page) and puts the field in front. While choosing with a search in
+  the iPad's bar, what that bar has (how many, Select All, ✓) is in a capsule over the list's foot
 - At the list's foot, one button stands for the Mac's status bar. It says how things
   stand at a glance: the system's spinner while a sync or a write is on its way (nothing turns
   in the corner of the eye), a green check for a few seconds once a write is through, else two

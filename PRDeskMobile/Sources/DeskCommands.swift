@@ -44,9 +44,9 @@ struct DeskCommands: Commands {
         }
 
         CommandMenu("Go") {
-            Button("Next Item") { model.moveSelection(by: 1) }
+            Button("Next Item") { if !model.isFocusingFilter { model.moveSelection(by: 1) } }
                 .keyboardShortcut("j", modifiers: [])
-            Button("Previous Item") { model.moveSelection(by: -1) }
+            Button("Previous Item") { if !model.isFocusingFilter { model.moveSelection(by: -1) } }
                 .keyboardShortcut("k", modifiers: [])
             // Out of choosing first, the open item staying.
             Button("Deselect") {
@@ -72,7 +72,7 @@ struct DeskCommands: Commands {
             Button("Copy Link") { perform(.copyLink) }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
                 .disabled(!hasTargets)
-            Button("Comment or Review") { model.requestComposerFocus() }
+            Button("Comment or Review") { if !model.isFocusingFilter { model.requestComposerFocus() } }
                 .keyboardShortcut("c", modifiers: [])
                 .disabled(!model.hasSelection)
             Divider()
@@ -123,6 +123,7 @@ struct DeskCommands: Commands {
     }
 
     private func perform(_ action: ItemAction) {
+        guard !model.isFocusingFilter else { return }
         if model.isChoosing, !Self.takesOne(action) {
             model.perform(action, on: model.chosenItems.map(\.id))
             return

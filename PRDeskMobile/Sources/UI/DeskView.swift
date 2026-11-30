@@ -74,7 +74,7 @@ struct DeskView: View {
                     ListPane(
                         density: layout.density, highlightsSelection: !layout.isListPage,
                         previewMaxWidth: layout.previewMaxWidth, showsWrites: layout.isListPage || layout.listFloats,
-                        showsSettings: $showsSettings
+                        searchTakesBar: !layout.isCompact, showsSettings: $showsSettings
                     )
                         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
                         .navigationSplitViewColumnWidth(min: 400, ideal: 460, max: 480)
@@ -111,7 +111,11 @@ struct DeskView: View {
         .modifier(ExternalLinks())
         // The filter is the list's: asked for by key while the list is away, it comes back.
         .onChange(of: model.filterFocusRequest) {
-            withAnimation { setListShown(true, layout) }
+            if layout.isListPage {
+                model.selection = nil
+            } else {
+                withAnimation { setListShown(true, layout) }
+            }
         }
         // An item picked from the list floating over the detail: the list has done its part.
         .onChange(of: model.selection) {
@@ -309,11 +313,7 @@ struct DeskView: View {
             DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
             ToolbarSpacer(.fixed, placement: .topBarTrailing)
         }
-        ToolbarItem(placement: .topBarTrailing) {
-            Button("Done", systemImage: "checkmark", role: .confirm) {
-                withAnimation { model.stopChoosing() }
-            }
-        }
+        ToolbarItem(placement: .topBarTrailing) { ChoosingDoneButton() }
         ToolbarItemGroup(placement: .bottomBar) {
             ChosenReadButton()
             ChosenPinButton()
