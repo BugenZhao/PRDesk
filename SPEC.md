@@ -679,6 +679,17 @@ the iPad to read rather than work out again (§9, Badges).
   list (kept only for this run, not stored; a parity item, §3.2, at the top of the Parity tab), where they can be added with Add to Desk (`a`, into
   Triage), and setting Status / Priority / Pin adds them as well. A link to a comment on the current
   item expands and scrolls to that comment. ⌘-click and the ↗ button still open the browser
+  - **Previews**: the pointer resting on such a link (0.4 s; sooner from one link to the next)
+    shows the item's card, a native popover: state, whole title, the beginning of the description,
+    the author and their badges, Status, the latest event and whose turn it is, reviews, CI and
+    size, labels. On the iPad and iPhone holding the link shows the card above a menu (GitHub, Copy
+    Link, Open, and Add to Desk for an item not on it), and tapping the card opens the item; a tap
+    on the link still opens it at once. The Mac's card is only to look at: the pointer goes through
+    it, and a key, a click or a scroll puts it away. An item the app has shows at once (the
+    description only from a stored detail); another is fetched by a small query of its own, kept
+    for this run only (an open one 10 minutes, a failure one minute). Looking isn't opening:
+    nothing is stored, or marked viewed or read. Not for links to the item itself, the ↗ buttons or
+    other repositories (which the system previews on iOS); a link to a comment shows its item
 - **Handoff**: the item being looked at is offered on my other devices (the Mac's Dock, the
   iPad's, the phone's app switcher), and picking it there opens the same item on the same tab
   (Conversation or Commits), by the rules for links below (also when it starts the app:

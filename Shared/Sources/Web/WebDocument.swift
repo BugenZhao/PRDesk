@@ -37,9 +37,17 @@ final class WebDocument: NSObject {
     #if os(iOS)
         /// Shows a menu the page asks for at a point of the window, set by the view showing the page.
         var menuHandler: ((MenuRequest, CGPoint) -> Void)?
+        /// The preview for a link being held, and what opens it; nil for a link with none (to the
+        /// item the page is of, or to no item).
+        var linkPreview: ((URL) -> LinkPreview?)?
+        /// The link whose preview is shown.
+        var previewedLink: LinkPreview?
     #endif
 
     #if os(macOS)
+        /// The pointer is on a link to another item (`repo`, number, the link's place in the web
+        /// view), or no longer on one.
+        var hoverLink: ((LinkHover?) -> Void)?
         /// The menu for right-clicking a person, set by the view showing the page.
         var loginMenu: ((String) -> NSMenu)?
         /// The menu of reactions to add on a comment, review or description, by node id.
@@ -95,6 +103,9 @@ final class WebDocument: NSObject {
         if key != shownKey {
             shownKey = key
             if pendingAnchor?.key != key { pendingAnchor = nil }
+            #if os(macOS)
+                hoverLink?(nil)
+            #endif
             // Hidden until the new document is in, rather than showing the previous item's.
             setPageShown(false)
         }
@@ -234,6 +245,16 @@ extension WebDocument: WKScriptMessageHandler {
             if let login = body["login"] as? String { AppModel.openProfile(login) }
         case "openItem":
             if let repo = body["repo"] as? String, let number = body["number"] as? Int { openItem?(repo, number) }
+        #if os(macOS)
+            case "linkHover":
+                if let repo = body["repo"] as? String, let number = body["number"] as? Int,
+                   let width = body["width"] as? Double, let height = body["height"] as? Double
+                {
+                    hoverLink?(LinkHover(repo: repo, number: number, rect: CGRect(origin: point, size: CGSize(width: width, height: height)), webView: webView))
+                }
+            case "linkLeave":
+                hoverLink?(nil)
+        #endif
         case "fileMenu":
             if let path = body["path"] as? String {
                 showMenu(.file(path: path, url: body["url"] as? String ?? "", viewed: body["viewed"] as? Bool), at: point)

@@ -49,7 +49,9 @@ struct DeskLayout: Equatable {
     /// (iOS 27.2), the system's limit is 343 pt in a window that isn't compact, whatever the
     /// list's width (beside the detail, over it, or the whole window wide), and the window's
     /// width less 16.5 pt a side in a compact one (369 pt on a 402 pt phone).
-    var previewMaxWidth: CGFloat {
+    var previewMaxWidth: CGFloat { Self.previewMaxWidth(isCompact: isCompact, width: width) }
+
+    static func previewMaxWidth(isCompact: Bool, width: CGFloat) -> CGFloat {
         isCompact ? width - 34 : 342
     }
 

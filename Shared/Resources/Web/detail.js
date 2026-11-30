@@ -678,6 +678,11 @@ const PRDesk = (() => {
     return { repo: match[1].toLowerCase(), number: match[2], subpage: match[3] && match[3] !== "/", hash: match[4] };
   }
 
+  /** The item the page is of. */
+  function currentItem() {
+    return itemLink((document.documentElement.dataset.page === "files" ? files.url : timeline.url) || "");
+  }
+
   /** Expands and scrolls to the comment a link's anchor names, if this page shows it. */
   function revealAnchor(hash) {
     const anchor = document.querySelector(`a.icon-link[href$="${CSS.escape(hash)}"]`);
@@ -697,13 +702,47 @@ const PRDesk = (() => {
     if (event.metaKey || event.shiftKey || event.altKey || link.closest(".icon-link")) return;
     const target = itemLink(link.href);
     if (!target) return;
-    const current = itemLink((document.documentElement.dataset.page === "files" ? files.url : timeline.url) || "");
+    const current = currentItem();
     if (current && target.repo === current.repo && target.number === current.number) {
       if (target.hash ? revealAnchor(target.hash) : !target.subpage) event.preventDefault();
       return;
     }
     event.preventDefault();
     post({ type: "openItem", repo: target.repo, number: Number(target.number) });
+  }
+
+  // The pointer on a link to another item, for the app to preview it (the Mac; under a finger
+  // holding it does, by the app itself). Only as the pointer itself moves: a page scrolled under
+  // it sends moves as well.
+  let hovered = null;
+  let pointerAt = null;
+  function hover(link) {
+    if (link === hovered) return;
+    hovered = link;
+    if (!link) post({ type: "linkLeave" });
+  }
+  if (document.documentElement.dataset.platform !== "phone") {
+    document.addEventListener("mousemove", (event) => {
+      const at = `${event.screenX},${event.screenY}`;
+      if (at === pointerAt) return;
+      pointerAt = at;
+      if (event.buttons) return hover(null);
+      const link = event.target.closest?.("a[href]");
+      if (!link || link.closest(".icon-link")) return hover(null);
+      if (link === hovered) return;
+      const target = itemLink(link.href);
+      const current = currentItem();
+      if (!target || (current && target.repo === current.repo && target.number === current.number)) return hover(null);
+      hover(link);
+      // A link over two lines is pointed at by the one the pointer is on.
+      const { clientX, clientY } = event;
+      const rects = [...link.getClientRects()];
+      const rect = rects.find((r) => clientX >= r.left - 1 && clientX <= r.right + 1 && clientY >= r.top - 1 && clientY <= r.bottom + 1)
+        || link.getBoundingClientRect();
+      post({ type: "linkHover", repo: target.repo, number: Number(target.number), x: rect.left, y: rect.top, width: rect.width, height: rect.height });
+    });
+    document.documentElement.addEventListener("mouseleave", () => hover(null));
+    addEventListener("scroll", () => hover(null), { passive: true, capture: true });
   }
 
   // On the document, not the window: under a finger WebKit sends a click only to what it takes

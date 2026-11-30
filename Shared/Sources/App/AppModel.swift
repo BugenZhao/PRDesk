@@ -536,6 +536,7 @@ final class AppModel {
     @ObservationIgnored let engine: SyncEngine
     @ObservationIgnored let affiliationEngine: AffiliationEngine
     @ObservationIgnored private let badgeShare: BadgeShare
+    @ObservationIgnored let linkPreviews = LinkPreviews()
     @ObservationIgnored private let client: GitHubClient
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var detailTask: Task<Void, Never>?
@@ -603,6 +604,12 @@ final class AppModel {
         item.isUpstream ? board[item.number] : nil
     }
 
+    /// Whether the board's fields (Status, Priority, the pin) are the app's to set: not for the
+    /// parity fork's staging PRs, nor for another tracker's items on the board.
+    func isOnBoard(_ item: Item) -> Bool {
+        !item.isParityStaging && item.isUpstream && board(for: item)?.isForeign != true
+    }
+
     /// Merger is merging the PR (Status Merging on the board), for its icon's color.
     func isMerging(_ item: Item) -> Bool {
         item.isOpen && board(for: item)?.triage == .merging
@@ -629,7 +636,7 @@ final class AppModel {
         row(for: item).insight.isUnread
     }
 
-    private func row(for item: Item) -> ItemRow {
+    func row(for item: Item) -> ItemRow {
         var state = state(for: item)
         for (request, send) in botSends[item.id] ?? [:] {
             state.setSent(at: send.at, note: send.note, for: request)
@@ -1299,6 +1306,12 @@ final class AppModel {
         }
     }
 
+    /// The item as the app has it, stored or opened from a link.
+    func knownItem(repo: String, number: Int) -> Item? {
+        let key = "\(repo.lowercased())#\(number)"
+        return snapshot.items.first { $0.repoNumber == key } ?? openedItems.first { $0.repoNumber == key }
+    }
+
     /// Opens the item a link names (a browser tab, a pasted or dropped link, the filter field), on
     /// the tab the link shows (with the checks showing for `/checks`), scrolled to the comment it
     /// points to.
@@ -1373,6 +1386,16 @@ final class AppModel {
     /// Whether adding the item would list it: not for one closed too long ago (pinning keeps it).
     func canAddToDesk(_ item: Item) -> Bool {
         isOpenedOnly(item) && isOnDesk(item)
+    }
+
+    /// The same for an item seen in a link's preview, opened or not.
+    func addToDesk(previewed item: Item) {
+        addToDesk([item].filter(canAddToDesk))
+    }
+
+    /// Whether the item is stored and in some section of the dashboard.
+    func isListed(_ item: Item) -> Bool {
+        !isOpenedOnly(item) && isOnDesk(item)
     }
 
     /// Stores items opened from links, which puts them on the desk (in Triage, without a Status).

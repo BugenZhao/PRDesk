@@ -14,12 +14,6 @@ struct ItemMenu: View {
     /// Asks for a new title, where the menu can (the detail's).
     var rename: (() -> Void)?
 
-    /// Whether the board's fields (Status, Priority, the pin) are the app's to set: not for the
-    /// parity fork's staging PRs, nor for another tracker's items on the board.
-    static func isOnBoard(_ item: Item, model: AppModel) -> Bool {
-        !item.isParityStaging && item.isUpstream && model.board(for: item)?.isForeign != true
-    }
-
     /// An emoji as a picture, in its own colors: a menu takes an image for a button's icon, and
     /// tints a template.
     static func picture(of emoji: String) -> UIImage {
@@ -46,7 +40,7 @@ struct ItemMenu: View {
             Button(isUnread ? "Mark as Read" : "Mark as Unread", systemImage: isUnread ? "envelope.open" : "envelope.badge") {
                 model.perform(.toggleRead, on: item.id)
             }
-            if Self.isOnBoard(item, model: model) {
+            if model.isOnBoard(item) {
                 let isPinned = board?.isPinned == true
                 Button(isPinned ? "Unpin" : "Pin", systemImage: isPinned ? "pin.slash" : "pin") {
                     model.perform(.togglePin, on: item.id)

@@ -164,6 +164,19 @@ enum ItemQuery {
     \(fragments)
     """
 
+    static let preview = """
+    query($owner: String!, $name: String!, $number: Int!) {
+      repository(owner: $owner, name: $name) {
+        issueOrPullRequest(number: $number) {
+          __typename ...PRFields ...IssueFields
+          ... on PullRequest { bodyText }
+          ... on Issue { bodyText }
+        }
+      }
+    }
+    \(fragments)
+    """
+
     static let viewer = "query { viewer { login } }"
 
     // MARK: Variables and responses
@@ -209,6 +222,26 @@ enum ItemQuery {
     struct NumberResponse: Decodable, Sendable {
         struct Repository: Decodable, Sendable {
             let issueOrPullRequest: Node?
+        }
+
+        let repository: Repository?
+    }
+
+    struct PreviewResponse: Decodable, Sendable {
+        struct Preview: Decodable, Sendable {
+            let node: Node
+            let bodyText: String?
+
+            private enum CodingKeys: String, CodingKey { case bodyText }
+
+            init(from decoder: any Decoder) throws {
+                node = try Node(from: decoder)
+                bodyText = try decoder.container(keyedBy: CodingKeys.self).decodeIfPresent(String.self, forKey: .bodyText)
+            }
+        }
+
+        struct Repository: Decodable, Sendable {
+            let issueOrPullRequest: Preview?
         }
 
         let repository: Repository?

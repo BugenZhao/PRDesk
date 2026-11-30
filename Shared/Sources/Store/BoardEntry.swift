@@ -157,3 +157,16 @@ struct BoardEntry: Codable, Hashable, Sendable {
 extension BoardEntry: FetchableRecord, PersistableRecord {
     static let databaseTableName = "boardItem"
 }
+
+extension TriageStatus {
+    /// On iOS for a swipe's button and the menus, and for an item's card.
+    var symbol: String {
+        switch self {
+        case .working: "studentdesk"
+        case .backlog: "tray"
+        case .skipped: "books.vertical"
+        case .muted: "archivebox"
+        case .merging: "arrow.triangle.merge"
+        }
+    }
+}

@@ -22,6 +22,85 @@ extension WebDocument {
     }
 }
 
+/// Holding a link to another item (or a right click on it): its card as the preview, which opens
+/// the item when tapped, and what can be done with the link. As on holding a row of the list; a
+/// tap still opens the item at once.
+extension WebDocument {
+    @objc(webView:contextMenuConfigurationForElement:completionHandler:)
+    func webView(
+        _ webView: WKWebView, contextMenuConfigurationForElement element: WKContextMenuElementInfo,
+        completionHandler: @escaping @MainActor (UIContextMenuConfiguration?) -> Void
+    ) {
+        previewedLink = element.linkURL.flatMap { linkPreview?($0) }
+        // Any other link is left to the system, which previews its page.
+        guard let url = element.linkURL, let preview = previewedLink else { return completionHandler(nil) }
+        let configuration = UIContextMenuConfiguration {
+            LinkPreviewController(preview: preview, window: webView.window)
+        } actionProvider: { [weak self] _ in
+            self?.linkMenu(preview, url: url)
+        }
+        Task {
+            // What the app has is read first, so that the card comes whole.
+            if !preview.needsFetch { await preview.load() }
+            completionHandler(configuration)
+            if preview.needsFetch { await preview.load() }
+        }
+    }
+
+    @objc(webView:contextMenuForElement:willCommitWithAnimator:)
+    func webView(
+        _: WKWebView, contextMenuForElement element: WKContextMenuElementInfo,
+        willCommitWithAnimator animator: any UIContextMenuInteractionCommitAnimating
+    ) {
+        animator.addCompletion { [weak self, previewedLink] in
+            if let previewedLink {
+                self?.openItem?(previewedLink.repo, previewedLink.number)
+            } else if let url = element.linkURL {
+                Platform.open(url)
+            }
+        }
+    }
+
+    private func linkMenu(_ preview: LinkPreview, url: URL) -> UIMenu {
+        let open = UIAction(title: "Open", image: UIImage(systemName: "arrow.right.circle")) { [weak self] _ in
+            self?.openItem?(preview.repo, preview.number)
+        }
+        let links = UIMenu(options: .displayInline, preferredElementSize: .medium, children: [
+            UIAction(title: "GitHub", image: UIImage(systemName: "arrow.up.right")) { _ in Platform.open(url) },
+            UIAction(title: "Copy Link", image: UIImage(systemName: "link")) { _ in Platform.copy(url.absoluteString) },
+        ])
+        // Known only once the item is.
+        let add = UIDeferredMenuElement.uncached { completion in
+            Task {
+                await preview.load()
+                guard preview.canAddToDesk else { return completion([]) }
+                completion([UIAction(title: "Add to Desk", image: UIImage(systemName: "plus")) { _ in preview.addToDesk() }])
+            }
+        }
+        // An item the app has is known at once, without a line that says it is loading.
+        let isSettled = !preview.needsFetch && !preview.canAddToDesk
+        return UIMenu(children: [links, open] + (isSettled ? [] : [add]))
+    }
+}
+
+/// A link's card as a context menu's preview, which grows as the item is fetched.
+private final class LinkPreviewController: UIHostingController<AnyView> {
+    init(preview: LinkPreview, window: UIWindow?) {
+        let width = window?.bounds.width ?? 375
+        let maxWidth = DeskLayout.previewMaxWidth(isCompact: window?.traitCollection.horizontalSizeClass != .regular, width: width)
+        super.init(rootView: AnyView(
+            PreviewFrame(maxWidth: maxWidth) { LinkPreviewCard(preview: preview) }.environment(preview.model)
+        ))
+        sizingOptions = .preferredContentSize
+        preferredContentSize = sizeThatFits(in: UIView.layoutFittingExpandedSize)
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+}
+
 /// A document's page. It reaches up under whatever is laid over its top (the navigation bar, a
 /// pane's header, a `pageBar`): the web view starts its content below all of that and scrolls it
 /// underneath, and reports how far to the pane's `PageScroll`.

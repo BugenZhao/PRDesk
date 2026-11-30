@@ -27,7 +27,7 @@ struct ChosenPinButton: View {
 
     var body: some View {
         // Pins are for what the dashboard can show (`AppModel.perform`).
-        let items = model.chosenItems.filter { ItemMenu.isOnBoard($0, model: model) && !$0.isParity }
+        let items = model.chosenItems.filter { model.isOnBoard($0) && !$0.isParity }
         let unpins = !items.isEmpty && items.allSatisfy { model.board(for: $0)?.isPinned == true }
         Button(unpins ? "Unpin" : "Pin", systemImage: unpins ? "pin.slash" : "pin") {
             model.perform(.togglePin, on: items.map(\.id))
@@ -40,7 +40,7 @@ struct ChosenStatusMenu: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let items = model.chosenItems.filter { ItemMenu.isOnBoard($0, model: model) }
+        let items = model.chosenItems.filter { model.isOnBoard($0) }
         Menu("Status", systemImage: "square.stack") {
             GroupToggle(of: items, has: { model.listedTriage(for: $0) == nil }) { clear(items) } label: {
                 Text("Triage")
@@ -72,7 +72,7 @@ struct ChosenPriorityMenu: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let items = model.chosenItems.filter { ItemMenu.isOnBoard($0, model: model) }
+        let items = model.chosenItems.filter { model.isOnBoard($0) }
         Menu("Priority", systemImage: "exclamationmark") {
             ForEach(Priority.allCases, id: \.self) { priority in
                 toggle(priority, of: items) { Label(priority.optionName, systemImage: priority.symbol) }

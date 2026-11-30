@@ -202,6 +202,20 @@ actor SyncEngine {
         return item
     }
 
+    /// One item by number with its description as plain text, for a link's preview. Not stored.
+    func fetchPreview(repo: String, number: Int) async throws -> (item: Item, bodyText: String) {
+        let (owner, name) = Self.split(repo)
+        let response = try await client.query(
+            ItemQuery.preview,
+            variables: ItemQuery.NumberVariables(owner: owner, name: name, number: number),
+            as: ItemQuery.PreviewResponse.self
+        )
+        guard let preview = response.repository?.issueOrPullRequest, let item = preview.node.item(fetchedAt: Date()) else {
+            throw SyncError.notFound(repo: repo, number: number)
+        }
+        return (item, preview.bodyText ?? "")
+    }
+
     /// The Markdown body of a pull request.
     func fetchBody(repo: String, number: Int) async throws -> String {
         struct Pull: Decodable, Sendable { let body: String? }

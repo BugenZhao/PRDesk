@@ -8,6 +8,7 @@ struct DetailView: View {
     /// The pages live as long as the pane, so switching items or tabs doesn't reload them.
     @State private var timelinePage = WebDocument(kind: .timeline)
     @State private var commitsPage = WebDocument(kind: .files)
+    @State private var linkPopover = LinkPreviewPopover()
 
     typealias DetailTab = AppModel.DetailTab
 
@@ -35,6 +36,7 @@ struct DetailView: View {
             // Links to the repository's (and the parity fork's) issues and PRs open here, not in the browser.
             for page in [timelinePage, commitsPage] {
                 page.openItem = { [model] repo, number in model.openItem(repo: repo, number: number) }
+                page.hoverLink = { [model, linkPopover] hover in linkPopover.hover(hover, model: model) }
             }
         }
         .modifier(DetailToolbar(isShown: isShown, showsTabs: isShown && model.selectedItem?.kind == .pullRequest, tab: $model.detailTab))

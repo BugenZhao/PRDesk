@@ -700,7 +700,7 @@ private struct DetailHeader: View {
     /// Status and Priority on one row: as segments, one touch away, where they fit (an iPad);
     /// as two menus where they don't (a phone), each a glass capsule saying what is set.
     private var controls: some View {
-        let onBoard = ItemMenu.isOnBoard(item, model: model)
+        let onBoard = model.isOnBoard(item)
         return ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) {
                 if onBoard {

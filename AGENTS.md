@@ -392,6 +392,12 @@ are used off the main actor); no glass on content (cards, chips, rows).
   (`useractivityd`). The Mac app signed with the certificate alone took activities from the
   phone, while the phone was offered the Mac's as its web page in Safari: hence the
   entitlements in `install.sh`.
+- A link held in a page: `contextMenuConfigurationForElement` answered with nil isn't "no menu"
+  but the system's own (a preview of the web page). Implementing `willCommitWithAnimator` takes
+  over the tap on that preview as well, so it must open such a link itself.
+- Links' previews can't be hovered in a background test copy (no pointer): dispatch a `mousemove`
+  in the page instead (with a new `screenX`; the page ignores a move that isn't one). Popovers come
+  out dark in `app_screenshot` (glass without its ground), the checks' too.
 - A popover's `attachmentAnchor: .rect(.rect(…))` is in the space of the view the popover is
   on, not the window's. A page gives its menus' points in the window (`webView.convert(_:to:
   nil)`), and the desk begins below the status bar on a phone, so the pages' popovers pointed

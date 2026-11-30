@@ -321,7 +321,7 @@ private struct ItemRowButton: View {
             .tint(.blue)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            if ItemMenu.isOnBoard(row.item, model: model) {
+            if model.isOnBoard(row.item) {
                 // By the Status the item has, not the section the row is in (an item is in
                 // several): onto the Desk, or off it to the Shelf. Triage is where the choice
                 // between the two is made, so there the Shelf is beside the Desk.
@@ -575,17 +575,6 @@ extension Priority {
 }
 
 extension TriageStatus {
-    /// For a swipe's button and the menus.
-    var symbol: String {
-        switch self {
-        case .working: "studentdesk"
-        case .backlog: "tray"
-        case .skipped: "books.vertical"
-        case .muted: "archivebox"
-        case .merging: "arrow.triangle.merge"
-        }
-    }
-
     var swipeTint: Color {
         switch self {
         case .working: .green
