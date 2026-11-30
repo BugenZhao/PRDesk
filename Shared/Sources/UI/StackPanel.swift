@@ -79,7 +79,7 @@ struct StackPanel: View {
         let entry = rung.entry
         let isCurrent = entry.number == item.number
         return Button {
-            model.openItem(repo: ladder.repo, number: entry.number)
+            model.openItem(repo: ladder.repo, number: entry.number, asLink: false)
         } label: {
             row {
                 // A staging PR landed upstream is closed on the fork; it shows as merged. One Merger

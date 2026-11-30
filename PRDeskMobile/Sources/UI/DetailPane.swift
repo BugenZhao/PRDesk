@@ -572,7 +572,7 @@ private struct Conversation: View {
     var body: some View {
         let document = TimelineDocument(
             item: item, detail: detail, previousSeenAt: model.selectedItemPreviousSeenAt,
-            showAutomated: showAutomated, people: model
+            start: model.selectedItemStart, showAutomated: showAutomated, people: model
         )
         WebDocumentView(document: page, key: item.id, payload: document.payload)
             // A link that pointed to a comment of this item scrolls to it.

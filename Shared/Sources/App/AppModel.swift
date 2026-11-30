@@ -299,7 +299,7 @@ final class AppModel {
     func stepInStack(_ offset: Int) -> Bool {
         guard let item = selectedItem, let ladder = stackLadder else { return false }
         if let number = ladder.neighbor(of: item.number, offset: offset) {
-            openItem(repo: ladder.repo, number: number)
+            openItem(repo: ladder.repo, number: number, asLink: false)
         }
         return true
     }
@@ -323,6 +323,8 @@ final class AppModel {
 
     /// `seenAt` of the selected item when it was opened, before opening moved it forward.
     private(set) var selectedItemPreviousSeenAt: Date?
+    /// Where the selected item's conversation starts, where its header scrolls away with it (iOS).
+    private(set) var selectedItemStart = ConversationStart.firstNew
     /// The selected PR's head when it was opened before, for Commits' "since you last looked".
     private(set) var selectedItemPreviousSeenHead: String?
     /// The selected item, if the user opened it (rather than the table selecting it); its head is
@@ -1013,7 +1015,12 @@ final class AppModel {
 
     /// Opens issue or PR `number` of `repo`: selects it where the list shows it, reveals it if it is
     /// on the desk (or in the Parity tab) but hidden, and otherwise fetches it into Opened.
-    func openItem(repo: String, number: Int) {
+    ///
+    /// A link starts at the item's top; a step to another of the stack (`asLink` false) is as a
+    /// row of the list.
+    func openItem(repo: String, number: Int, asLink: Bool = true) {
+        isFollowingLink = asLink
+        defer { isFollowingLink = false }
         let key = "\(repo.lowercased())#\(number)"
         let isTarget = { (item: Item) in item.repoNumber == key }
         if let selection = rows.lazy.compactMap(\.selectionID).first(where: { self.itemsByID[$0.itemID].map(isTarget) == true && $0.section != .recent }) {
@@ -1025,7 +1032,10 @@ final class AppModel {
         } else {
             Task {
                 do {
-                    showOpened(try await engine.fetchItem(repo: repo, number: number, store: false))
+                    let item = try await engine.fetchItem(repo: repo, number: number, store: false)
+                    isFollowingLink = asLink
+                    defer { isFollowingLink = false }
+                    showOpened(item)
                 } catch {
                     logger.error("Opening #\(number) failed: \(String(describing: error), privacy: .public)")
                     writeError = "Couldn't open #\(number): \(error.localizedDescription)"
@@ -1146,6 +1156,8 @@ final class AppModel {
     private(set) var canGoBack = false
     private(set) var canGoForward = false
     @ObservationIgnored private var isMovingInHistory = false
+    /// The selection being made follows a link (`selectedItemStart`).
+    @ObservationIgnored private var isFollowingLink = false
     #if os(macOS)
         @ObservationIgnored var mouseMonitor: Any?
     #endif
@@ -1790,7 +1802,10 @@ final class AppModel {
             selectedItemPreviousSeenHead = nil
             return
         }
-        selectedItemPreviousSeenAt = state(for: item).seenAt ?? snapshot.baseline
+        let seenAt = state(for: item).seenAt
+        selectedItemPreviousSeenAt = seenAt ?? snapshot.baseline
+        // All of an item never opened is new: there is no place in it to go on from.
+        selectedItemStart = isFollowingLink ? .top : seenAt == nil ? .lastPlace : .firstNew
         // Opening counts at once; only the user's own selections open anything.
         guard !isAutoSelecting else { return }
         openedItemID = item.id

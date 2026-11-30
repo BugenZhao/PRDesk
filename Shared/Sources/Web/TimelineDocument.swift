@@ -14,6 +14,16 @@ extension AppModel: TimelinePeople {
     }
 }
 
+/// Where a conversation is scrolled to when its item is selected.
+enum ConversationStart {
+    /// The first entry that is new since the item was last open, or else where it was left.
+    case firstNew
+    /// Where it was left; its top the first time.
+    case lastPlace
+    /// Its top, whatever is new and wherever it was left.
+    case top
+}
+
 /// The conversation as the timeline page shows it: the description, comment and review cards,
 /// and one-line events, as HTML blocks keyed by id (see `detail.js`).
 @MainActor
@@ -26,7 +36,10 @@ struct TimelineDocument {
     private static let expandedTail = 5
     private static let descriptionID = "description"
 
-    init(item: Item, detail: ItemDetail, previousSeenAt: Date?, showAutomated: Bool, people: some TimelinePeople) {
+    init(
+        item: Item, detail: ItemDetail, previousSeenAt: Date?, start: ConversationStart = .firstNew,
+        showAutomated: Bool, people: some TimelinePeople
+    ) {
         // A pushed commit's line names it by its short sha, which the Commits tab's list has too.
         let commits = Dictionary((detail.commits ?? []).map { ($0.shortOid, $0) }) { first, _ in first }
         let builder = Builder(people: people, previousSeenAt: previousSeenAt, commits: commits)
@@ -76,7 +89,10 @@ struct TimelineDocument {
         }
 
         cardCount = cards.count
-        let document = Document(key: item.id, url: item.url, blocks: blocks, firstNew: firstNew)
+        let document = Document(
+            key: item.id, url: item.url, blocks: blocks,
+            firstNew: start == .firstNew ? firstNew : nil, fromTop: start == .top
+        )
         payload = (try? String(decoding: JSONEncoder().encode(document), as: UTF8.self)) ?? "{}"
     }
 
@@ -85,7 +101,10 @@ struct TimelineDocument {
         /// The item's own link, which tells links to it from links elsewhere.
         var url: String
         var blocks: [Block]
+        /// The entry to scroll to.
         var firstNew: String?
+        /// Not back where the item was left, either.
+        var fromTop: Bool
     }
 
     /// A card (`head`, `preview`, lazily built `body`, `foot` of reactions) or a one-line row

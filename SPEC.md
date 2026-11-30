@@ -907,6 +907,11 @@ tabs, and each keeps its own place. Commits loads when first shown or swiped tow
 
 The page gets the whole pane:
 
+- The header going with the page, what is scrolled past isn't seen: an item followed to by a link
+  (in a page, shared to the app, its linked PR) starts at its header, as a web page would, unless
+  the link names a comment, and so does one never opened on this device. One picked from the list
+  that was open before goes to its first new entry or where it was left (§6), and back and forward
+  do too
 - The header, the tabs and a tab's own bars (the commits and their options, the files' counts) lie
   over the page's top and scroll away with it under the pane's bar, as if they were its
   beginning. Once the title is under the bar, the item fades into the bar's title place in two

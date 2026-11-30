@@ -336,8 +336,8 @@ const PRDesk = (() => {
     const firstNew = data.firstNew && timeline.blocks.get(data.firstNew);
     if (reset) {
       timeline.awaitingNew = !firstNew && !prior;
-      // New entries first; otherwise back where the item was left.
-      if (firstNew) scrollToElement(firstNew); else scrollTo(0, prior ? prior.scroll : 0);
+      // New entries first; otherwise back where the item was left, but for a link to it.
+      if (firstNew) scrollToElement(firstNew); else scrollTo(0, prior && !data.fromTop ? prior.scroll : 0);
     } else if (firstNew && timeline.awaitingNew && !userScrolled) {
       timeline.awaitingNew = false;
       scrollToElement(firstNew);
