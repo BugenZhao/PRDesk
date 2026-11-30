@@ -350,6 +350,17 @@ final class AppDatabase: Sendable {
                 t.primaryKey(["repo", "number"])
             }
         }
+        migrator.registerMigration("v34") { db in
+            try db.create(table: "inboxNote") { t in
+                t.primaryKey("threadID", .text)
+                t.column("repo", .text).notNull()
+                t.column("number", .integer).notNull()
+                t.column("reason", .text).notNull()
+                t.column("updatedAt", .datetime).notNull()
+                t.column("isRead", .boolean).notNull()
+                t.column("lastReadAt", .datetime)
+            }
+        }
         return migrator
     }
 }
@@ -358,6 +369,30 @@ final class AppDatabase: Sendable {
 
 extension PRStack: FetchableRecord, PersistableRecord {
     static let databaseTableName = "stack"
+}
+
+// MARK: - Inbox
+
+extension InboxNote: FetchableRecord, PersistableRecord {
+    static let databaseTableName = "inboxNote"
+}
+
+extension AppDatabase {
+    /// The unread notifications as GitHub last gave them, newest first: what the Inbox starts with.
+    func inboxNotes() async throws -> [InboxNote] {
+        try await reader.read { db in try InboxNote.order(Column("updatedAt").desc).fetchAll(db) }
+    }
+
+    func setInboxNotes(_ notes: [InboxNote]) async throws {
+        try await writer.write { db in
+            try InboxNote.deleteAll(db)
+            for note in notes { try note.save(db) }
+        }
+    }
+
+    func removeInboxNote(threadID: String) async throws {
+        _ = try await writer.write { db in try InboxNote.deleteOne(db, key: threadID) }
+    }
 }
 
 // MARK: - Items

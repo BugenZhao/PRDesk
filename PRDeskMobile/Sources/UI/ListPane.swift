@@ -44,17 +44,21 @@ struct ListPane: View {
             case .syncing:
                 ProgressView("Syncing…")
             case let .failed(message):
-                ContentUnavailableView {
-                    Label("Couldn't Sync", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text(message)
-                } actions: {
-                    Button("Settings") { showsSettings = true }
-                    Button("Try Again") { Task { await model.sync() } }
-                }
+                syncFailure(message)
             default:
-                EmptyView()
+                if model.mode == .inbox, let message = model.inboxError { syncFailure(message) }
             }
+        }
+    }
+
+    private func syncFailure(_ message: String) -> some View {
+        ContentUnavailableView {
+            Label("Couldn't Sync", systemImage: "exclamationmark.triangle")
+        } description: {
+            Text(message)
+        } actions: {
+            Button("Settings") { showsSettings = true }
+            Button("Try Again") { Task { await model.sync() } }
         }
     }
 }

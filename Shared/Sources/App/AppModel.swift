@@ -210,10 +210,22 @@ final class AppModel {
     /// have: opened at once it found nothing here yet, fetched the item and listed it as opened
     /// from a link, on whichever tab the app last showed.
     @ObservationIgnored private var pendingLink: ItemLink?
-    /// Unread notifications for issues and PRs in the repository, newest first.
+    /// Unread notifications for issues and PRs in the repository, newest first: those stored from
+    /// the last sync until GitHub's come in.
     private(set) var inbox: [InboxNote] = [] {
         didSet { updateBadge() }
     }
+    /// The Inbox hasn't been read from GitHub since launch, or not yet with the items its
+    /// notifications are for: an empty list says nothing yet, so it has no header with a 0.
+    @ObservationIgnored private var isInboxPending = true
+    /// Why the Inbox couldn't be read the last time.
+    private(set) var inboxError: String?
+    /// Numbers the reads of the Inbox, so one that comes in after a later one is dropped.
+    @ObservationIgnored private var inboxReadsStarted = 0
+    @ObservationIgnored private var inboxReadApplied = 0
+    /// Notification threads marked read here, with their update then: a read of the Inbox under
+    /// way meanwhile still has them unread.
+    @ObservationIgnored private var threadsReadHere: [String: Date] = [:]
 
     /// Attic items' notifications don't count; GitHub can't always be stopped from sending them.
     var unreadInboxCount: Int { inbox.count { !$0.isRead && !isMuted($0) } }
@@ -595,6 +607,8 @@ final class AppModel {
             #endif
         }
         tasks.append(Task { [weak self, db] in
+            // Before the items, so the first list, its selection and the badge have it.
+            if let notes = try? await db.inboxNotes(), let self, inboxReadApplied == 0 { inbox = notes }
             do {
                 for try await snapshot in db.observeSnapshot() {
                     guard let self else { return }
@@ -692,6 +706,9 @@ final class AppModel {
         guard syncState != .syncing, !requestsStopped else { return }
         syncState = .syncing
         lastSyncAttemptAt = Date()
+        // Alongside the searches and the board, which take many seconds, and whether they work or
+        // not: it is two small REST requests. On its own task, which a failed sync doesn't cancel.
+        let notes = Task { await refreshInbox() }
         do {
             if let result = try await engine.sync(includeBoard: includeBoard) {
                 if viewer != result.viewer {
@@ -701,9 +718,10 @@ final class AppModel {
                 lastSyncedAt = result.finishedAt
                 rateLimit = result.rateLimit
             }
+            let inboxNotes = await notes.value
             syncState = .idle
             syncFailures = 0
-            await syncInbox()
+            if let inboxNotes { await settleInbox(inboxNotes) }
             Task { await refreshAffiliations() }
             prefetchDetails()
         } catch let GraphQLClientError.rateLimited(until) {
@@ -716,31 +734,63 @@ final class AppModel {
         }
     }
 
-    private func syncInbox() async {
+    /// Reads the Inbox from GitHub and shows it, all but the notifications whose items aren't
+    /// stored; nil if it can't be read (what is shown stays).
+    private func refreshInbox() async -> [InboxNote]? {
+        inboxReadsStarted += 1
+        let read = inboxReadsStarted
         do {
-            let notes = try await engine.fetchInbox()
-            // Notifications can be for items no tracking search found; fetch a few at a time. One
-            // that can't be fetched, or comes back as another (a transferred issue), is tried again
-            // only once its notification moves on, not at every sync.
-            let known = Set(snapshot.items.map(\.repoNumber))
-            var seen = Set<String>()
-            let missing = notes.filter {
-                !known.contains($0.repoNumber) && unfetchableInbox[$0.repoNumber] != $0.updatedAt
-                    && seen.insert($0.repoNumber).inserted
+            var notes = try await engine.fetchInbox()
+            guard read > inboxReadApplied else { return notes }
+            inboxReadApplied = read
+            for index in notes.indices where threadsReadHere[notes[index].threadID].map({ $0 >= notes[index].updatedAt }) ?? false {
+                notes[index].isRead = true
             }
-            for note in missing.prefix(10) {
-                let fetched = try? await engine.fetchItem(repo: note.repo, number: note.number)
-                if fetched?.repoNumber != note.repoNumber { unfetchableInbox[note.repoNumber] = note.updatedAt }
-            }
-            let threads = await recentThreads()
-            await followNotificationReads(threads)
-            // Read ones too: a mention read on the web has subscribed the viewer all the same.
-            if DeviceRole.current.runsRules { await engine.keepMutedQuiet(notes + threads) }
             inbox = notes.sorted { $0.updatedAt > $1.updatedAt }
+            inboxError = nil
+            if missingItems(of: notes).isEmpty { isInboxPending = false }
             rebuild()
             restoreSelection()
+            do {
+                try await db.setInboxNotes(notes.filter { !$0.isRead })
+            } catch {
+                logger.error("Storing the inbox failed: \(String(describing: error), privacy: .public)")
+            }
+            return notes
         } catch {
             logger.error("Inbox sync failed: \(String(describing: error), privacy: .public)")
+            if read > inboxReadApplied { inboxError = error.localizedDescription }
+            return nil
+        }
+    }
+
+    /// What follows a read of the Inbox, once the searches have stored what they find: the items
+    /// they don't, and when threads were last read. None of it holds the list up.
+    private func settleInbox(_ notes: [InboxNote]) async {
+        // A few at a time.
+        for note in missingItems(of: notes).prefix(10) {
+            let fetched = try? await engine.fetchItem(repo: note.repo, number: note.number)
+            if fetched?.repoNumber != note.repoNumber { unfetchableInbox[note.repoNumber] = note.updatedAt }
+        }
+        // The fetched items' rows come with the next snapshot.
+        isInboxPending = false
+        rebuild()
+        restoreSelection()
+        let threads = await recentThreads()
+        await followNotificationReads(threads)
+        // Read ones too: a mention read on the web has subscribed the viewer all the same.
+        if DeviceRole.current.runsRules { await engine.keepMutedQuiet(notes + threads) }
+    }
+
+    /// One notification for each item no tracking search found. One that can't be fetched, or
+    /// comes back as another (a transferred issue), is tried again only once its notification
+    /// moves on, not at every sync.
+    private func missingItems(of notes: [InboxNote]) -> [InboxNote] {
+        let known = Set(snapshot.items.map(\.repoNumber))
+        var seen = Set<String>()
+        return notes.filter {
+            !known.contains($0.repoNumber) && unfetchableInbox[$0.repoNumber] != $0.updatedAt
+                && seen.insert($0.repoNumber).inserted
         }
     }
 
@@ -778,10 +828,12 @@ final class AppModel {
         let note = inbox[index]
         // Keep the row in place so the selection doesn't jump; the next sync drops it.
         inbox[index].isRead = true
+        threadsReadHere[note.threadID] = note.updatedAt
         rebuild()
-        Task { [weak self, engine, logger] in
+        Task { [weak self, engine, db, logger] in
             guard let self else { return }
             do {
+                try? await db.removeInboxNote(threadID: note.threadID)
                 if isAsked {
                     try await withActivity("Mark #\(item.number) read") { try await engine.markThreadRead(note.threadID) }
                 } else {
@@ -790,6 +842,7 @@ final class AppModel {
                 hint(.inbox, [item.id])
             } catch {
                 logger.error("Failed to mark thread read: \(String(describing: error), privacy: .public)")
+                threadsReadHere[note.threadID] = nil
                 if isAsked { writeError = "Couldn't mark #\(item.number) read: \(error.localizedDescription)" }
             }
         }
@@ -877,7 +930,7 @@ final class AppModel {
         } catch {
             logger.error("Following another device's change failed: \(String(describing: error), privacy: .public)")
         }
-        if !ids(.inbox).isEmpty { await syncInbox() }
+        if !ids(.inbox).isEmpty, let notes = await refreshInbox() { await settleInbox(notes) }
         if let item = selectedItem, all.contains(item.id) {
             if ids(.timeline).contains(item.id) { loadDetail(force: true) }
             if ids(.files).contains(item.id), viewedFiles[item.id] != nil { await loadViewedFiles(for: item) }
@@ -1862,7 +1915,7 @@ final class AppModel {
     /// user opening it: it isn't marked viewed or read.
     private func restoreSelection() {
         guard let restored = restoredSelection, selection == nil, !rows.isEmpty,
-              // The Inbox comes from GitHub after launch; wait for it.
+              // With none stored, the Inbox comes from GitHub after launch; wait for it.
               restored.section != .inbox || !inbox.isEmpty
         else { return }
         restoredSelection = nil
@@ -2099,6 +2152,11 @@ final class AppModel {
                     (self.heldRows[TableSelection(section: .inbox, itemID: row.item.id)] ?? row).note?.updatedAt ?? .distantPast
                 }
                 rows.sort { at($0) > at($1) }
+            }
+            // Nothing read yet isn't nothing unread; the list says which (`isInboxPending`).
+            if rows.isEmpty, isInboxPending, filterText.isEmpty {
+                show(openedRows, isOtherList: isOtherList, displaced: displaced) { _ in nil }
+                return
             }
             show(
                 openedRows + [.header(.inbox, count: rows.count, collapsed: false)] + rows.map { .item(.inbox, $0) },

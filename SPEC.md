@@ -60,7 +60,10 @@ implementation that doesn't consult the source of any existing tool. Two apps: t
   always on ⌘R; board items that aren't local yet are fetched by id
 - **Inbox**: GitHub notifications (only this repository and the parity fork, only participating,
   not watching); the unread count shows on the tab, the Dock and the menu bar; opening an item or
-  pressing `n` marks it read on GitHub
+  pressing `n` marks it read on GitHub. Read alongside each sync, not after it, and shown as soon as it
+  is in (a failed sync doesn't hold it up); items not local yet and read times follow. Kept locally,
+  so a launch starts with the Inbox as it last was; with nothing kept, the list says it is syncing,
+  not that nothing is unread
 
 ## 3.1 Triage (Bugen's Board)
 

@@ -24,7 +24,7 @@ enum CloseReason: String, Sendable {
 
 /// A notification thread from the GitHub inbox, for an issue or PR in the repository or the
 /// parity fork.
-struct InboxNote: Hashable, Sendable {
+struct InboxNote: Hashable, Codable, Sendable {
     var threadID: String
     var repo: String
     var number: Int
@@ -185,11 +185,9 @@ extension SyncEngine {
 
     /// Unread notifications in the repository and the parity fork that the viewer participates in.
     func fetchInbox() async throws -> [InboxNote] {
-        var notes: [InboxNote] = []
-        for repo in [Self.repo, Parity.repo] {
-            notes += try await fetchThreads(repo: repo, since: nil)
-        }
-        return notes
+        async let upstream = fetchThreads(repo: Self.repo, since: nil)
+        async let parity = fetchThreads(repo: Parity.repo, since: nil)
+        return try await upstream + parity
     }
 
     /// Those notifications updated in the last `readWindow`, read ones too: for when each was last
