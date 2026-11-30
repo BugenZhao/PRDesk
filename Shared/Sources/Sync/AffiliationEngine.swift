@@ -143,6 +143,7 @@ actor AffiliationEngine {
                 user.company == nil && !user.orgs.contains { org in employers.contains { $0.githubOrgs.contains { sameLogin($0, org) } } }
                     && !employers.contains { org in user.profileEmailDomain.map(org.matches(emailDomain:)) == true }
                     && !employers.contains { org in user.bioHandle.map(org.matches(handle:)) == true }
+                    && !employers.contains { user.bioWorkplace(naming: $0) != nil }
             }
             for emailBatch in unknown.map(\.login).chunked(Self.emailBatchSize) {
                 for (login, domains) in try await fetchEmailDomains(emailBatch) {

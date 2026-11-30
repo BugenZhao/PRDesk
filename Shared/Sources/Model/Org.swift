@@ -190,14 +190,26 @@ enum Org: String, CaseIterable, Codable, Sendable, Identifiable {
     /// Whether a profile's company field names this org, word by word: "intel" matches
     /// "@intel" and "Intel Corporation" but not "Intelligence".
     func matches(company: String) -> Bool {
-        let words = " " + company.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).joined(separator: " ") + " "
+        let words = Self.words(of: company)
         return companyPatterns.contains { words.contains(" \($0) ") }
+    }
+
+    /// Lowercased words, each with a space on both sides.
+    private static func words(of text: String) -> String {
+        " " + text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).joined(separator: " ") + " "
     }
 
     /// Whether a handle mentioned in a bio (`@mistralai`, `@AMD`) names the org: one of its
     /// GitHub orgs, or a company pattern.
     func matches(handle: String) -> Bool {
         githubOrgs.contains { $0.caseInsensitiveCompare(handle) == .orderedSame } || matches(company: handle)
+    }
+
+    /// Whether one of a bio's workplaces (`UserInfo.bioWorkplaces`, the text after "at" or "@ ")
+    /// begins with the org's name: "Huawei", "Meta AI", "AWS SageMaker Inference".
+    func matches(workplace: String) -> Bool {
+        let words = Self.words(of: workplace)
+        return companyPatterns.contains { words.hasPrefix(" \($0) ") }
     }
 
     /// Whether a commit email domain is one of the org's, or a subdomain of one (`us.ibm.com`).

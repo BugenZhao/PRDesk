@@ -532,11 +532,14 @@ matched:
    `intel`, `google` and so on) have too many public members to list, so only the user's own public
    orgs are checked
 4. The profile's company field, matched as whole words (`intel` matches `@intel` and
-   `Intel Corporation`, not `Intelligence`), e.g. `@Inferact`, `Red Hat`, `AMD`, `@ROCm`
+   `Intel Corporation`, not `Intelligence`), e.g. `@Inferact`, `Red Hat`, `AMD`, `@ROCm`;
+   past employers in it don't count (`MOSI, prev @Huawei`, `ex @Alibaba`)
 5. The first `@` mention in the bio other than `@vllm-project`, e.g. "Software Engineer @mistralai",
    when it is one of the org's GitHub orgs or matches its company patterns (`@AMD`, `@llm-d`); later
    mentions tend to be projects contributed to or past jobs ("Contributor to @vllm-project, @llm-d",
-   "prev @Huawei")
+   "prev @Huawei"); then the company after "at" or "@ " in the bio ("currently works at Huawei",
+   "inference systems @ meta"), up to the first ex / former / previously in it, unless the company
+   field names another employer
 6. The domain of the public email on the profile, e.g. `@intel.com`, unless the company field names
    another org (a public email can be left over from a past job); profiles stored before bios and
    public emails were read get both in one cheap query per 100 people

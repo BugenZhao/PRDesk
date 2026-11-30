@@ -35,6 +35,40 @@ extension UserInfo {
     }
 }
 
+extension UserInfo {
+    /// The company field without the past employers in it: "MOSI" in "MOSI, prev @Huawei", nil in
+    /// "ex @Alibaba". A past employer ends at the next separator.
+    var currentCompany: String? {
+        guard let company else { return nil }
+        let current = company.replacing(/(^|[^\w@-])(?:ex|former|formerly|prev|previous|previously)\b[^,|;\/·•()\n]*/.ignoresCase()) { $0.output.1 }
+        return current.contains { $0.isLetter || $0.isNumber } ? current : nil
+    }
+
+    /// What follows "at" or "@ " in the bio ("currently works at Huawei", "inference systems @
+    /// meta"), up to the first word of a past job: from there on, even on the next line, it may all
+    /// be the past. A handle (`@mistralai`) isn't one: `bioHandle` reads those.
+    var bioWorkplaces: [String] {
+        guard let bio, !bio.isEmpty else { return [] }
+        let past = bio.firstRange(of: /\b(?:ex|former|formerly|prev|previous|previously|interned)\b/.ignoresCase())
+        return bio[..<(past?.lowerBound ?? bio.endIndex)]
+            .matches(of: /(?:@[ \t]+|\bat[ \t]+)([\p{L}\p{N}][^@|,;·•()\n\r]*)/.ignoresCase())
+            .map { $0.output.1.trimmingCharacters(in: .whitespaces.union(CharacterSet(charactersIn: ".!"))) }
+    }
+
+    /// The first of `bioWorkplaces` that names `org`, unless the company field names another
+    /// employer.
+    func bioWorkplace(naming org: Org) -> String? {
+        guard !namesOtherEmployer(than: org) else { return nil }
+        return bioWorkplaces.first(where: org.matches(workplace:))
+    }
+
+    /// Whether the company field names an employer other than `org`.
+    func namesOtherEmployer(than org: Org) -> Bool {
+        guard let currentCompany else { return false }
+        return Org.allCases.contains { $0 != org && !$0.isProject && $0.matches(company: currentCompany) }
+    }
+}
+
 /// A manual affiliation: `include` adds the badge, otherwise it is suppressed.
 struct OrgOverride: Codable, Hashable, Sendable, Identifiable {
     /// Lowercased login.
@@ -116,7 +150,7 @@ struct Affiliations: Equatable, Sendable {
     static let llmdMaintainersKey = "llmdMaintainers"
 
     /// Sources in priority order: manual, committers.md (and CODEOWNERS for vLLM), org membership,
-    /// profile company, commit email domain, username suffix.
+    /// profile company, bio, email domains, username.
     func badges(for login: String) -> [Badge] {
         Org.allCases.compactMap { badge(org: $0, for: login) }
     }
@@ -206,17 +240,18 @@ struct Affiliations: Equatable, Sendable {
             if let membership = user.orgs.first(where: { login in org.githubOrgs.contains { sameLogin($0, login) } }) {
                 return "public member of \(membership)"
             }
-            if let company = user.company, org.matches(company: company) {
+            if let company = user.currentCompany, org.matches(company: company) {
                 return "profile company: \(company)"
             }
             if let handle = user.bioHandle, org.matches(handle: handle) {
                 return "profile bio: @\(handle)"
             }
+            if let workplace = user.bioWorkplace(naming: org) {
+                return "profile bio: at \(workplace)"
+            }
             // A public email can be left over from a past job: it counts only when the company
             // field doesn't name another org.
-            if let domain = user.profileEmailDomain, org.matches(emailDomain: domain),
-               !Org.allCases.contains(where: { $0 != org && !$0.isProject && user.company.map($0.matches(company:)) == true })
-            {
+            if let domain = user.profileEmailDomain, org.matches(emailDomain: domain), !user.namesOtherEmployer(than: org) {
                 return "profile email @\(domain)"
             }
             if let domain = user.emailDomains.first(where: org.matches(emailDomain:)) {
