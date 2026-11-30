@@ -46,7 +46,9 @@ private struct MenuBarLabel: View {
     let model: AppModel
 
     var body: some View {
-        if model.unreadInboxCount == 0 {
+        if TestCopy.isOne {
+            Text("TEST")
+        } else if model.unreadInboxCount == 0 {
             Image(systemName: "tray")
         } else {
             Image(systemName: "tray.full")

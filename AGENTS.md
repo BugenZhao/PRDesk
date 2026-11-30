@@ -55,8 +55,17 @@ Check UI changes in a separate test copy, never the installed app or another ses
 DD=<your scratch dir>/DerivedData   # not .build/DerivedData, which other sessions build into
 xcodebuild -workspace PRDesk.xcworkspace -scheme PRDesk -derivedDataPath "$DD" \
   PRODUCT_BUNDLE_IDENTIFIER=com.bugenzhao.PRDesk.perftest build
-"$DD/Build/Products/Debug/PRDesk.app/Contents/MacOS/PRDesk" -PRDeskDryRunWrites YES -PRDeskNoSync YES &
+open -g -n --env CFFIXED_USER_HOME="$TESTHOME" "$DD/Build/Products/Debug/PRDesk.app" \
+  --args -PRDeskDryRunWrites YES -PRDeskNoSync YES
 ```
+
+`open -g` leaves the user's app in front (launched directly, a copy takes the focus, and they have
+typed into it thinking it was theirs), and `-n` makes it a copy of its own. `TESTHOME` is a
+directory with a copy of the database, as for a simulator (`.backup` into
+`$TESTHOME/Library/Application Support/PR Desk/db.sqlite`), so nothing done in it, by a test or by
+the user's mistake, is in theirs; leave `--env` out only to test on the real one. A test copy says
+so (`TestCopy`: an orange frame and status bar, its title, name, menu bar extra and icon): keep it
+that way. `--stderr <file>` gives its output. Quit it as soon as the test is over.
 
 - Mind the GraphQL quota (5,000 points an hour, shared with the installed app and the user's own
   use; each detail is an expensive nested query). Keep `-PRDeskNoSync YES` unless the test is
@@ -66,11 +75,11 @@ xcodebuild -workspace PRDesk.xcworkspace -scheme PRDesk -derivedDataPath "$DD" \
 
 - The own bundle id keeps it apart from `com.bugenzhao.PRDesk` (the installed copy and
   `scripts/install.sh`, which quits that id) and gives it its own preferences (collapsed sections,
-  column widths). Launch the binary directly; `open` may just activate another copy.
+  column widths). `open` without `-n` may just activate another copy.
 - Drive it with computer use in the background (`app_screenshot`, `app_click`, `app_menu`,
   `app_zoom` on `com.bugenzhao.PRDesk.perftest`), so the user keeps working. Menu commands go
   through `app_menu`; context menus can't be opened in the background.
-- It shares the real database: selecting an item marks it viewed and read, and adding or pinning
+- On the real database (no `--env`): selecting an item marks it viewed and read, and adding or pinning
   stores it. Pick items already in Recently viewed, and don't add, pin or set fields unless that is
   what's being tested. Quit the copy when done.
 - Web pages (`Shared/Resources/Web/`) can also be checked headless: load `WebResources.page(_:)` into an

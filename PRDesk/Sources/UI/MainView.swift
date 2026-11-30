@@ -26,6 +26,8 @@ struct MainView: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(ItemHandoff())
+        .overlay { TestCopyFrame() }
+        .navigationTitle(TestCopy.title)
     }
 
     private var content: some View {
@@ -114,6 +116,7 @@ struct MainView: View {
                     NSApp.appearance = NSAppearance(named: name == "dark" ? .darkAqua : .aqua)
                 }
             #endif
+            TestCopy.markIcon()
             model.start()
         }
         .onAppear {
@@ -143,6 +146,7 @@ private struct StatusBar: View {
         VStack(spacing: 0) {
             Divider()
             HStack(spacing: 6) {
+                TestCopyLabel()
                 // The latest write while it is under way and just after; otherwise the shortcuts,
                 // which give way first when the window is narrow.
                 ZStack(alignment: .leading) {
@@ -177,7 +181,8 @@ private struct StatusBar: View {
             .padding(.horizontal, 10)
             .frame(height: Self.height)
         }
-        .background(.bar)
+        .background(TestCopy.isOne ? AnyShapeStyle(TestCopy.color) : AnyShapeStyle(.bar))
+        .transformEnvironment(\.colorScheme) { if TestCopy.isOne { $0 = .light } }
     }
 }
 

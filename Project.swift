@@ -34,7 +34,10 @@ let project = Project(
                     "CODE_SIGN_IDENTITY": "-",
                     "CODE_SIGN_STYLE": "Manual",
                     "ENABLE_HARDENED_RUNTIME": "NO",
-                ]
+                    "PRDESK_NAME": "PR Desk",
+                ],
+                // Test copies by their name too: the menu bar, the app switcher.
+                debug: ["PRDESK_NAME": "TEST PR Desk"]
             )
         ),
         // The iPad (and iPhone) desk: GitHub (the board, notifications) is its only source of
