@@ -889,10 +889,11 @@ lines or one (•••, two by default):
 where the pane is wide enough for both on one row, and as two menus on that row where it isn't (a
 phone), each a glass capsule saying what is set,
 the checks in a popover from the CI status, and a round glass button for the pin. In the pane's
-bar, one capsule holds where else the item is: its agent session (`terminal`, where the board has
+bar, one capsule holds where else the item is: its linked PR (⇄, the other end of a parity pair,
+§3.2, where it has one), its agent session (`terminal`, where the board has
 one; the newest, with a menu of them all when there are several, §3.3) and GitHub (↗, the symbol
-GitHub has in the menus too). Not on a phone, whose bar is short of room: there they are the
-buttons at the menu's head. The rest (•••) is beside it: the row menu with Rename among the
+GitHub has in the menus too). Not on a phone, whose bar is short of room: there the last two are
+buttons at the menu's head, and the linked PR is further down it. The rest (•••) is beside it: the row menu with Rename among the
 item's own, then the conversation's Show Automated / Expand All / Collapse All, then refresh.
 Back and forward (§6) are one capsule at the leading end of the bar at the pane's foot, across from
 the composer's button: not there until there is somewhere to go, then both, the one with nowhere to

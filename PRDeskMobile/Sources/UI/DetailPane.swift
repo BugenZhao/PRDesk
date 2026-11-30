@@ -10,8 +10,8 @@ import SwiftUI
 struct DetailPane: View {
     @Environment(AppModel.self) private var model
     let pages: DetailPages
-    /// The bar has room for the item's session and GitHub beside the menu (not a phone's, where
-    /// they are at the menu's head).
+    /// The bar has room for the item's linked PR, session and GitHub beside the menu (not a
+    /// phone's, where they are in the menu).
     var showsLinks = true
     @AppStorage("showAutomated") private var showAutomated = false
     @State private var scrolls = PaneScrolls()
@@ -124,7 +124,7 @@ struct DetailPane: View {
     }
 
     /// In the pane's bar: the item in two lines once the header's title has scrolled under the
-    /// bar, the item elsewhere (its agent session, GitHub), and everything else about it. In the
+    /// bar, the item elsewhere (its linked PR, its agent session, GitHub), and everything else about it. In the
     /// bar at the pane's foot, back and forward, and the composer's button while it is folded away.
     @ToolbarContentBuilder
     private func toolbar(_ item: Item) -> some ToolbarContent {
@@ -138,6 +138,7 @@ struct DetailPane: View {
         // of its own.
         if showsLinks {
             ToolbarItemGroup(placement: .topBarTrailing) {
+                LinkedPRButton(item: item)
                 SessionButton(item: item) { Label("Open Agent Session", systemImage: "terminal") }
                 Button("Open on GitHub", systemImage: "arrow.up.right") { model.perform(.openInBrowser, on: item.id) }
             }
@@ -294,6 +295,18 @@ private struct BarTitle: View {
         .accessibilityHidden(!isShown)
         .accessibilityHint("Scrolls to the top")
         .animation(.easeInOut(duration: 0.2), value: isShown)
+    }
+}
+
+/// Goes to the other end of a parity pair; not there for an item without one.
+private struct LinkedPRButton: View {
+    @Environment(AppModel.self) private var model
+    let item: Item
+
+    var body: some View {
+        if model.linkedPR(of: item) != nil {
+            Button("Go to Linked PR", systemImage: "arrow.left.arrow.right") { model.perform(.openLinked, on: item.id) }
+        }
     }
 }
 
