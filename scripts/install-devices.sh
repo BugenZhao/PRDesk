@@ -2,7 +2,9 @@
 # Builds PR Desk (Release) for the iPad and iPhone once and installs it on every device of mine
 # this Mac can reach just now: by cable, or over the network where the devices can see each other
 # (at home; an office's Wi-Fi usually keeps them apart). The ones it can't reach are named and
-# left as they are. Their secrets and data stay: a device is first set up with setup-device.sh,
+# left as they are. One on another network is reached over Tailscale, if it is online there and
+# setup-bridge.sh has been run: a bridge then runs for the install alone, after the devices in
+# reach without it are done (it would stand in for those too). Their secrets and data stay: a device is first set up with setup-device.sh,
 # which also registers it for the provisioning profile.
 #
 #   scripts/install-devices.sh
@@ -18,21 +20,48 @@ TEAM=$([[ -n "$IDENTITY" ]] && security find-certificate -c "$IDENTITY" -p | ope
 
 # Which devices, before the build: with none in reach there is nothing to build for.
 LIST=$(mktemp)
-trap 'rm -f "$LIST"' EXIT
-xcrun devicectl list devices -j "$LIST" >/dev/null 2>&1
-# One line a device: its id, whether it is in reach, its name.
-DEVICES=$(python3 - "$LIST" <<'PY'
+BRIDGE_PID=""
+# The bridge takes back what it announces as it ends: it mustn't outlive the script.
+cleanup() {
+  [[ -z "$BRIDGE_PID" ]] || { kill "$BRIDGE_PID" && wait "$BRIDGE_PID"; } 2>/dev/null || true
+  rm -f "$LIST" "$LIST.tailscale"
+}
+trap cleanup EXIT
+trap 'exit 130' INT TERM HUP
+BRIDGE=.build/xcode-tailscale-bridge/.build/release/XcodeTailscaleBridge
+RECORDS=~/Library/Application\ Support/XcodeTailscaleBridge/devices.json
+TAILSCALE=$(command -v tailscale || echo /Applications/Tailscale.app/Contents/MacOS/Tailscale)
+# One line a device: its id, whether it is in reach (yes; tailscale: no, but online there and
+# known to the bridge; no), its name.
+devices() {
+  xcrun devicectl list devices -j "$LIST" >/dev/null 2>&1 </dev/null
+  { [[ -x "$BRIDGE" && -f "$RECORDS" ]] && TERM=dumb "$TAILSCALE" status --json 2>/dev/null || true; } >"$LIST.tailscale"
+  python3 - "$LIST" "$RECORDS" <<'PY'
 import json, sys
+
+def read(path):
+    try:
+        return json.load(open(path))
+    except (OSError, ValueError):
+        return None
+
+status = read(sys.argv[1] + ".tailscale") or {}
+online = {peer.get("DNSName", "").split(".")[0] for peer in (status.get("Peer") or {}).values() if peer.get("Online")}
+bridged = {device["udid"] for device in read(sys.argv[2]) or [] if device["tailscale"] in online}
 for device in json.load(open(sys.argv[1]))["result"]["devices"]:
     hardware, connection = device.get("hardwareProperties", {}), device.get("connectionProperties", {})
     if hardware.get("reality") != "physical" or hardware.get("platform") != "iOS" or connection.get("pairingState") != "paired":
         continue
-    reach = "no" if connection.get("tunnelState") in (None, "unavailable") else "yes"
-    print("\t".join([hardware.get("udid", device["identifier"]), reach, device.get("deviceProperties", {}).get("name", "?")]))
+    udid = hardware.get("udid", device["identifier"])
+    reach = "yes"
+    if connection.get("tunnelState") in (None, "unavailable"):
+        reach = "tailscale" if udid in bridged else "no"
+    print("\t".join([udid, reach, device.get("deviceProperties", {}).get("name", "?")]))
 PY
-)
+}
+DEVICES=$(devices)
 [[ -n "$DEVICES" ]] || { echo "No paired iPad or iPhone." >&2; exit 1; }
-if ! print -r -- "$DEVICES" | awk -F'\t' '$2 == "yes"' | grep -q .; then
+if ! print -r -- "$DEVICES" | awk -F'\t' '$2 != "no"' | grep -q .; then
   print -r -- "$DEVICES" | awk -F'\t' '{print "Not in reach: " $3}'
   exit 1
 fi
@@ -60,17 +89,53 @@ fi
 APP="$DD/Build/Products/Release-iphoneos/PRDeskMobile.app"
 
 failed=0
-print -r -- "$DEVICES" | while IFS=$'\t' read -r id reach name; do
-  if [[ "$reach" != "yes" ]]; then
-    echo "Not in reach, left as it is: $name"
-  elif ! xcrun devicectl device install app --device "$id" "$APP" >/dev/null 2>&1; then
-    echo "Couldn't install on $name"
-    failed=1
-  # A locked device takes the install and not the launch: the new copy is there when it is opened.
-  elif xcrun devicectl device process launch --device "$id" --terminate-existing "$BUNDLE" >/dev/null 2>&1; then
-    echo "Installed $COMMIT and relaunched: $name"
+install() {
+  xcrun devicectl device install app --device "$1" "$APP" >/dev/null 2>&1 </dev/null
+}
+# A locked device takes the install and not the launch: the new copy is there when it is opened.
+relaunch() {
+  if xcrun devicectl device process launch --device "$1" --terminate-existing "$BUNDLE" >/dev/null 2>&1 </dev/null; then
+    echo "Installed $COMMIT$3 and relaunched: $2"
   else
-    echo "Installed $COMMIT (locked, not relaunched): $name"
+    echo "Installed $COMMIT$3 (locked, not relaunched): $2"
+  fi
+}
+print -r -- "$DEVICES" | while IFS=$'\t' read -r id reach name; do
+  if [[ "$reach" == "no" ]]; then
+    echo "Not in reach, left as it is: $name"
+  elif [[ "$reach" == "yes" ]]; then
+    if install "$id"; then relaunch "$id" "$name" ""; else echo "Couldn't install on $name"; failed=1; fi
   fi
 done
+
+# In reach now, as seen by this Mac: the bridge takes some seconds to announce a device.
+appears() {
+  for _ in {1..20}; do
+    ! devices | awk -F'\t' -v id="$1" '$1 == id && $2 == "yes"' | grep -q . || return 0
+    sleep 2
+  done
+  return 1
+}
+# The first connection through a new bridge can miss the port the device picks for it.
+install_bridged() {
+  appears "$1" || return 1
+  for _ in {1..3}; do
+    xcrun devicectl device info details --device "$1" --timeout 30 >/dev/null 2>&1 </dev/null || { sleep 2; continue; }
+    ! install "$1" || return 0
+  done
+  return 1
+}
+AWAY=$(print -r -- "$DEVICES" | awk -F'\t' '$2 == "tailscale"')
+if [[ -n "$AWAY" ]]; then
+  "$BRIDGE" --run >/dev/null 2>&1 &
+  BRIDGE_PID=$!
+  print -r -- "$AWAY" | while IFS=$'\t' read -r id reach name; do
+    if install_bridged "$id"; then
+      relaunch "$id" "$name" " over Tailscale"
+    else
+      echo "Couldn't install over Tailscale on $name (see ~/Library/Logs/XcodeTailscaleBridge.log)"
+      failed=1
+    fi
+  done
+fi
 exit $failed
