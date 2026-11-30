@@ -621,6 +621,48 @@ extension AppDatabase {
         try await reader.read { db in try BoardEntry.fetchOne(db, key: number) }
     }
 
+    /// Makes changes to the cached board, all at once; returns the entries as they were.
+    func changeBoard(_ changes: [BoardChange]) async throws -> [Int: BoardEntry] {
+        try await writer.write { db in
+            var before: [Int: BoardEntry] = [:]
+            for change in changes {
+                let old = try BoardEntry.fetchOne(db, key: change.number)
+                before[change.number] = old
+                var entry = old ?? BoardEntry(number: change.number, itemID: "", contentID: change.contentID, isArchived: false)
+                change.field.set(&entry)
+                try entry.save(db)
+            }
+            return before
+        }
+    }
+
+    /// Takes changes to the cached board back, where nothing else has been set since.
+    func revertBoard(_ changes: [BoardChange], to before: [Int: BoardEntry]) async throws {
+        try await writer.write { db in
+            for change in changes {
+                guard var entry = try BoardEntry.fetchOne(db, key: change.number) else { continue }
+                let old = before[change.number]
+                    ?? BoardEntry(number: change.number, itemID: "", contentID: change.contentID, isArchived: false)
+                change.field.revert(&entry, to: old)
+                entry.isArchived = old.isArchived
+                if entry.itemID.isEmpty, entry.status == nil, entry.priority == nil, !entry.pinned {
+                    try entry.delete(db)
+                } else {
+                    try entry.save(db)
+                }
+            }
+        }
+    }
+
+    /// The board item an item has got by being put on the board.
+    func setBoardItemID(_ itemID: String, number: Int) async throws {
+        try await writer.write { db in
+            guard var entry = try BoardEntry.fetchOne(db, key: number) else { return }
+            entry.itemID = itemID
+            try entry.save(db)
+        }
+    }
+
     func saveBoardEntry(_ entry: BoardEntry) async throws {
         try await writer.write { db in try entry.save(db) }
     }

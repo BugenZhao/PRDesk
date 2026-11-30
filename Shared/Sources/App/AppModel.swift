@@ -1085,9 +1085,7 @@ final class AppModel {
         hint([.item, .timeline], [item.id])
         if DeviceRole.current.runsRules, submission == .approve, item.kind == .pullRequest, item.isUpstream, item.isOpen,
            board(for: item).map({ $0.isArchived && !$0.isForeign }) ?? true {
-            writeBoard("add #\(item.number) to the board as Good", activity: "#\(item.number) → Good", items: [item]) { engine in
-                try await engine.addApproved(number: item.number, contentID: item.id)
-            }
+            writeBoard({ "add \($0) to the board as Good" }, activity: "#\(item.number) → Good", changes: [(item, .good)])
         }
         // Our own action shouldn't make the item look unread.
         updateState(item) { $0.seenAt = Date() }
@@ -1693,11 +1691,7 @@ final class AppModel {
         let what = changes.count == 1 ? "#\(changes[0].item.number)" : "\(changes.count) items"
         let statuses = Set(changes.map(\.status))
         let to = statuses.count == 1 ? (statuses.first!?.rawValue ?? "Triage") : "Status"
-        writeBoard("set the status of \(what)", activity: "\(what) → \(to)", items: changes.map(\.item)) { engine in
-            for change in changes {
-                try await engine.setTriage(change.status, number: change.item.number, contentID: change.item.id)
-            }
-        }
+        writeBoard({ "set the status of \($0)" }, activity: "\(what) → \(to)", changes: changes.map { ($0.item, .status($0.status)) })
     }
 
     /// Marks PRs just sent with 🚀 as Merging on the board, without waiting for Merger to (SPEC
@@ -1706,11 +1700,9 @@ final class AppModel {
         let items = items.filter { board(for: $0)?.isForeign != true && board(for: $0)?.triage != .merging }
         guard !items.isEmpty else { return }
         let what = items.count == 1 ? "#\(items[0].number)" : "\(items.count) items"
-        writeBoard("set \(what) to Merging", activity: "\(what) → Merging", items: items) { engine in
-            for item in items {
-                try await engine.setMerging(number: item.number, contentID: item.id)
-            }
-        }
+        writeBoard(
+            { "set \($0) to Merging" }, activity: "\(what) → Merging", changes: items.map { ($0, .status(.merging)) }
+        ) { await $0.sendMerging($1) }
     }
 
     private func setPriority(_ changes: [(item: Item, priority: Priority?)]) {
@@ -1720,11 +1712,7 @@ final class AppModel {
         let what = changes.count == 1 ? "#\(changes[0].item.number)" : "\(changes.count) items"
         let priorities = Set(changes.map(\.priority))
         let to = priorities.count == 1 ? (priorities.first!.map { "\($0.optionName) priority" } ?? "no priority") : "Priority"
-        writeBoard("set the priority of \(what)", activity: "\(what) → \(to)", items: changes.map(\.item)) { engine in
-            for change in changes {
-                try await engine.setPriority(change.priority, number: change.item.number, contentID: change.item.id)
-            }
-        }
+        writeBoard({ "set the priority of \($0)" }, activity: "\(what) → \(to)", changes: changes.map { ($0.item, .priority($0.priority)) })
     }
 
     private func setPins(_ changes: [(item: Item, pinned: Bool)]) {
@@ -1734,36 +1722,66 @@ final class AppModel {
         registerUndo(pins ? "Pin" : "Unpin") { $0.setPins(previous) }
         let what = changes.count == 1 ? "#\(changes[0].item.number)" : "\(changes.count) items"
         let verb = Set(changes.map(\.pinned)).count > 1 ? "pin / unpin" : pins ? "pin" : "unpin"
-        writeBoard("\(verb) \(what)", activity: "\(verb.capitalized) \(what)", items: changes.map(\.item)) { engine in
-            for change in changes {
-                try await engine.setPinned(change.pinned, number: change.item.number, contentID: change.item.id)
-            }
-        }
+        writeBoard({ "\(verb) \($0)" }, activity: "\(verb.capitalized) \(what)", changes: changes.map { ($0.item, .pinned($0.pinned)) })
     }
 
     /// The latest board write for each item. A write waits for those of its items before it, so an
     /// undo never reaches GitHub ahead of what it undoes; other items' writes don't wait.
     @ObservationIgnored private var pendingBoardWrites: [Int: Task<Void, Never>] = [:]
 
-    /// `activity` is what the status bar says meanwhile.
-    private func writeBoard(_ what: String, activity: String, items: [Item], _ write: @escaping @Sendable (SyncEngine) async throws -> Void) {
+    private struct BoardWriteFailed: Error {
+        var outcome: BoardOutcome
+    }
+
+    /// Writes to the board: shown on every row at once, then sent together. `describe` says what
+    /// for an alert, given the items it failed for; `activity` is what the status bar says meanwhile.
+    private func writeBoard(
+        _ describe: @escaping (String) -> String, activity: String, changes: [(item: Item, field: BoardChange.Field)],
+        send: @escaping @Sendable (SyncEngine, AppliedBoardChanges) async -> BoardOutcome = { await $0.send($1) }
+    ) {
+        let items = changes.map(\.item)
         let numbers = items.map(\.number)
         let earlier = numbers.compactMap { pendingBoardWrites[$0] }
+        let changes = changes.map { BoardChange(number: $0.item.number, contentID: $0.item.id, field: $0.field) }
         let task = Task { [engine, logger] in
-            for task in earlier { await task.value }
+            var outcome = BoardOutcome()
             do {
-                try await withActivity(activity) { try await write(engine) }
-                hint(.board, items.map(\.id))
-            } catch {
-                logger.error("Failed to \(what, privacy: .public): \(String(describing: error), privacy: .public)")
-                self.writeError = if case BoardError.subscription = error {
-                    error.localizedDescription
-                } else {
-                    "Couldn't \(what): \(error.localizedDescription)"
+                try await withActivity(activity) {
+                    let applied = try await engine.apply(changes)
+                    for task in earlier { await task.value }
+                    let outcome = await send(engine, applied)
+                    if !outcome.isEmpty { throw BoardWriteFailed(outcome: outcome) }
                 }
+            } catch let error as BoardWriteFailed {
+                outcome = error.outcome
+            } catch {
+                outcome.failed = numbers.map { ($0, error) }
             }
+            let failed = Set(outcome.failed.map(\.number))
+            hint(.board, items.filter { !failed.contains($0.number) }.map(\.id))
+            guard !outcome.isEmpty else { return }
+            for (number, error) in outcome.failed + outcome.notFollowed {
+                logger.error("Failed to \(describe("#\(number)"), privacy: .public): \(String(describing: error), privacy: .public)")
+            }
+            self.writeError = Self.message(of: outcome, describe: describe)
         }
         for number in numbers { pendingBoardWrites[number] = task }
+    }
+
+    /// The failures of a board write in words, those with the same reason together.
+    private static func message(of outcome: BoardOutcome, describe: (String) -> String) -> String {
+        func lines(_ failures: [(number: Int, error: any Error)], _ line: (String, String) -> String) -> [String] {
+            var numbers: [String: [String]] = [:]
+            var reasons: [String] = []
+            for (number, error) in failures {
+                let reason = error.localizedDescription
+                if numbers[reason] == nil { reasons.append(reason) }
+                numbers[reason, default: []].append("#\(number)")
+            }
+            return reasons.map { line(numbers[$0]!.formatted(.list(type: .and)), $0) }
+        }
+        return (lines(outcome.failed) { "Couldn't \(describe($0)): \($1)" } + lines(outcome.notFollowed) { "\($0): \($1)" })
+            .joined(separator: "\n\n")
     }
 
     /// How sharing badges between the devices last went (`BadgeShare`), for Settings.

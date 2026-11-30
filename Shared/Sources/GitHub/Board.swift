@@ -208,6 +208,7 @@ enum BoardError: LocalizedError {
     case missingProject
     case missingField(String)
     case missingOption(field: String, option: String)
+    case notAdded
     /// The Status was written, but the subscription that goes with it was not.
     case subscription(status: String, underlying: String)
 
@@ -216,16 +217,12 @@ enum BoardError: LocalizedError {
         case .missingProject: "Project #\(BoardQuery.number) of \(BoardQuery.owner) was not found."
         case let .missingField(field): "The board has no \(field) field."
         case let .missingOption(field, option): "The board's \(field) field has no \"\(option)\" option."
+        case .notAdded: "GitHub didn't put it on the board."
         case let .subscription(status, underlying):
             "The board now says \(status), but GitHub notifications weren't changed: \(underlying)"
                 + (underlying.contains("notifications") ? "\n\nAdd the scope with `gh auth refresh -h github.com -s notifications`, then relaunch." : "")
         }
     }
-}
-
-/// Decodes any JSON value and throws it away, for mutation results we don't need.
-private struct Ignored: Decodable, Sendable {
-    init(from _: any Decoder) throws {}
 }
 
 extension SyncEngine {
@@ -246,7 +243,7 @@ extension SyncEngine {
             )
         } while after != nil
         // Writes made while the board was being read would be undone by what it read.
-        let recent = Set(boardWrites.filter { $0.value > startedAt.addingTimeInterval(-Self.boardWriteGrace) }.keys)
+        let recent = recentlyWritten(before: startedAt)
         let previous = try await db.replaceBoard(entries, keeping: recent)
         // The first read has nothing to compare with; only the primary device follows changes.
         if !previous.isEmpty, DeviceRole.current.runsRules {
@@ -257,6 +254,11 @@ extension SyncEngine {
 
     private static let boardWriteGrace: TimeInterval = 10
 
+    /// The items the app is writing, or wrote so shortly before `date` that a read since may not say.
+    private func recentlyWritten(before date: Date) -> Set<Int> {
+        Set(boardWrites.filter { $0.value > date.addingTimeInterval(-Self.boardWriteGrace) }.keys).union(pendingBoardWrites.keys)
+    }
+
     /// Reads the board entries of these items alone, for another device's change to them
     /// (`CloudHints`), rather than the whole board; the primary device follows a new Status as it
     /// would after a read of the whole board. An item no longer on the board is left to that.
@@ -264,12 +266,12 @@ extension SyncEngine {
         let response = try await client.query(
             BoardQuery.entries, variables: BoardQuery.EntriesVariables(ids: contentIDs), as: BoardQuery.EntriesResponse.self
         )
-        let recent = boardWrites.filter { $0.value > Date().addingTimeInterval(-Self.boardWriteGrace) }
+        let recent = recentlyWritten(before: Date())
         var entries: [BoardEntry] = []
         var previous: [Int: BoardEntry] = [:]
         for case let content? in response.nodes {
             for case let item? in content.projectItems?.nodes ?? [] where item.isOnBoard {
-                guard var entry = item.node.entry, recent[entry.number] == nil else { continue }
+                guard var entry = item.node.entry, !recent.contains(entry.number) else { continue }
                 let old = try await db.boardEntry(number: entry.number)
                 // As `AppDatabase.replaceBoard`: the same option set again may leave GitHub's time.
                 if let old, old.status == entry.status, let at = old.statusAt, at > entry.statusAt ?? .distantPast {
@@ -286,246 +288,25 @@ extension SyncEngine {
         }
     }
 
-    private func schema() async throws -> BoardQuery.Schema {
+    func schema() async throws -> BoardQuery.Schema {
         if let boardSchema { return boardSchema }
         _ = try await syncBoard()
         guard let boardSchema else { throw BoardError.missingProject }
         return boardSchema
     }
 
-    /// Applies `change` to the item's board entry locally, then writes the changed field to GitHub,
-    /// adding the item to the board first if needed.
-    private func writeBoard(
-        number: Int, contentID: String,
-        change: @Sendable (inout BoardEntry) -> Void,
-        field: @Sendable (BoardQuery.Schema, BoardEntry) throws -> (id: String, value: FieldValue?)
-    ) async throws {
-        let schema = try await schema()
-        var entry = try await db.boardEntry(number: number)
-            ?? BoardEntry(number: number, itemID: "", contentID: contentID, isArchived: false)
-        let wasArchived = entry.isArchived
-        entry.isArchived = false
-        change(&entry)
-        let (fieldID, value) = try field(schema, entry)
-        boardWrites[number] = Date()
-        try await db.saveBoardEntry(entry)
-
-        if isDryRun("set board field \(fieldID) of #\(number) to \(String(describing: value))") { return }
-        if entry.itemID.isEmpty {
-            entry.itemID = try await addToBoard(projectID: schema.projectID, contentID: contentID)
-            try await db.saveBoardEntry(entry)
-        } else if wasArchived {
-            try await mutate(
-                "mutation($input: UnarchiveProjectV2ItemInput!) { unarchiveProjectV2Item(input: $input) { clientMutationId } }",
-                ["projectId": schema.projectID, "itemId": entry.itemID]
-            )
-        }
-        if let value {
-            struct Input: Encodable, Sendable { let projectId: String; let itemId: String; let fieldId: String; let value: FieldValue }
-            struct Variables: Encodable, Sendable { let input: Input }
-            _ = try await client.query(
-                "mutation($input: UpdateProjectV2ItemFieldValueInput!) { updateProjectV2ItemFieldValue(input: $input) { clientMutationId } }",
-                variables: Variables(input: Input(projectId: schema.projectID, itemId: entry.itemID, fieldId: fieldID, value: value)),
-                as: [String: Ignored].self,
-                strict: true
-            )
-        } else {
-            try await mutate(
-                "mutation($input: ClearProjectV2ItemFieldValueInput!) { clearProjectV2ItemFieldValue(input: $input) { clientMutationId } }",
-                ["projectId": schema.projectID, "itemId": entry.itemID, "fieldId": fieldID]
-            )
-        }
-        boardWrites[number] = Date()
-    }
-
-    struct FieldValue: Encodable, Sendable {
-        var singleSelectOptionId: String?
-    }
-
-    private func addToBoard(projectID: String, contentID: String) async throws -> String {
-        struct Input: Encodable, Sendable { let projectId: String; let contentId: String }
-        struct Variables: Encodable, Sendable { let input: Input }
-        struct Response: Decodable, Sendable {
-            struct Payload: Decodable, Sendable {
-                struct Item: Decodable, Sendable { let id: String }
-                let item: Item
-            }
-
-            let addProjectV2ItemById: Payload
-        }
-        return try await client.query(
-            "mutation($input: AddProjectV2ItemByIdInput!) { addProjectV2ItemById(input: $input) { item { id } } }",
-            variables: Variables(input: Input(projectId: projectID, contentId: contentID)),
-            as: Response.self,
-            strict: true
-        ).addProjectV2ItemById.item.id
-    }
-
-    private func mutate(_ mutation: String, _ input: [String: String]) async throws {
-        struct Variables: Encodable, Sendable { let input: [String: String] }
-        _ = try await client.query(mutation, variables: Variables(input: input), as: [String: Ignored].self, strict: true)
-    }
-
-    private static func option(_ field: BoardQuery.Schema.SelectField?, named name: String, in fieldName: String) throws -> (String, String) {
-        guard let field else { throw BoardError.missingField(fieldName) }
-        guard let option = field.options[name] else { throw BoardError.missingOption(field: fieldName, option: name) }
-        return (field.id, option)
-    }
-
-    /// Puts a PR the viewer just approved on the board with Status Good, as the board's own "Code
-    /// review approved" workflow does for items already on it (SPEC §3.1); those, and items of the
-    /// other tracker, are left to it. Good counts as Desk, so the subscription stays.
-    func addApproved(number: Int, contentID: String) async throws {
-        if let entry = try await db.boardEntry(number: number), !entry.isArchived || entry.isForeign { return }
-        approvalsAdded.insert(number)
-        try await writeBoard(number: number, contentID: contentID) { entry in
-            entry.status = "Good"
-            entry.statusAt = Date()
-        } field: { schema, _ in
-            let (id, option) = try Self.option(schema.status, named: "Good", in: "Status")
-            return (id, FieldValue(singleSelectOptionId: option))
-        }
-    }
-
-    /// Sets Status Merging on a PR just sent to Merger with 🚀 (SPEC §3.3). The board's automation
-    /// sets an approved PR it has just been given to Good, which would overwrite Merging; so a PR
-    /// not on the board yet (or archived) is put on it first, and Merging goes on once the
-    /// automation has set its Status (or after a while without it). The app shows Merging all along.
-    func setMerging(number: Int, contentID: String) async throws {
-        var entry = try await db.boardEntry(number: number)
-            ?? BoardEntry(number: number, itemID: "", contentID: contentID, isArchived: false)
-        if entry.isForeign { return }
-        if entry.itemID.isEmpty || entry.isArchived {
-            let wasArchived = entry.isArchived
-            entry.isArchived = false
-            entry.status = TriageStatus.merging.rawValue
-            entry.statusAt = Date()
-            boardWrites[number] = Date()
-            try await db.saveBoardEntry(entry)
-            if !isDryRun("add #\(number) to the board and wait for its automation to set the Status") {
-                let schema = try await schema()
-                if entry.itemID.isEmpty {
-                    entry.itemID = try await addToBoard(projectID: schema.projectID, contentID: contentID)
-                    try await db.saveBoardEntry(entry)
-                } else if wasArchived {
-                    try await mutate(
-                        "mutation($input: UnarchiveProjectV2ItemInput!) { unarchiveProjectV2Item(input: $input) { clientMutationId } }",
-                        ["projectId": schema.projectID, "itemId": entry.itemID]
-                    )
-                }
-                try await waitForAutomation(itemID: entry.itemID, number: number)
-            }
-        }
-        try await setTriage(.merging, number: number, contentID: contentID)
-    }
-
-    /// Waits until the board's automation has given a newly added item a Status, keeping the
-    /// sync from undoing the local entry meanwhile.
-    private func waitForAutomation(itemID: String, number: Int) async throws {
-        struct Response: Decodable, Sendable {
-            struct Node: Decodable, Sendable {
-                struct Status: Decodable, Sendable { let name: String? }
-                let status: Status?
-            }
-
-            let node: Node?
-        }
-        let query = """
-        query($id: ID!) {
-          node(id: $id) {
-            ... on ProjectV2Item {
-              status: fieldValueByName(name: "Status") { ... on ProjectV2ItemFieldSingleSelectValue { name } }
-            }
-          }
-        }
-        """
-        let deadline = Date().addingTimeInterval(Self.automationWait)
-        while Date() < deadline {
-            boardWrites[number] = Date()
-            try await Task.sleep(for: .seconds(2))
-            boardWrites[number] = Date()
-            let status = try? await client.query(query, variables: ["id": itemID], as: Response.self).node?.status?.name
-            if status != nil { return }
-        }
-        Self.boardLogger.notice("No Status from the board's automation on #\(number) after \(Self.automationWait) s")
-    }
-
-    private static let automationWait: TimeInterval = 30
-
-    /// Sets (or with nil clears) the item's Status, and moves its subscription along with it:
-    /// quiet statuses turn notifications down, leaving them turns them back on.
-    func setTriage(_ status: TriageStatus?, number: Int, contentID: String) async throws {
-        let previous = try await db.boardEntry(number: number)?.triage
-        try await writeBoard(number: number, contentID: contentID) { entry in
-            entry.status = status?.rawValue
-            entry.statusAt = Date()
-        } field: { schema, _ in
-            guard let status else {
-                guard let field = schema.status else { throw BoardError.missingField("Status") }
-                return (field.id, nil)
-            }
-            // Until the board's option is renamed, its previous name stands in.
-            let name = schema.status?.options[status.rawValue] == nil ? status.previousName ?? status.rawValue : status.rawValue
-            let (id, option) = try Self.option(schema.status, named: name, in: "Status")
-            return (id, FieldValue(singleSelectOptionId: option))
-        }
-        // A companion leaves the subscription to the primary device, which follows the change.
-        guard DeviceRole.current.runsRules else { return }
-        do {
-            try await followSubscription(from: previous, to: status, contentID: contentID)
-        } catch {
-            throw BoardError.subscription(status: status?.rawValue ?? "untriaged", underlying: error.localizedDescription)
-        }
-    }
-
-    /// Moves the subscription along with a Status change: going quiet records the viewer's
-    /// subscription and unsubscribes; leaving puts the recorded one back (SUBSCRIBED if none was
-    /// recorded), so undoing a skip restores exactly what was there. Setting the same status again
-    /// (renewing a woken skip) unsubscribes again, since a mention may have subscribed the viewer.
-    private func followSubscription(from previous: TriageStatus?, to status: TriageStatus?, contentID: String) async throws {
-        let renewing = status != nil && status == previous
-        if let quiet = status?.subscription {
-            if previous?.isQuiet != true {
-                let current = try await viewerSubscription(subjectID: contentID)
-                try await db.updateState(contentID) { $0.subscriptionBeforeQuiet = current }
-            }
-            if renewing || quiet != previous?.subscription {
-                try await setSubscription(quiet, subjectID: contentID)
-            }
-        } else if previous?.isQuiet == true {
-            // GitHub no longer takes IGNORED on an issue or PR; unsubscribing comes closest.
-            let recorded = try await db.state(contentID)?.subscriptionBeforeQuiet
-            try await setSubscription(recorded.map { $0 == "IGNORED" ? "UNSUBSCRIBED" : $0 } ?? "SUBSCRIBED", subjectID: contentID)
-            try await db.updateState(contentID) { $0.subscriptionBeforeQuiet = nil }
-        }
-    }
-
-    /// `SUBSCRIBED`, `UNSUBSCRIBED` or `IGNORED`.
-    private func viewerSubscription(subjectID: String) async throws -> String? {
-        struct Variables: Encodable, Sendable { let id: String }
-        struct Response: Decodable, Sendable {
-            struct Node: Decodable, Sendable { let viewerSubscription: String? }
-            let node: Node?
-        }
-        return try await client.query(
-            "query($id: ID!) { node(id: $id) { ... on Subscribable { viewerSubscription } } }",
-            variables: Variables(id: subjectID),
-            as: Response.self
-        ).node?.viewerSubscription
-    }
-
     /// Follows Status changes made outside the app (on the web) with the subscription, as
-    /// `setTriage` does for the app's own. Only a change counts, so a subscription changed by hand
+    /// `send` does for the app's own. Only a change counts, so a subscription changed by hand
     /// on GitHub afterwards stands. Done is set by the board's workflow, not a triage decision.
     private func followStatusChanges(_ entries: [BoardEntry], previous: [Int: BoardEntry]) async {
-        for entry in entries where !entry.isForeign && !entry.isArchived && entry.status != "Done" {
+        let moves = entries.compactMap { entry -> StatusMove? in
+            guard !entry.isForeign, !entry.isArchived, entry.status != "Done" else { return nil }
             let before = previous[entry.number]
-            guard before?.isForeign != true, before?.triage != entry.triage else { continue }
-            do {
-                try await followSubscription(from: before?.triage, to: entry.triage, contentID: entry.contentID)
-            } catch {
-                Self.boardLogger.error("Failed to follow the Status of #\(entry.number) with its subscription: \(String(describing: error), privacy: .public)")
-            }
+            guard before?.isForeign != true, before?.triage != entry.triage else { return nil }
+            return StatusMove(number: entry.number, contentID: entry.contentID, from: before?.triage, to: entry.triage)
+        }
+        for (move, error) in await followSubscriptions(moves) {
+            Self.boardLogger.error("Failed to follow the Status of #\(move.number) with its subscription: \(String(describing: error), privacy: .public)")
         }
     }
 
@@ -546,10 +327,10 @@ extension SyncEngine {
                 guard let entry = try await db.boardEntry(number: number), entry.triage == .muted else { continue }
                 let checked = try await db.state(entry.contentID)?.quietCheckedAt
                 guard at > max(entry.statusAt ?? .distantPast, checked ?? .distantPast) else { continue }
-                if try await viewerSubscription(subjectID: entry.contentID) == "SUBSCRIBED" {
+                if try await viewerSubscriptions(subjectIDs: [entry.contentID])[entry.contentID] == "SUBSCRIBED" {
                     // Recording the check would keep a real run from acting on it.
                     if isDryRun("unsubscribe from Attic #\(number) again after a \(note.reason) notification") { continue }
-                    try await setSubscription("UNSUBSCRIBED", subjectID: entry.contentID)
+                    for result in await setSubscriptions([(entry.contentID, "UNSUBSCRIBED")]) { try result.get() }
                     Self.boardLogger.notice("Unsubscribed from Attic #\(number) again after a \(note.reason, privacy: .public) notification")
                 }
                 try await db.updateState(entry.contentID) { $0.quietCheckedAt = at }
@@ -563,40 +344,4 @@ extension SyncEngine {
     private static let subscribingReasons: Set = ["mention", "team_mention", "review_requested"]
 
     private static let boardLogger = Logger(subsystem: "com.bugenzhao.PRDesk", category: "Board")
-
-    func setPriority(_ priority: Priority?, number: Int, contentID: String) async throws {
-        try await writeBoard(number: number, contentID: contentID) { entry in
-            entry.priority = priority?.optionName
-        } field: { schema, _ in
-            guard let priority else {
-                guard let field = schema.priority else { throw BoardError.missingField("Priority") }
-                return (field.id, nil)
-            }
-            let (id, option) = try Self.option(schema.priority, named: priority.optionName, in: "Priority")
-            return (id, FieldValue(singleSelectOptionId: option))
-        }
-    }
-
-    /// Pins or unpins the item: the Pinned field's one option, or no value.
-    func setPinned(_ pinned: Bool, number: Int, contentID: String) async throws {
-        try await writeBoard(number: number, contentID: contentID) { entry in
-            entry.pinned = pinned
-        } field: { schema, _ in
-            guard pinned else {
-                guard let field = schema.pinned else { throw BoardError.missingField("Pinned") }
-                return (field.id, nil)
-            }
-            let (id, option) = try Self.option(schema.pinned, named: "Pinned", in: "Pinned")
-            return (id, FieldValue(singleSelectOptionId: option))
-        }
-    }
-
-    /// `SUBSCRIBED` or `UNSUBSCRIBED` (only when participating or mentioned).
-    private func setSubscription(_ state: String, subjectID: String) async throws {
-        if isDryRun("set subscription of \(subjectID) to \(state)") { return }
-        try await mutate(
-            "mutation($input: UpdateSubscriptionInput!) { updateSubscription(input: $input) { subscribable { id } } }",
-            ["subscribableId": subjectID, "state": state]
-        )
-    }
 }

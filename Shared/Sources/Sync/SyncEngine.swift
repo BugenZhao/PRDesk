@@ -59,6 +59,9 @@ actor SyncEngine {
     /// When the app last wrote each board item, so a sync that read the board just before
     /// doesn't undo the write locally.
     var boardWrites: [Int: Date] = [:]
+    /// Writes to board items that are shown locally and not through yet, by number: however long
+    /// they take, a sync leaves the local entries.
+    var pendingBoardWrites: [Int: Int] = [:]
     /// PRs put on the board as Good for the viewer's approval this session, so one taken off the
     /// board again isn't put back by a later look at the same approval.
     var approvalsAdded: Set<Int> = []

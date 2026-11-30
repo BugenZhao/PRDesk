@@ -10,6 +10,18 @@ struct RateLimit: Sendable, Equatable {
 struct GraphQLError: Decodable, Sendable, LocalizedError {
     let message: String
     let type: String?
+    /// The top-level field it is about (an alias, in a batch of mutations), where it says.
+    let field: String?
+
+    private enum CodingKeys: CodingKey { case message, type, path }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        message = try container.decode(String.self, forKey: .message)
+        type = try container.decodeIfPresent(String.self, forKey: .type)
+        var path = try? container.nestedUnkeyedContainer(forKey: .path)
+        field = try? path?.decode(String.self)
+    }
 
     var errorDescription: String? { message }
 
@@ -124,25 +136,7 @@ actor GitHubClient {
         as _: Response.Type = Response.self,
         strict: Bool = false
     ) async throws -> Response {
-        let body = try Self.encoder.encode(Body(query: query, variables: variables))
-        let isWrite = query.drop { $0.isWhitespace }.hasPrefix("mutation")
-        try admit(method: "POST", url: Self.endpoint, body: body, label: Self.label(graphQL: query, body: body), isWrite: isWrite, isGraphQL: true)
-        var attempt = 0
-        var envelope: Envelope<Response>
-        var limit: RateLimit?
-        while true {
-            attempt += 1
-            let data: Data
-            (data, limit) = try await perform(method: "POST", url: Self.endpoint, body: body, isWrite: isWrite)
-            do {
-                envelope = try await Self.decode(Envelope<Response>.self, from: data)
-                break
-            } catch DecodingError.dataCorrupted where attempt < 3 && !isWrite {
-                // GitHub sometimes cuts off a slow response mid-body; treat it like a 502.
-                logger.info("Truncated GraphQL response, retrying")
-                try await Task.sleep(for: .seconds(attempt * 2))
-            }
-        }
+        let (envelope, limit) = try await exchange(query, variables: variables, as: Response.self)
         if let errors = envelope.errors, errors.contains(where: \.isRateLimit) {
             throw rateLimited(limit)
         }
@@ -154,6 +148,99 @@ actor GitHubClient {
             throw GraphQLClientError.emptyData(envelope.errors ?? [])
         }
         return result
+    }
+
+    /// Sends a GraphQL request and decodes the answer, its errors included.
+    private func exchange<Variables: Encodable & Sendable, Response: Decodable & Sendable>(
+        _ query: String, variables: Variables, as _: Response.Type
+    ) async throws -> (Envelope<Response>, RateLimit?) {
+        let body = try Self.encoder.encode(Body(query: query, variables: variables))
+        let isWrite = query.drop { $0.isWhitespace }.hasPrefix("mutation")
+        try admit(method: "POST", url: Self.endpoint, body: body, label: Self.label(graphQL: query, body: body), isWrite: isWrite, isGraphQL: true)
+        var attempt = 0
+        while true {
+            attempt += 1
+            let (data, limit) = try await perform(method: "POST", url: Self.endpoint, body: body, isWrite: isWrite)
+            do {
+                return try await (Self.decode(Envelope<Response>.self, from: data), limit)
+            } catch DecodingError.dataCorrupted where attempt < 3 && !isWrite {
+                // GitHub sometimes cuts off a slow response mid-body; treat it like a 502.
+                logger.info("Truncated GraphQL response, retrying")
+                try await Task.sleep(for: .seconds(attempt * 2))
+            }
+        }
+    }
+
+    /// One mutation of a batch.
+    struct Mutation: Sendable {
+        enum Value: Encodable, Sendable {
+            case string(String)
+            case object([String: String])
+
+            func encode(to encoder: any Encoder) throws {
+                var container = encoder.singleValueContainer()
+                switch self {
+                case let .string(value): try container.encode(value)
+                case let .object(value): try container.encode(value)
+                }
+            }
+        }
+
+        struct Payload: Decodable, Sendable {
+            struct Item: Decodable, Sendable { let id: String }
+            /// Of one that selects it.
+            let item: Item?
+        }
+
+        var field: String
+        var inputType: String
+        var input: [String: Value]
+        var selection = "clientMutationId"
+    }
+
+    private static let mutationsPerRequest = 20
+
+    /// Runs mutations in as few requests as can be, GitHub carrying them out in order, and says how
+    /// each went: one that fails leaves the others of its request done. A request that fails as
+    /// a whole stops those after it, which weren't sent.
+    func mutate(_ mutations: [Mutation]) async -> [Result<Mutation.Payload, any Error>] {
+        var results: [Result<Mutation.Payload, any Error>] = []
+        for chunk in mutations.chunked(Self.mutationsPerRequest) {
+            do {
+                results += try await mutateTogether(chunk)
+            } catch {
+                return results + mutations.dropFirst(results.count).map { _ in .failure(error) }
+            }
+        }
+        return results
+    }
+
+    private func mutateTogether(_ mutations: [Mutation]) async throws -> [Result<Mutation.Payload, any Error>] {
+        let variables = mutations.indices.map { "$i\($0): \(mutations[$0].inputType)!" }.joined(separator: ", ")
+        let fields = mutations.indices.map { "m\($0): \(mutations[$0].field)(input: $i\($0)) { \(mutations[$0].selection) }" }
+        let (envelope, limit) = try await exchange(
+            "mutation(\(variables)) { \(fields.joined(separator: " ")) }",
+            variables: Dictionary(uniqueKeysWithValues: mutations.indices.map { ("i\($0)", mutations[$0].input) }),
+            as: [String: Mutation.Payload?].self
+        )
+        let errors = envelope.errors ?? []
+        if !errors.isEmpty {
+            logger.warning("GraphQL errors: \(errors.map(\.message).joined(separator: "; "), privacy: .public)")
+        }
+        let data = envelope.data ?? [:]
+        if !data.values.contains(where: { $0 != nil }) {
+            if errors.contains(where: \.isRateLimit) { throw rateLimited(limit) }
+            // Nothing in particular is at fault: the request is.
+            if !errors.contains(where: { $0.field != nil }) { throw GraphQLClientError.emptyData(errors) }
+        }
+        let general = errors.filter { $0.field == nil }
+        return mutations.indices.map { index in
+            let own = errors.filter { $0.field == "m\(index)" }
+            guard own.isEmpty, let payload = data["m\(index)"] ?? nil else {
+                return .failure(GraphQLClientError.emptyData(own.isEmpty ? general : own))
+            }
+            return .success(payload)
+        }
     }
 
     /// Calls a REST endpoint, e.g. `rest("GET", "/orgs/NVIDIA/members")`, and returns the raw body.

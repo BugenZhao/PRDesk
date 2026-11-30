@@ -456,7 +456,7 @@ well
 | `⌘` / `⇧` click | Multiple selection; the shortcuts below and the context menu act on every selected item (right-clicking a row outside the selection acts on that row only). Toggles act on the whole selection: cleared if all are already set, otherwise set on all |
 | `/` | Focus the filter field |
 | `w` / `b` / `s` / `m` | Set Status to Desk / Tray / Shelf / Attic; pressing the same key again clears Status (back to untriaged); `s` on a woken Shelf item shelves it again instead of clearing |
-| `⌘Z` / `⇧⌘Z` | With the list focused, undo / redo list actions: Status, Priority, Pin (Mark as read and Close can't be undone); board writes for one item go out in order, so an undo never reaches GitHub before the original; in text fields it's still text undo |
+| `⌘Z` / `⇧⌘Z` | With the list focused, undo / redo list actions: Status, Priority, Pin (Mark as read and Close can't be undone); board writes for one item go out in order, so an undo never reaches GitHub before the original; those of several items are shown on all of them at once and sent together (20 a request), each item succeeding or failing on its own: what failed is put back and named in the alert; in text fields it's still text undo |
 | `1` / `2` / `3` / `0` | Set Priority to H / M / L / clear |
 | `p` | Pin / unpin |
 | `n` | Mark read; on a read item, mark unread until opened again or `n` is pressed, even if its notification was read (local only, GitHub notifications unchanged); opening it then shows the latest activity by others as new |

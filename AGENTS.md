@@ -451,6 +451,11 @@ are used off the main actor); no glass on content (cards, chips, rows).
   writes once it has every part, never before a step that can still fail, and loops over pages
   go through `nextPageCursor` (a page cap, and a cursor that must move). Writes aren't retried
   after a 5xx: GitHub may have made them.
+- Board writes are `BoardChange`s (`BoardWrites.swift`): `apply` shows them all locally, `send` sends
+  them as aliases of one mutation (`GitHubClient.mutate`), whose errors are told apart by `path`.
+  Between the two, and until sent, a board being read leaves those entries (`pendingBoardWrites`),
+  so `apply` must always be followed by a send. A failed one is put back and read again from GitHub,
+  which may have made it without answering.
 - GitHub GraphQL mutations must be run with `strict: true`: a failed write comes back as `data`
   with `errors`, not an HTTP error.
 - Heavy fields in the list search (e.g. comment bodies) push pages past GitHub's time limit
