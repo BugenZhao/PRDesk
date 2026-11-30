@@ -180,7 +180,7 @@ Both apps compile `Shared/`; each adds its own views and platform parts. Put new
   as the detail's sidebar, or a page on a phone, by `DeskLayout`), `ListPane` and `ItemRowView` (a SwiftUI `List`; rows of
   two lines or one, columns by `RowDensity`), `ChosenItems` (the bar for several chosen items), `DetailPane` (its header scrolls away with the
   page, `Shared/Sources/UI/PageChrome`), `ItemMenu`, `PageMenu` (the pages' menus, as popovers),
-  `SettingsView`, `DeskCommands` (the menu bar and the Mac's keys); and the
+  `SettingsView`, `DeskCommands` (the menu bar and the Mac's keys), `ListTransition` (the list going to the Full-Width List and back); and the
   platform parts: its `WebImages`, `AvatarCache` and web view host, and, for a bot without a
   webhook, a Grok sender that opens Grok Bot with the message as a draft
   (`grokbot://app/v1/prompt`)
@@ -238,10 +238,24 @@ are used off the main actor); no glass on content (cards, chips, rows).
   left this view centered, and a view in `.largeTitle` didn't show at all. The title is always
   there and fades by opacity once the header's own title has scrolled under the bar. The header
   is an overlay clipped at the bar's edge, or it shows through the bar's buttons.
-- Going between one column and two (the Full-Width List), the split view rebuilds its columns
-  at once: `withAnimation` around the change animates nothing. `DeskView.dissolveWindow` adds a
-  fade `CATransition` to the window's layer just before the change, which crossfades whatever
-  that turn of the run loop changes (checked frame by frame in a simulator recording).
+- Going between one column and two (the Full-Width List), the split view changes at once:
+  `withAnimation` around it animates nothing. But the list lives through it (the same hosting
+  controller, collection view and cells, put into another navigation controller), so
+  `ListTransition` puts the list's column back where it was before the change is seen and moves it
+  a frame at a time. What was learned making it (each seen frame by frame in a recording):
+  - It is the column's view that is moved (the navigation controller's view's superview): the
+    column puts the navigation controller's view back to its own bounds before every commit.
+  - Frame by frame, not a `UIView` animation (nor one by a SwiftUI `Animation`): the bars follow
+    one, the rows' content jumps to its last layout. A frame is about 12 ms of layout (Release, a
+    simulator), most of it the list sizing its rows; `RowDensity.step` keeps the rows from being
+    made anew at every width.
+  - SwiftUI's change is committed without the run loop coming to wait, so a run loop observer saw
+    it frames late: a `UIUpdateLink` at `beforeCATransactionCommit` sees it in time. Setting its
+    `requiresContinuousUpdates` traps in UIKit (iOS 27.2): a display link asks for the updates.
+  - No snapshot of a floating sidebar is true: of the window (or `drawHierarchy`) it has no blur,
+    the detail sharp under the rows; of the list alone it has no titles (vibrant). There the
+    sidebar isn't crossfaded.
+  - A touch beside a floating list puts it away: held off while the list moves.
 - Known, not fixed: putting the list away with the split view's own button (an iPad on its side,
   iOS 27.2 simulator) can leave the detail on a frame from the middle of the split view's
   animation, 14 pt taller at each end than its column: once the page scrolls, the header shows

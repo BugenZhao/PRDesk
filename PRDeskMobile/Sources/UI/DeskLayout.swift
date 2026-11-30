@@ -64,6 +64,15 @@ struct RowDensity: Equatable {
     var listWidth: CGFloat
     var prefersTwoLines: Bool
 
+    /// The widths the columns go by.
+    private static let steps: [CGFloat] = [450, 640, 720, 800, 960]
+
+    /// The width as far as the rows go by it: the widest step it reaches. A list being resized
+    /// is made anew only as it passes one, not at every width on the way.
+    static func step(_ width: CGFloat) -> CGFloat {
+        width > 0 ? steps.last { $0 <= width } ?? 1 : 0
+    }
+
     /// The title on its own line, the rest beneath it: by choice, and on a phone always, where
     /// one line has no room for both.
     var usesTwoLines: Bool { prefersTwoLines || !canUseOneLine }

@@ -833,8 +833,11 @@ one out, with its own button, edge swipe and animation), the list its sidebar:
   own one column, the list the whole window wide; a row pushes its detail over it, with the way
   back. Kept for wide and for narrower windows apart; turning it off brings the sidebar back.
   Rows of one line or two is a choice of its own (••• too), the same for the table and the sidebar.
-  Going between full width and the sidebar, the window dissolves from one to the other, the
-  bar's head the same across it
+  Going between full width and the sidebar, the list's edge moves, its rows laid out at every
+  width on the way, where they are scrolled to kept; beside the detail it pushes the detail out
+  and lets it in again, floating it covers and uncovers it. Where no list is on screen to move
+  (⇧⌘B with the list away, or with a detail over the Full-Width List) the window dissolves from
+  one to the other
 - The list keeps the desk's own white ground as a sidebar, not a sidebar's tint: the rows' colors
   say things
 - The bar over the list holds the lists and, on an iPad, the filter, ⤢ and ◧, the last two

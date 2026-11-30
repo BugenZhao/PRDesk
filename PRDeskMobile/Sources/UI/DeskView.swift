@@ -41,7 +41,7 @@ struct DeskView: View {
     @State private var width: CGFloat = 0
     /// Where the desk begins in the window (below the status bar, on a phone).
     @State private var origin = CGPoint.zero
-    /// The list's own width, which as a sidebar the split view decides.
+    /// The list's own width, which as a sidebar the split view decides, as far as the rows go by it.
     @State private var listWidth: CGFloat = 0
     @State private var pages = DetailPages()
     @State private var showsSettings = false
@@ -76,7 +76,7 @@ struct DeskView: View {
                         previewMaxWidth: layout.previewMaxWidth, showsWrites: layout.isListPage || layout.listFloats,
                         searchTakesBar: !layout.isCompact, showsSettings: $showsSettings
                     )
-                        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
+                        .onGeometryChange(for: CGFloat.self) { RowDensity.step($0.size.width) } action: { listWidth = $0 }
                         .navigationSplitViewColumnWidth(min: 400, ideal: 460, max: 480)
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar { if model.isChoosing { choosingToolbar(layout) } else { toolbar(layout) } }
@@ -228,28 +228,15 @@ struct DeskView: View {
     /// top (the detail is pushed over it only for a selection), as a sidebar it is out.
     private func setTable(_ isTable: Bool, _ layout: DeskLayout) {
         guard !layout.isCompact else { return }
-        dissolveWindow()
-        if layout.isWide { tableWhenWide = isTable } else { tableWhenNarrow = isTable }
-        if isTable {
-            model.selection = nil
-        } else {
-            showsList = true
-            showsFloatingList = true
+        ListTransition.run {
+            if layout.isWide { tableWhenWide = isTable } else { tableWhenNarrow = isTable }
+            if isTable {
+                model.selection = nil
+            } else {
+                showsList = true
+                showsFloatingList = true
+            }
         }
-    }
-
-    /// The split view goes from one column to two and back at once, whatever animation the
-    /// change is made with (it is UIKit's, rebuilding its columns). So the window dissolves from
-    /// how it looked to how it looks: a transition on its layer, which takes in whatever this
-    /// turn of the run loop changes.
-    private func dissolveWindow() {
-        let windows = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }
-        guard let window = windows.first, !UIAccessibility.isReduceMotionEnabled else { return }
-        let transition = CATransition()
-        transition.type = .fade
-        transition.duration = 0.28
-        transition.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        window.layer.add(transition, forKey: "deskLayout")
     }
 
     /// In one column, the detail is on top while there is a selection; going back drops it.
