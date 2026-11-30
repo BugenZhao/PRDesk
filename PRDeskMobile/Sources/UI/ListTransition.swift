@@ -18,7 +18,9 @@ final class ListTransition: NSObject {
 
     /// Makes `change`, which puts the split view into one column or back into two, and moves the
     /// list from where it was. Where there is no list on screen to move, the window dissolves.
-    static func run(_ change: () -> Void) {
+    ///
+    /// `move` is the rows' part in it, begun and ended with it.
+    static func run(_ move: RowMove, from: RowDensity, to: RowDensity, change: () -> Void) {
         current?.finish()
         guard !UIAccessibility.isReduceMotionEnabled,
               let window = UIApplication.shared.connectedScenes.lazy.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first,
@@ -28,25 +30,30 @@ final class ListTransition: NSObject {
             dissolve(window)
             return change()
         }
-        let transition = ListTransition(window: window, split: split, column: column)
+        let transition = ListTransition(window: window, split: split, column: column, move: move)
         current = transition
+        move.begin(from: from, to: to)
         change()
         transition.waitForChange()
     }
 
     private let window: UIWindow
     private let split: UISplitViewController
+    private let move: RowMove
     private let wasCollapsed: Bool
     /// Where the list was, in the window, and how large the window was.
     private let from: CGRect
     private let windowSize: CGSize
     private let spring = Spring(duration: 0.38, bounce: 0)
 
-    /// The list as it was, which fades over the list as it is (its ground and its bars are others),
-    /// and the detail as it was, which is gone from a split view of one column.
-    private let oldList: UIView?
+    /// The bar over the list as it was, which fades over the bar as it is (another one), and the
+    /// detail as it was, which is gone from a split view of one column. The rows need no such
+    /// fade: they begin as they were (`RowMove`).
+    private let oldBar: UIView?
     private let oldDetail: UIView?
-    private let listClip = UIView()
+    private let barClip = UIView()
+    /// The list's ground as it was, a sidebar's gray or a page's white, fading.
+    private let ground = UIView()
     private let detailClip = UIView()
 
     private var link: UIUpdateLink?
@@ -59,8 +66,9 @@ final class ListTransition: NSObject {
     /// The list floats over the detail, which stays where it is.
     private var floats: Bool
 
-    private init(window: UIWindow, split: UISplitViewController, column: UIView) {
+    private init(window: UIWindow, split: UISplitViewController, column: UIView, move: RowMove) {
         self.window = window
+        self.move = move
         self.split = split
         wasCollapsed = split.isCollapsed
         from = column.convert(column.bounds, to: window)
@@ -70,17 +78,19 @@ final class ListTransition: NSObject {
         func snapshot(_ rect: CGRect) -> UIView? {
             window.resizableSnapshotView(from: rect, afterScreenUpdates: false, withCapInsets: .zero)
         }
-        // A snapshot leaves out the blur of a floating list's glass (a picture drawn of the window
-        // does too), and the detail would be sharp under its rows; one of the list alone leaves out
-        // its titles, which are the glass's. There the list is just the new one.
-        oldList = floats ? nil : snapshot(from)
+        // Not of a floating list: a snapshot leaves out the blur of its glass, and the detail would
+        // be sharp under it.
+        let bar = Self.list(of: split)?.navigationBar
+        let barBottom = bar.map { $0.convert($0.bounds, to: window).maxY } ?? 0
+        oldBar = floats || barBottom <= 0 ? nil : snapshot(CGRect(x: from.minX, y: 0, width: from.width, height: barBottom))
         oldDetail = wasCollapsed || rest.width <= 0 ? nil : snapshot(rest)
         super.init()
-        // A touch beside the list waits: it would put a floating list away from under this.
-        listClip.isUserInteractionEnabled = false
-        if let oldList { listClip.addSubview(oldList) }
+        // But the detail's takes touches: one beside a floating list would put it away from under this.
+        barClip.isUserInteractionEnabled = false
+        ground.isUserInteractionEnabled = false
+        if let oldBar { barClip.addSubview(oldBar) }
         if let oldDetail { detailClip.addSubview(oldDetail) }
-        listClip.clipsToBounds = true
+        barClip.clipsToBounds = true
         detailClip.clipsToBounds = true
     }
 
@@ -125,9 +135,22 @@ final class ListTransition: NSObject {
                 .flatMap { ($0 as? UINavigationController) ?? $0.navigationController }?.viewIfLoaded?.superview
         }
         window.addSubview(detailClip)
-        window.addSubview(listClip)
+        window.addSubview(barClip)
+        if split.isCollapsed {
+            // A page's ground is its own: a sidebar's gray is it darkened (lightened, in the dark).
+            ground.backgroundColor = .label
+            ground.alpha = 0.1
+            column.addSubview(ground)
+        } else if column.traitCollection.userInterfaceStyle == .light, let list = column.subviews.last {
+            // A sidebar's is behind the list, which has none. In the dark its glass goes lighter
+            // over black, not darker: there it is what it ends as from the start.
+            ground.backgroundColor = .systemBackground
+            column.insertSubview(ground, belowSubview: list)
+        }
+        move.hold(max(from.width, to.width))
         place(0)
-        UIView.animate(withDuration: 0.15) { self.listClip.alpha = 0 }
+        UIView.animate(withDuration: 0.15) { self.barClip.alpha = 0 }
+        UIView.animate(withDuration: 0.3) { self.ground.alpha = 0 }
     }
 
     private func tick(at time: TimeInterval) {
@@ -150,11 +173,12 @@ final class ListTransition: NSObject {
             width: mix(from.width, to.width), height: mix(from.height, to.height)
         )
         UIView.performWithoutAnimation {
+            move.place(progress, width: frame.width)
             column.frame = frame
             column.layoutIfNeeded()
             let shown = container.convert(frame, to: window)
-            listClip.frame = shown
-            oldList?.frame = CGRect(origin: .zero, size: self.from.size)
+            ground.frame = column.bounds
+            barClip.frame = CGRect(x: shown.minX, y: 0, width: shown.width, height: oldBar?.bounds.height ?? 0)
             detailClip.frame = CGRect(x: shown.maxX, y: 0, width: max(0, windowSize.width - shown.maxX), height: windowSize.height)
             oldDetail?.frame.origin.x = floats ? self.from.maxX - shown.maxX : 0
             if !floats { detail?.transform = CGAffineTransform(translationX: frame.maxX - to.maxX, y: 0) }
@@ -172,23 +196,27 @@ final class ListTransition: NSObject {
         frames?.invalidate()
         link = nil
         detail?.transform = .identity
+        move.end()
         if let column {
             if isUndisturbed { column.frame = to }
             column.superview?.setNeedsLayout()
         }
-        for view in [listClip, detailClip] { view.removeFromSuperview() }
+        for view in [barClip, detailClip, ground] { view.removeFromSuperview() }
         if Self.current === self { Self.current = nil }
     }
 
     /// The split view's column with the list in it, if it is on screen and nothing is over the
     /// list (in one column the detail is pushed over it).
     private static func listColumn(of split: UISplitViewController) -> UIView? {
-        let navigation = split.children.lazy.compactMap { $0 as? UINavigationController }
-        let list = split.isCollapsed
-            ? navigation.first
-            : split.viewController(for: .primary).flatMap { ($0 as? UINavigationController) ?? $0.navigationController }
+        let list = list(of: split)
         guard let list, list.viewControllers.count == 1, let view = list.viewIfLoaded, view.window != nil else { return nil }
         return view.superview
+    }
+
+    private static func list(of split: UISplitViewController) -> UINavigationController? {
+        split.isCollapsed
+            ? split.children.lazy.compactMap { $0 as? UINavigationController }.first
+            : split.viewController(for: .primary).flatMap { ($0 as? UINavigationController) ?? $0.navigationController }
     }
 
     private static func split(in controller: UIViewController) -> UISplitViewController? {

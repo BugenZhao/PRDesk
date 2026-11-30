@@ -33,6 +33,7 @@ struct ListPane: View {
                 Divider()
             }
             ItemListView(density: density, highlightsSelection: highlightsSelection, previewMaxWidth: previewMaxWidth, rowStart: $rowStart)
+                .modifier(HeldWidth())
                 .overlay { emptyState }
                 .overlay(alignment: .bottom) {
                     VStack(spacing: 8) {
@@ -299,6 +300,7 @@ private struct ItemRowButton: View {
         let row = entry.row
         Button(action: pick) {
             ItemRowView(row: row, density: density, isParity: isParity)
+                .movesWithList()
                 // Inside the button: around the row, it would keep the list from seeing the
                 // row's insets and tag.
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { x in
@@ -403,24 +405,48 @@ private struct ColumnTitles: View {
         let widths = RowColumns(density: density, scale: scale)
         HStack(spacing: RowColumns.spacing) {
             Color.clear.frame(width: widths.marker, height: 1)
-            if density.showsNumber { title("#", .number, width: widths.number, alignment: .leading) }
-            title("Title", .title, width: nil, alignment: .leading)
+            HStack(spacing: 0) {
+                if density.showsNumber {
+                    Reveal(part: \.showsNumber, gap: RowColumns.spacing) {
+                        title("#", .number, width: widths.number, alignment: .leading)
+                    }
+                }
+                title("Title", .title, width: nil, alignment: .leading)
+            }
             if isParity {
-                title("Link", nil, width: density.showsAuthorName ? widths.author : widths.link, alignment: .leading)
+                if density.showsAuthorName {
+                    Reveal(part: \.showsAuthorName, floor: widths.link) { title("Link", nil, width: widths.author, alignment: .leading) }
+                } else {
+                    title("Link", nil, width: widths.link, alignment: .leading)
+                }
             } else if density.showsAuthorName {
-                title("Author", .author, width: widths.author, alignment: .leading)
+                Reveal(part: \.showsAuthorName, floor: widths.avatar) {
+                    title("Author", .author, width: widths.author, alignment: .leading)
+                }
             } else {
                 Color.clear.frame(width: widths.avatar, height: 1)
             }
             title("✓", .review, width: widths.review, alignment: .center)
             title("Turn", .turn, width: widths.turn, alignment: .leading)
-            title("CI", .ci, width: widths.ci, alignment: .center)
-            if density.showsSize { title("Size", .size, width: widths.size, alignment: .trailing) }
+            HStack(spacing: 0) {
+                title("CI", .ci, width: widths.ci, alignment: .center)
+                if density.showsSize {
+                    Reveal(part: \.showsSize, anchor: .trailing) {
+                        title("Size", .size, width: widths.size, alignment: .trailing).padding(.leading, RowColumns.spacing)
+                    }
+                }
+                if density.showsAge {
+                    Reveal(part: \.showsAge, anchor: .trailing) {
+                        title("Age", .age, width: widths.updated, alignment: .trailing).padding(.leading, RowColumns.spacing)
+                    }
+                }
+            }
             // The Mac's two where both fit; else one for both: Age while sorted by it, Upd
             // otherwise.
             if density.showsAge {
-                title("Age", .age, width: widths.updated, alignment: .trailing)
-                title("Upd", .updated, width: widths.updated, alignment: .trailing)
+                Reveal(part: \.showsAge, floor: widths.narrowUpdated, anchor: .trailing) {
+                    title("Upd", .updated, width: widths.updated, alignment: .trailing)
+                }
             } else if sort.key == .age {
                 title("Age", .age, width: widths.updated, alignment: .trailing)
             } else {

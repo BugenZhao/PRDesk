@@ -180,7 +180,7 @@ Both apps compile `Shared/`; each adds its own views and platform parts. Put new
   as the detail's sidebar, or a page on a phone, by `DeskLayout`), `ListPane` and `ItemRowView` (a SwiftUI `List`; rows of
   two lines or one, columns by `RowDensity`), `ChosenItems` (the bar for several chosen items), `DetailPane` (its header scrolls away with the
   page, `Shared/Sources/UI/PageChrome`), `ItemMenu`, `PageMenu` (the pages' menus, as popovers),
-  `SettingsView`, `DeskCommands` (the menu bar and the Mac's keys), `ListTransition` (the list going to the Full-Width List and back); and the
+  `SettingsView`, `DeskCommands` (the menu bar and the Mac's keys), `ListTransition` (the list going to the Full-Width List and back; its rows' part is `RowMove`); and the
   platform parts: its `WebImages`, `AvatarCache` and web view host, and, for a bot without a
   webhook, a Grok sender that opens Grok Bot with the message as a draft
   (`grokbot://app/v1/prompt`)
@@ -246,15 +246,23 @@ are used off the main actor); no glass on content (cards, chips, rows).
   - It is the column's view that is moved (the navigation controller's view's superview): the
     column puts the navigation controller's view back to its own bounds before every commit.
   - Frame by frame, not a `UIView` animation (nor one by a SwiftUI `Animation`): the bars follow
-    one, the rows' content jumps to its last layout. A frame is about 12 ms of layout (Release, a
-    simulator), most of it the list sizing its rows; `RowDensity.step` keeps the rows from being
-    made anew at every width.
+    one, the rows' content jumps to its last layout.
+  - The column moves, but the `List` in it keeps the wider end's width (`HeldWidth`), clipped by
+    the column, and only its rows' contents go by the width on the way (`movesWithList`): resized,
+    the list sized every cell for every frame. The rows are the wider end's throughout and what
+    only they have comes and goes by `RowMove.share` (`Reveal`, `Morph`): rows made anew as the
+    width passed a step (`RowDensity`) jumped there, and took 2–3 frames. `ViewThatFits` laid a
+    one-line row out three times over: `TitleAndNotes` does it in one. Measured, Release in a
+    simulator, landscape, ms a frame: two lines 9 (was 12, with up to 3 late frames a move), one
+    line 13–14 (was 16–25, with a frame of 80–130). Read `move` in the smallest views.
   - SwiftUI's change is committed without the run loop coming to wait, so a run loop observer saw
     it frames late: a `UIUpdateLink` at `beforeCATransactionCommit` sees it in time. Setting its
     `requiresContinuousUpdates` traps in UIKit (iOS 27.2): a display link asks for the updates.
   - No snapshot of a floating sidebar is true: of the window (or `drawHierarchy`) it has no blur,
-    the detail sharp under the rows; of the list alone it has no titles (vibrant). There the
-    sidebar isn't crossfaded.
+    the detail sharp under the rows; of the list alone it has no titles (vibrant). Only the bar
+    over the list is crossfaded, and not a floating one's; the rows are never (two texts over each
+    other). The ground's fade is a view of its own: not under a sidebar's glass in the dark, which
+    goes lighter over black.
   - A touch beside a floating list puts it away: held off while the list moves.
 - Known, not fixed: putting the list away with the split view's own button (an iPad on its side,
   iOS 27.2 simulator) can leave the detail on a frame from the middle of the split view's
