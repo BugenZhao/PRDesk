@@ -689,7 +689,9 @@ the iPad to read rather than work out again (§9, Badges).
   link in the filter field and pressing `↩` does the same; `#123` in the filter field is fetched on
   `↩` only when nothing in the list matches, otherwise `↩` goes back to the list as usual
 - **Back / forward**: ⌘[ / ⌘] (and the mouse's side buttons) move between items that were
-  selected, restoring each one's scroll position and expansion state on return
+  selected, restoring each one's scroll position and expansion state on return. Deselecting
+  (on a phone, going back to the list) is no step of its own and keeps what is forward; opening
+  another item drops it
 - **Writes**: a Markdown comment box at the bottom (with preview, `⌘↩` sends); open items can be
   closed: PRs directly, issues as completed / not planned. With text in the box, it's posted as a
   comment first and then closed (Close with comment). Closing asks for confirmation and has no
@@ -891,8 +893,10 @@ bar, one capsule holds where else the item is: its agent session (`terminal`, wh
 one; the newest, with a menu of them all when there are several, §3.3) and GitHub (↗, the symbol
 GitHub has in the menus too). Not on a phone, whose bar is short of room: there they are the
 buttons at the menu's head. The rest (•••) is beside it: the row menu with Rename among the
-item's own, then the conversation's Show Automated / Expand All / Collapse All, then refresh and
-back to the previous item. In
+item's own, then the conversation's Show Automated / Expand All / Collapse All, then refresh.
+Back and forward (§6) are one capsule at the leading end of the bar at the pane's foot, across from
+the composer's button: not there until there is somewhere to go, then both, the one with nowhere to
+go dimmed. In
 Commits a tap picks one commit (again for the preset) and a row's menu extends the selection to it.
 A diff's options (Wrap Lines, Expand All, Collapse All) are behind ••• at the end of its bar, which
 has to fit a phone.

@@ -125,7 +125,7 @@ struct DetailPane: View {
 
     /// In the pane's bar: the item in two lines once the header's title has scrolled under the
     /// bar, the item elsewhere (its agent session, GitHub), and everything else about it. In the
-    /// bar at the pane's foot, the composer's button while it is folded away.
+    /// bar at the pane's foot, back and forward, and the composer's button while it is folded away.
     @ToolbarContentBuilder
     private func toolbar(_ item: Item) -> some ToolbarContent {
         // In the title's own place, which the system keeps between the bar's buttons.
@@ -153,10 +153,17 @@ struct DetailPane: View {
                 }
                 Section {
                     Button("Refresh", systemImage: "arrow.clockwise") { model.loadDetail(force: true) }
-                    if model.canGoBack {
-                        Button("Back to Previous Item", systemImage: "chevron.backward") { model.goBack() }
-                    }
                 }
+            }
+        }
+        // Back and forward in one capsule, once there is either; then both, so neither moves from
+        // under a finger that goes on tapping.
+        if model.canGoBack || model.canGoForward {
+            ToolbarItemGroup(placement: .bottomBar) {
+                Button("Back", systemImage: "chevron.backward") { model.goBack() }
+                    .disabled(!model.canGoBack)
+                Button("Forward", systemImage: "chevron.forward") { model.goForward() }
+                    .disabled(!model.canGoForward)
             }
         }
         // Always there, and the bar hidden while the composer is open: taking the item out as

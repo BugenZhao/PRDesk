@@ -1163,7 +1163,8 @@ final class AppModel {
     /// `destination`.
     private func moveInHistory(from source: inout [Item.ID], to destination: inout [Item.ID]) {
         while let id = source.popLast() {
-            guard let target = historyTarget(for: id) else { continue }
+            // Already showing: what was between the two has left the desk.
+            guard id != selection?.itemID, let target = historyTarget(for: id) else { continue }
             if let current = selection?.itemID { destination.append(current) }
             isMovingInHistory = true
             defer { isMovingInHistory = false }
@@ -1191,11 +1192,21 @@ final class AppModel {
         return nil
     }
 
+    /// Going to no item is no step of its own (on a phone, every look at the list is one): what
+    /// is forward stays until another item is opened, and opening the same one again goes on from
+    /// where it was.
     private func recordHistory(from old: TableSelection?) {
-        guard !isMovingInHistory, let old, old.itemID != selection?.itemID else { return }
-        if backHistory.last != old.itemID { backHistory.append(old.itemID) }
-        if backHistory.count > Self.historyLimit { backHistory.removeFirst() }
-        forwardHistory = []
+        guard !isMovingInHistory, old?.itemID != selection?.itemID else { return }
+        if let old {
+            if backHistory.last != old.itemID { backHistory.append(old.itemID) }
+            if backHistory.count > Self.historyLimit { backHistory.removeFirst() }
+        }
+        guard let selection else { return }
+        if old == nil, backHistory.last == selection.itemID {
+            backHistory.removeLast()
+        } else {
+            forwardHistory = []
+        }
     }
 
     /// Shows an item in the section it belongs to (on the dashboard, or in the Parity tab for a
