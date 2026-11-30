@@ -85,7 +85,7 @@ struct ItemPreview: View {
 
     private var author: some View {
         let login = item.author
-        let badges = login.map(model.affiliations.badges(for:)) ?? []
+        let badges = login.map(model.badges(for:)) ?? []
         let contribution = model.contribution(for: login)
         let unvouched = contribution?.isUnvouched(badges: badges) ?? false
         let lines = personFacts(contribution: contribution, badges: badges) + profileLines(login, badges: badges)

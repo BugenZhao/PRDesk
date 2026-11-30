@@ -8,11 +8,7 @@ protocol TimelinePeople {
     func contribution(for login: String?) -> Contribution?
 }
 
-extension AppModel: TimelinePeople {
-    func badges(for login: String) -> [Badge] {
-        affiliations.badges(for: login)
-    }
-}
+extension AppModel: TimelinePeople {}
 
 /// Where a conversation is scrolled to when its item is selected.
 enum ConversationStart {

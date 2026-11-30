@@ -58,14 +58,35 @@ extension UserInfo {
     /// The first of `bioWorkplaces` that names `org`, unless the company field names another
     /// employer.
     func bioWorkplace(naming org: Org) -> String? {
+        ProfileText(self).bioWorkplace(naming: org)
+    }
+}
+
+/// What a profile's free text says about where someone works, read once for all the orgs: reading
+/// it takes milliseconds.
+private struct ProfileText {
+    let company: String?
+    /// The employers the company field names.
+    let employers: Set<Org>
+    let bioHandle: String?
+    let bioWorkplaces: [String]
+
+    init(_ user: UserInfo) {
+        let company = user.currentCompany
+        self.company = company
+        employers = company.map { company in Set(Org.allCases.filter { !$0.isProject && $0.matches(company: company) }) } ?? []
+        bioHandle = user.bioHandle
+        bioWorkplaces = user.bioWorkplaces
+    }
+
+    func bioWorkplace(naming org: Org) -> String? {
         guard !namesOtherEmployer(than: org) else { return nil }
         return bioWorkplaces.first(where: org.matches(workplace:))
     }
 
     /// Whether the company field names an employer other than `org`.
     func namesOtherEmployer(than org: Org) -> Bool {
-        guard let currentCompany else { return false }
-        return Org.allCases.contains { $0 != org && !$0.isProject && $0.matches(company: currentCompany) }
+        employers.contains { $0 != org }
     }
 }
 
@@ -150,16 +171,26 @@ struct Affiliations: Equatable, Sendable {
     static let llmdMaintainersKey = "llmdMaintainers"
 
     /// Sources in priority order: manual, committers.md (and CODEOWNERS for vLLM), org membership,
-    /// profile company, bio, email domains, username.
+    /// profile company, bio, email domains, username. Views ask `AppModel.badges(for:)`, which
+    /// keeps the answers.
     func badges(for login: String) -> [Badge] {
-        Org.allCases.compactMap { badge(org: $0, for: login) }
+        let text = profileText(of: login)
+        return Org.allCases.compactMap { badge(org: $0, for: login, text: text) }
     }
 
     func badge(org: Org, for login: String) -> Badge? {
+        badge(org: org, for: login, text: profileText(of: login))
+    }
+
+    private func badge(org: Org, for login: String, text: ProfileText?) -> Badge? {
         if let override = override(org: org, for: login) {
             return override.include ? Badge(org: org, source: "added manually") : nil
         }
-        return detectedBadge(org: org, for: login)
+        return detectedBadge(org: org, for: login, text: text)
+    }
+
+    private func profileText(of login: String) -> ProfileText? {
+        users[login.lowercased()].map(ProfileText.init)
     }
 
     /// The manual entry for `login` and `org`, if any.
@@ -169,13 +200,13 @@ struct Affiliations: Equatable, Sendable {
     }
 
     /// The badge the public data gives, manual entries aside.
-    func detectedBadge(org: Org, for login: String) -> Badge? {
+    private func detectedBadge(org: Org, for login: String, text: ProfileText?) -> Badge? {
         let key = login.lowercased()
         if org == .vllm { return vllmBadge(for: key) }
         if org == .llmd, let roles = llmdMaintainers[key], !roles.isEmpty {
             return Badge(org: .llmd, source: roles.joined(separator: "; "))
         }
-        return source(of: org, for: key).map { Badge(org: org, source: $0) }
+        return source(of: org, for: key, text: text).map { Badge(org: org, source: $0) }
     }
 
     /// Whether `login` has the org's full badge (for vLLM, not just the gray member tier), which
@@ -201,7 +232,7 @@ struct Affiliations: Equatable, Sendable {
             }
         } else {
             for key in keys where !hasFullBadge(org: org, for: key) {
-                if let hidden = override(org: org, for: key), detectedBadge(org: org, for: key)?.isSecondary == false {
+                if let hidden = override(org: org, for: key), detectedBadge(org: org, for: key, text: profileText(of: key))?.isSecondary == false {
                     delete.append(hidden)
                 } else {
                     save.append(OrgOverride(login: key, org: org, include: true))
@@ -232,26 +263,26 @@ struct Affiliations: Equatable, Sendable {
         return nil
     }
 
-    private func source(of org: Org, for key: String) -> String? {
+    private func source(of org: Org, for key: String, text: ProfileText?) -> String? {
         if members[org]?.contains(key) == true {
             return "member of \(org.githubOrgs.joined(separator: " / "))"
         }
-        if let user = users[key] {
+        if let user = users[key], let text {
             if let membership = user.orgs.first(where: { login in org.githubOrgs.contains { sameLogin($0, login) } }) {
                 return "public member of \(membership)"
             }
-            if let company = user.currentCompany, org.matches(company: company) {
+            if let company = text.company, org.matches(company: company) {
                 return "profile company: \(company)"
             }
-            if let handle = user.bioHandle, org.matches(handle: handle) {
+            if let handle = text.bioHandle, org.matches(handle: handle) {
                 return "profile bio: @\(handle)"
             }
-            if let workplace = user.bioWorkplace(naming: org) {
+            if let workplace = text.bioWorkplace(naming: org) {
                 return "profile bio: at \(workplace)"
             }
             // A public email can be left over from a past job: it counts only when the company
             // field doesn't name another org.
-            if let domain = user.profileEmailDomain, org.matches(emailDomain: domain), !user.namesOtherEmployer(than: org) {
+            if let domain = user.profileEmailDomain, org.matches(emailDomain: domain), !text.namesOtherEmployer(than: org) {
                 return "profile email @\(domain)"
             }
             if let domain = user.emailDomains.first(where: org.matches(emailDomain:)) {

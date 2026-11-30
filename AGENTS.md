@@ -442,6 +442,9 @@ are used off the main actor); no glass on content (cards, chips, rows).
 - List rows draw their cells into the row's layer (`canDrawSubviewsIntoLayer`). Never fade a cell
   with `alphaValue` (AppKit then renders it offscreen, ~50 ms a row; use `RunsCellView.opacity`),
   and don't set per-cell tooltips (the table shows one for the hovered cell, worked out lazily).
+- Ask `AppModel.badges(for:)` for a person's badges, not `Affiliations.badges(for:)`: working them
+  out reads the profile with regexes, and every row drawn and name in a conversation asks (it was
+  most of the 0.1–0.3 s the main thread was held by a change of selection).
 - Only user-initiated selection counts as opening an item (viewed, unread cleared, notification
   marked read). Selections the table makes itself go through `AppModel.autoSelect`; otherwise a
   row leaving the list selects its neighbor, which gets read and leaves too, in a chain.

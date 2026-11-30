@@ -103,7 +103,7 @@ struct PersonMenuView: View {
 
     var body: some View {
         let affiliations = model.affiliations
-        let facts = personFacts(contribution: model.contribution(for: login), badges: affiliations.badges(for: login))
+        let facts = personFacts(contribution: model.contribution(for: login), badges: model.badges(for: login))
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 8) {

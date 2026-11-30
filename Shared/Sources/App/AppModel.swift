@@ -247,7 +247,21 @@ final class AppModel {
     private(set) var tableFocusRequest = 0
     private(set) var composerFocusRequest = 0
 
-    private(set) var affiliations = Affiliations()
+    private(set) var affiliations = Affiliations() {
+        didSet { badgeCache = [:] }
+    }
+
+    /// `badges(for:)` by login. Every row drawn and every name in a conversation asks.
+    @ObservationIgnored private var badgeCache: [String: [Badge]] = [:]
+
+    func badges(for login: String) -> [Badge] {
+        // Read whether cached or not, so what shows badges follows them.
+        let affiliations = affiliations
+        if let cached = badgeCache[login] { return cached }
+        let badges = affiliations.badges(for: login)
+        badgeCache[login] = badges
+        return badges
+    }
 
     /// Authors with at least this many merged PRs get the regular-contributor mark.
     var mergedThreshold: Int = Defaults.get(.mergedThreshold) ?? 10 {
@@ -1857,7 +1871,7 @@ final class AppModel {
         let cutoff = Date().addingTimeInterval(-ListSection.closedRetention)
         let filter = ItemFilter(filterText)
         let affiliations = affiliations
-        let badges = { (login: String) in affiliations.badges(for: login) }
+        let badges = { (login: String) in self.badges(for: login) }
         let threshold = mergedThreshold
         let contribution = { (login: String) in
             affiliations.users[login.lowercased()]?.mergedCount.map { Contribution(merged: $0, threshold: threshold) }

@@ -309,7 +309,7 @@ struct ItemRowView: View {
 
     private var author: some View {
         let login = item.author
-        let badges = login.map(model.affiliations.badges(for:)) ?? []
+        let badges = login.map(model.badges(for:)) ?? []
         let unvouched = model.contribution(for: login)?.isUnvouched(badges: badges) ?? false
         return HStack(spacing: 5) {
             AvatarView(login: login, size: columns.avatar)

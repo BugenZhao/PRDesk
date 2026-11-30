@@ -36,7 +36,7 @@ struct LoginText: View {
 
     var body: some View {
         let contribution = model.contribution(for: login)
-        let badges = login.map(model.affiliations.badges(for:)) ?? []
+        let badges = login.map(model.badges(for:)) ?? []
         let unvouched = contribution?.isUnvouched(badges: badges) ?? false
         let text = Text(login ?? "ghost").fontWeight(weight).italic(unvouched)
         #if os(macOS)
@@ -83,7 +83,7 @@ struct BadgeIcons: View {
     var body: some View {
         let cache = AvatarCache.shared
         _ = cache.version
-        let badges = login.map(model.affiliations.badges(for:)) ?? []
+        let badges = login.map(model.badges(for:)) ?? []
         return HStack(spacing: 3) {
             // An org badge already says the author is established. (A first-timer's italics are
             // `LoginText`'s.)

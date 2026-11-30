@@ -39,7 +39,7 @@ struct MainView: View {
                 selection: $model.selection,
                 sort: model.sort,
                 focusRequest: model.tableFocusRequest,
-                badges: { model.affiliations.badges(for: $0) },
+                badges: { model.badges(for: $0) },
                 contribution: { model.contribution(for: $0) },
                 affiliationMenu: { AffiliationMenu.make(for: $0, model: model) },
                 hasLinkedPR: { model.linkedPR(of: $0) != nil },
