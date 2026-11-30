@@ -176,7 +176,7 @@ Both apps compile `Shared/`; each adds its own views and platform parts. Put new
   menus), `WebImages+Mac`, `Yab/YabFrontTab` for ⌃⌥⌘D (SPEC §6)
 - `PRDeskMobile/Sources` — the iPad and iPhone (SPEC §9): `UI/DeskView` (a split view: the list
   as the detail's sidebar, or a page on a phone, by `DeskLayout`), `ListPane` and `ItemRowView` (a SwiftUI `List`; rows of
-  two lines or one, columns by `RowDensity`), `DetailPane` (its header scrolls away with the
+  two lines or one, columns by `RowDensity`), `ChosenItems` (the bar for several chosen items), `DetailPane` (its header scrolls away with the
   page, `Shared/Sources/UI/PageChrome`), `ItemMenu`, `PageMenu` (the pages' menus, as popovers),
   `SettingsView`, `DeskCommands` (the menu bar and the Mac's keys); and the
   platform parts: its `WebImages`, `AvatarCache` and web view host, and, for a bot without a
@@ -391,6 +391,17 @@ are used off the main actor); no glass on content (cards, chips, rows).
 - A link can arrive before the stored items are read (Handoff or the hot key starting the
   app): `AppModel.open` holds it until the first snapshot. Opened at once it found nothing,
   fetched the item and listed it as opened from a link on the tab last shown.
+- A menu bar command with a key the system's menus have (⌘A, ⌘Z) makes UIKit throw as it builds
+  the menu, which is at the first key pressed on a keyboard, not at launch: the app crashes then.
+  ⌘Z works by registering with the window's undo manager (`AppModel.use`); nothing answers ⌘A.
+- `List(selection:)` with a `Set` (choosing several, `ListPane`): the two-finger gesture sets
+  `editMode` first, then the selection. An iPad's keyboard then walks the list even out of edit
+  mode, and its arrows take whole runs out of what is chosen: selections are taken only around a
+  touch (`ListTouches`; presses don't come by it). A chosen row in a list the window wide is drawn
+  as on the accent color (white text where a color isn't said, a white disc for its circle), unlike
+  in a sidebar. A row's modifiers for the list (`tag`, insets) are lost under `onGeometryChange`:
+  put that inside. A row's `contextMenu` and swipes don't come in edit mode. A search that is
+  active hides the bar over the list: `searchPresentationToolbarBehavior(.avoidHidingContent)`.
 - Views in a `ScrollView` can't reach under the bars with `ignoresSafeArea`, and a
   `safeAreaInset` on the scroll view pushes its content down. The detail's pager (`DetailPager`)
   gives each page negative padding to the window's edges and `safeAreaPadding` back, and the

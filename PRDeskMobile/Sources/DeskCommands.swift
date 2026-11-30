@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The menu bar on an iPad, and with it the Mac's keys for a keyboard attached to one (SPEC
-/// §4.5): the list's single keys act on the selected item. They give way to typing wherever a
-/// text field has the keyboard.
+/// §4.5): the list's single keys act on the selected item, or the chosen ones while the list is
+/// choosing. They give way to typing wherever a text field has the keyboard.
 ///
 /// Like the Mac's, the commands read only the model's flags that flip (`hasSelection`,
 /// `selectionIsPullRequest`), so moving the selection doesn't rebuild the menus.
@@ -48,9 +48,12 @@ struct DeskCommands: Commands {
                 .keyboardShortcut("j", modifiers: [])
             Button("Previous Item") { model.moveSelection(by: -1) }
                 .keyboardShortcut("k", modifiers: [])
-            Button("Deselect") { model.selection = nil }
-                .keyboardShortcut(.escape, modifiers: [])
-                .disabled(!model.hasSelection)
+            // Out of choosing first, the open item staying.
+            Button("Deselect") {
+                if model.isChoosing { model.stopChoosing() } else { model.selection = nil }
+            }
+            .keyboardShortcut(.escape, modifiers: [])
+            .disabled(!model.hasSelection && !model.isChoosing)
             Divider()
             Button("Back") { model.goBack() }
                 .keyboardShortcut("[")
@@ -68,10 +71,18 @@ struct DeskCommands: Commands {
             item("Open Author's Profile", "u", .openAuthorProfile)
             Button("Copy Link") { perform(.copyLink) }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
-                .disabled(!model.hasSelection)
+                .disabled(!hasTargets)
             Button("Comment or Review") { model.requestComposerFocus() }
                 .keyboardShortcut("c", modifiers: [])
                 .disabled(!model.hasSelection)
+            Divider()
+            // Not ⌘A, which is the system's: its menu throws an exception for a key given twice,
+            // and the app crashes at the first key pressed.
+            Button("Select All Items") {
+                model.startChoosing()
+                model.chooseAll()
+            }
+            .keyboardShortcut("a", modifiers: [.command, .shift])
             Divider()
             item("Mark Read or Unread", "n", .toggleRead)
             item("Pin or Unpin", "p", .togglePin)
@@ -93,14 +104,29 @@ struct DeskCommands: Commands {
         }
     }
 
-    /// A command on the selected item, under a single key.
+    /// Whether there is an item to act on: chosen ones while choosing, the open one otherwise.
+    private var hasTargets: Bool { model.isChoosing ? model.hasChosen : model.hasSelection }
+
+    /// What opens something is for one item, the open one; the rest acts on all chosen.
+    private static func takesOne(_ action: ItemAction) -> Bool {
+        switch action {
+        case .openInBrowser, .openAuthorProfile, .openSession, .openLinked: true
+        default: false
+        }
+    }
+
+    /// A command on the open item or the chosen ones, under a single key.
     private func item(_ title: String, _ key: KeyEquivalent, _ action: ItemAction) -> some View {
         Button(title) { perform(action) }
             .keyboardShortcut(key, modifiers: [])
-            .disabled(!model.hasSelection)
+            .disabled(Self.takesOne(action) ? !model.hasSelection : !hasTargets)
     }
 
     private func perform(_ action: ItemAction) {
+        if model.isChoosing, !Self.takesOne(action) {
+            model.perform(action, on: model.chosenItems.map(\.id))
+            return
+        }
         guard let id = model.selectedItem?.id else { return }
         // No Priority clears whichever is set: setting the current one again does that.
         if case .priority(nil) = action {

@@ -9,20 +9,36 @@ struct ListPane: View {
     let highlightsSelection: Bool
     /// How wide a held row's preview can be (`DeskLayout.previewMaxWidth`).
     let previewMaxWidth: CGFloat
+    /// How a write goes is said over the list's foot while it is choosing: the status button
+    /// isn't there then, nor the detail beside it.
+    let showsWrites: Bool
     @Binding var showsSettings: Bool
     @FocusState private var isFilterFocused: Bool
     @State private var isSearching = false
+    /// Where the list and, while choosing, its rows begin in the window: the column titles keep
+    /// over the rows, which the system's circles push by 40 pt in a sidebar, 44 in a wider list.
+    @State private var listStart: CGFloat = 0
+    @State private var rowStart: CGFloat?
 
     var body: some View {
         @Bindable var model = model
         VStack(spacing: 0) {
             if !density.usesTwoLines {
                 ColumnTitles(density: density, isParity: model.mode == .parity, sort: $model.sort)
+                    .padding(.leading, model.isChoosing ? max(0, (rowStart ?? listStart + 44) - listStart) : 0)
+                    .background(.bar)
+                    .animation(.snappy(duration: 0.25), value: model.isChoosing)
                 Divider()
             }
-            ItemListView(density: density, highlightsSelection: highlightsSelection, previewMaxWidth: previewMaxWidth)
+            ItemListView(density: density, highlightsSelection: highlightsSelection, previewMaxWidth: previewMaxWidth, rowStart: $rowStart)
                 .overlay { emptyState }
+                .overlay(alignment: .bottom) {
+                    WriteStatus(isShown: showsWrites && model.isChoosing)
+                        .padding(.bottom, 8)
+                        .padding(.horizontal, 16)
+                }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { listStart = $0 }
         .searchable(text: $model.filterText, isPresented: $isSearching, prompt: "Filter")
         .searchFocused($isFilterFocused)
         // Return on a link, or on a `#n` nothing listed matches, opens the item (as the Mac's
@@ -33,6 +49,9 @@ struct ListPane: View {
         .onChange(of: model.filterFocusRequest) { isFilterFocused = true }
         // Where the field would be a bar under the list (a phone), it is a button until used.
         .searchToolbarBehavior(.minimize)
+        // A search puts the bar over the list away, which while choosing has the way out of it and
+        // the count.
+        .searchPresentationToolbarBehavior(model.isChoosing ? .avoidHidingContent : .automatic)
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
     }
@@ -65,6 +84,10 @@ struct ListPane: View {
 
 /// The rows, grouped under headers that fold. A row selects its item, which opens it (viewed,
 /// read): beside the list where there is room, pushed over it otherwise.
+///
+/// While choosing (`AppModel.isChoosing`) it is the system's list in edit mode, with its circles,
+/// and a row is chosen or not instead. The system's own gestures come with that: two fingers over
+/// the rows start choosing (and choose them), one finger down the circles chooses a run.
 struct ItemListView: View {
     @Environment(AppModel.self) private var model
     let density: RowDensity
@@ -74,6 +97,9 @@ struct ItemListView: View {
     @State private var settledFilter = ""
     /// The list (Desk, Parity, Inbox) the rows were last laid out for.
     @State private var settledMode: AppModel.ListMode?
+    @State private var touches = ListTouches.Record()
+    /// Where the rows begin in the window while choosing, after the system's circles.
+    @Binding var rowStart: CGFloat?
 
     struct Group: Identifiable {
         let section: ListSection
@@ -109,20 +135,28 @@ struct ItemListView: View {
     var body: some View {
         let selection = highlightsSelection ? model.selection : nil
         let isParity = model.mode == .parity
-        List {
+        let chosenIDs = model.chosenIDs
+        List(selection: chosen) {
             ForEach(groups) { group in
                 Section {
                     ForEach(group.entries) { entry in
                         ItemRowButton(
                             entry: entry, density: density, isParity: isParity,
-                            isSelected: selection == entry.selection, previewMaxWidth: previewMaxWidth
+                            isSelected: selection == entry.selection, previewMaxWidth: previewMaxWidth,
+                            isChosen: chosenIDs.contains(entry.row.item.id), touches: touches, rowStart: $rowStart
                         )
+                        .tag(entry.selection)
                     }
                 } header: {
                     SectionHeader(group: group)
                 }
             }
         }
+        .environment(\.editMode, editMode)
+        // A list that can select takes a keyboard's focus, and its arrows walk it, which would
+        // open nothing and choose nothing (see `chosen`).
+        .focusable(false)
+        .gesture(ListTouches(record: touches))
         // The list's own ground: a sidebar's tinted gray beside the detail, white as a page.
         .listStyle(.plain)
         .listSectionSpacing(0)
@@ -141,6 +175,26 @@ struct ItemListView: View {
         )
         .onChange(of: model.filterText) { settledFilter = model.filterText }
         .onChange(of: model.mode, initial: true) { settledMode = model.mode }
+    }
+
+    /// The system's, for its own ways in and out of choosing.
+    private var editMode: Binding<EditMode> {
+        Binding(
+            get: { model.isChoosing ? .active : .inactive },
+            set: { if $0.isEditing { model.startChoosing() } else { model.stopChoosing() } }
+        )
+    }
+
+    private var chosen: Binding<Set<TableSelection>> {
+        Binding(get: { model.chosenRows }, set: { rows in
+            // The system goes into edit mode first. Out of it, a keyboard's arrows select rows
+            // too, which isn't choosing them.
+            guard model.isChoosing else { return }
+            // And in it they take a run of rows out, or put one in place of all: too much to lose
+            // by a key. What fingers choose is what counts.
+            guard touches.isRecent else { return }
+            model.choose(rows)
+        })
     }
 }
 
@@ -192,13 +246,20 @@ private struct ItemRowButton: View {
     let isParity: Bool
     let isSelected: Bool
     let previewMaxWidth: CGFloat
+    let isChosen: Bool
+    let touches: ListTouches.Record
+    @Binding var rowStart: CGFloat?
 
     var body: some View {
         let row = entry.row
-        Button {
-            model.selection = entry.selection
-        } label: {
+        Button(action: pick) {
             ItemRowView(row: row, density: density, isParity: isParity)
+                // Inside the button: around the row, it would keep the list from seeing the
+                // row's insets and tag.
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minX } action: { x in
+                    // Any row would do; a swipe moves one only when not choosing.
+                    if model.isChoosing, x != rowStart { rowStart = x }
+                }
         }
         .buttonStyle(RowButtonStyle())
         .listRowInsets(EdgeInsets())
@@ -226,9 +287,29 @@ private struct ItemRowButton: View {
             }
         }
         .contextMenu {
+            Button("Select", systemImage: "checkmark.circle") {
+                withAnimation { model.startChoosing([entry.selection]) }
+            }
             ItemMenu(item: row.item, model: model)
         } preview: {
             ItemPreview(row: row, model: model, maxWidth: previewMaxWidth)
+        }
+    }
+
+    /// Opens the item; chooses it while choosing, as a click with ⌘ or ⇧ does at any time (from
+    /// the open row on, as on the Mac).
+    private func pick() {
+        let flags = touches.modifiers
+        touches.modifiers = []
+        if flags.contains(.shift) || flags.contains(.command) {
+            if !model.isChoosing {
+                withAnimation { model.startChoosing(isSelected ? [] : model.selection.map { [$0] } ?? []) }
+            }
+            if flags.contains(.shift) { model.chooseRange(to: entry.selection) } else { model.toggleChosen(entry.selection) }
+        } else if model.isChoosing {
+            model.toggleChosen(entry.selection)
+        } else {
+            model.selection = entry.selection
         }
     }
 
@@ -243,9 +324,18 @@ private struct ItemRowButton: View {
         }
     }
 
-    private var background: Color {
-        if isSelected { return Color.accentColor.opacity(0.22) }
-        return entry.row.priority?.rowTint ?? Color.clear
+    /// The open row's is the selection's alone; a chosen one's is a fainter tint over its own. The
+    /// system draws a chosen row's circle for a ground of the accent color (in a list the window
+    /// wide, a white disc), which without any tint left a bare check.
+    private var background: some View {
+        ZStack {
+            if isSelected {
+                Color.accentColor.opacity(0.22)
+            } else {
+                entry.row.priority?.rowTint ?? Color.clear
+            }
+            if isChosen { Color.accentColor.opacity(0.12) }
+        }
     }
 }
 
@@ -296,7 +386,6 @@ private struct ColumnTitles: View {
         .foregroundStyle(.secondaryText)
         .padding(.trailing, RowColumns.trailingInset)
         .frame(height: 24)
-        .background(.bar)
     }
 
     private func title(_ text: String, _ key: ItemSort.Key?, width: CGFloat?, alignment: Alignment) -> some View {

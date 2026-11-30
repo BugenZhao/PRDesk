@@ -102,13 +102,109 @@ final class AppModel {
             if selection != oldValue { Defaults.set(selection, for: .selection) }
             selectionChanged(from: oldValue)
             updateStackLadder()
-            if selection.map({ !selectedRows.contains($0) }) ?? true { selectRows(selection.map { [$0] } ?? []) }
+            if selection.map({ !selectedRows.contains($0) }) ?? true || !chosenIDs.isEmpty { selectRows(ownSelectedRows) }
+        }
+    }
+
+    // MARK: Choosing
+
+    /// The iPad and the iPhone choose several items apart from the one that is open (the Mac
+    /// selects rows, the open one among them): the list is in its choosing state.
+    private(set) var isChoosing = false
+    /// The items chosen. Items, not rows: one in two sections is chosen in both, and counts once.
+    /// Only ones the list shows, so nothing out of sight is acted on.
+    private(set) var chosenIDs: Set<Item.ID> = []
+    /// Whether any is chosen. Observed apart from `chosenIDs` for the menu commands, as
+    /// `hasSelection` is.
+    private(set) var hasChosen = false
+    /// Where a range (⇧) starts: the row chosen last.
+    @ObservationIgnored private var choosingAnchor: TableSelection?
+
+    /// Starts choosing, with these rows' items chosen.
+    func startChoosing(_ rows: Set<TableSelection> = []) {
+        isChoosing = true
+        if !rows.isEmpty { choose(rows) }
+    }
+
+    func stopChoosing() {
+        guard isChoosing else { return }
+        isChoosing = false
+        choosingAnchor = nil
+        setChosen([])
+    }
+
+    /// The rows of the items chosen.
+    var chosenRows: Set<TableSelection> {
+        guard !chosenIDs.isEmpty else { return [] }
+        return Set(rows.lazy.compactMap(\.selectionID).filter { self.chosenIDs.contains($0.itemID) })
+    }
+
+    /// Chooses rows as the list has them now: an item whose row in one section was taken out
+    /// isn't chosen any more, whatever rows it has in others.
+    func choose(_ selected: Set<TableSelection>) {
+        let before = chosenRows
+        let added = selected.subtracting(before)
+        if let last = added.first, added.count == 1 { choosingAnchor = last }
+        setChosen(chosenIDs.subtracting(before.subtracting(selected).map(\.itemID)).union(added.map(\.itemID)))
+    }
+
+    func toggleChosen(_ row: TableSelection) {
+        choosingAnchor = row
+        setChosen(chosenIDs.symmetricDifference([row.itemID]))
+    }
+
+    /// Chooses every row from the one chosen last (or the open one) to this one.
+    func chooseRange(to row: TableSelection) {
+        let all = rows.compactMap(\.selectionID)
+        guard let end = all.firstIndex(of: row) else { return }
+        let start = (choosingAnchor ?? selection).flatMap { all.firstIndex(of: $0) } ?? end
+        if choosingAnchor == nil { choosingAnchor = all[start] }
+        setChosen(chosenIDs.union(all[min(start, end) ... max(start, end)].map(\.itemID)))
+    }
+
+    var hasChosenAll: Bool {
+        !chosenIDs.isEmpty && rows.allSatisfy { row in row.selectionID.map { chosenIDs.contains($0.itemID) } ?? true }
+    }
+
+    func chooseAll() { setChosen(Set(rows.compactMap { $0.selectionID?.itemID })) }
+    func chooseNone() { setChosen([]) }
+
+    /// The chosen items in the list's order, each once.
+    var chosenItems: [Item] {
+        guard !chosenIDs.isEmpty else { return [] }
+        var left = chosenIDs
+        return rows.compactMap { row in
+            row.selectionID.flatMap { left.remove($0.itemID) }.flatMap { itemsByID[$0] }
+        }
+    }
+
+    private func setChosen(_ ids: Set<Item.ID>) {
+        guard ids != chosenIDs else { return }
+        chosenIDs = ids
+        if hasChosen == ids.isEmpty { hasChosen.toggle() }
+        selectRows(ownSelectedRows)
+    }
+
+    /// The rows held in place where rows are chosen: those and the open one.
+    private var ownSelectedRows: Set<TableSelection> {
+        chosenRows.union(selection.map { [$0] } ?? [])
+    }
+
+    /// What the list no longer shows (filtered out, folded, gone) is no longer chosen.
+    private func dropChosenOutOfSight() {
+        guard !chosenIDs.isEmpty else { return }
+        let left = chosenIDs.intersection(rows.lazy.compactMap { $0.selectionID?.itemID })
+        if left != chosenIDs {
+            setChosen(left)
+        } else {
+            selectRows(ownSelectedRows)
         }
     }
 
     // MARK: Held rows
 
-    /// Every selected row: several on the Mac, where `selection` is the one the detail shows.
+    /// Every selected row: several on the Mac, where `selection` is the one the detail shows, and
+    /// the chosen ones' rows elsewhere.
     @ObservationIgnored private var selectedRows: Set<TableSelection> = []
     /// The selected rows as they were when selected. Whatever changes about them, from here or
     /// elsewhere, they stay in that section and sort as they did then, until the selection moves
@@ -159,6 +255,7 @@ final class AppModel {
     /// belongs, and is held as it is in this one.
     private func show(_ rows: [TableRow], isOtherList: Bool, displaced: Set<TableSelection>, home: (ItemRow) -> ListSection?) {
         self.rows = rows
+        dropChosenOutOfSight()
         guard isOtherList else { return }
         if let selection, displaced.contains(selection), selection.section != .opened,
            let item = itemsByID[selection.itemID], let section = home(row(for: item)), section != selection.section
@@ -192,6 +289,7 @@ final class AppModel {
     var mode: ListMode = Defaults.get(.mode) ?? .dashboard {
         didSet {
             Defaults.set(mode, for: .mode)
+            if mode != oldValue { stopChoosing() }
             rebuild()
         }
     }
@@ -1552,10 +1650,33 @@ final class AppModel {
     /// Runs a board write, reporting failure in `writeError`.
     // MARK: Undo
 
-    /// Undo for list actions: Status, Priority and pins. The table answers ⌘Z with
-    /// it while it has focus; text fields keep their own. Each step records what it replaced, so
-    /// undoing it registers the redo.
-    @ObservationIgnored let undoManager = UndoManager()
+    /// Undo for list actions: Status, Priority and pins. On the Mac the table answers ⌘Z with
+    /// it while it has focus; on iOS it is the window's own, which the system's ⌘Z and gestures
+    /// find. Text fields keep their own. Each step records what it replaced, so undoing it
+    /// registers the redo.
+    @ObservationIgnored private(set) var undoManager = UndoManager()
+    /// What the next undo takes back ("Set Status"), if anything, for a menu on iOS.
+    private(set) var undoName: String?
+    @ObservationIgnored private var undoObservers: [any NSObjectProtocol] = []
+
+    /// Takes the window's undo manager for the list's actions (iOS).
+    func use(_ manager: UndoManager) {
+        guard manager !== undoManager else { return }
+        undoManager = manager
+        undoObservers.forEach(NotificationCenter.default.removeObserver)
+        undoObservers = [.NSUndoManagerDidCloseUndoGroup, .NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange].map { name in
+            // On the next turn: a group being closed isn't there to undo yet.
+            NotificationCenter.default.addObserver(forName: name, object: manager, queue: nil) { [weak self] _ in
+                Task { @MainActor in self?.updateUndoName() }
+            }
+        }
+        updateUndoName()
+    }
+
+    private func updateUndoName() {
+        let name = undoManager.canUndo ? undoManager.undoActionName : nil
+        if undoName != name { undoName = name }
+    }
 
     private func registerUndo(_ name: String, _ undo: @escaping @MainActor (AppModel) -> Void) {
         undoManager.registerUndo(withTarget: self) { model in MainActor.assumeIsolated { undo(model) } }

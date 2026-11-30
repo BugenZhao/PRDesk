@@ -880,12 +880,30 @@ lines or one (•••, two by default):
   item is in several): onto the Desk from Tray, Shelf or Attic, off the Desk to the Shelf (Good
   is Desk too), and in Triage, where that choice is made, Desk with Shelf beside it. Nothing for
   a PR Merger is merging. Tray, Attic and the pin are in the row's menu and the detail
-- Holding a row opens the Mac's row menu, in this order: where else the item is, as a row of
+- Holding a row opens the Mac's row menu, in this order: Select (below), where else the item is, as a row of
   buttons at its head (GitHub, the agent session, Copy Link); what I make of it (read, pin,
   Status, Priority, add to Desk); the item itself (linked PR, author, ready / draft); the Grok Bot
   requests, again as a row of buttons under their emoji. What doesn't apply to the item isn't in
   the menu at all (the Mac's shows it dimmed). The Mac's row menu has the same groups in the same
   order, as one flat list with each command's key beside it, and the author's affiliation
+- **Choosing several** (the Mac's multiple selection, §4.5): the system's list in edit mode, with
+  its circles and its gestures. It starts with two fingers over the rows (which chooses them), with
+  Select at the head of a row's menu (with that row) or in •••, with a click with ⌘ or ⇧ (from the
+  open row on), or ⇧⌘A (all of them; ⌘A is the system's). A touch on a row then chooses it or not,
+  one finger down the circles a run, and the bar over the list says how many, with Select All and
+  ✓, which ends it. So do `esc`, another list, and putting the list away
+  - Choosing an item doesn't open it: nothing is viewed or read, and the detail stays. What is
+    chosen are items, not rows: one in two sections is chosen in both and counts once. What the
+    list no longer shows (filtered out, folded) is no longer chosen. The filter stays, and can be
+    changed meanwhile
+  - At the list's foot: read / unread, the pin, Status and Priority (as menus: checked where all
+    have it, a dash where only some), and ••• with Copy Links, Add to Desk, the Grok Bot requests
+    (one message for all) and Undo. The Mac's rules for several items hold; what opens something
+    (GitHub, a session, a profile) is for one item and isn't there. The single keys act on the
+    chosen items too, those that open something on the open one
+  - It goes on after an action, with the rows staying put (§4.1) until it ends, and how a write goes
+    is said over its foot. Swipes and a row's menu aren't there meanwhile
+- `⌘Z` / `⇧⌘Z`, and the system's undo gestures, undo and redo list actions as on the Mac
 - The filter (§4.4) is the system's search field, behind a button: in the bar over the list on
   an iPad, at the list's foot on a phone. Return on a link or a `#123` opens that item, as on
   the Mac (§6)
@@ -987,7 +1005,7 @@ would show two answers. The Mac publishes what its badges come from instead, and
   had, so both show the same badges by the same rules. While it reads the Mac's it sets none by
   hand; without a repository it shows only those it sets by hand, as before
 
-Not there yet: several selected rows at once, undo, more than one window, find in a page,
+Not there yet: more than one window, find in a page,
 notifications and syncing in the background, and anything of Yab's.
 
 ## 10. Milestones

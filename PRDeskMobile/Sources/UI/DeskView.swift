@@ -16,6 +16,7 @@ final class DetailPages {
 struct DeskView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.undoManager) private var undoManager
     @AppStorage(DeskLayout.showsListKey) private var showsList = true
     @AppStorage(DeskLayout.tableWideKey) private var tableWhenWide = false
     @AppStorage(DeskLayout.tableNarrowKey) private var tableWhenNarrow = false
@@ -72,12 +73,13 @@ struct DeskView: View {
                 NavigationSplitView(columnVisibility: columnVisibility, preferredCompactColumn: compactColumn(layout)) {
                     ListPane(
                         density: layout.density, highlightsSelection: !layout.isListPage,
-                        previewMaxWidth: layout.previewMaxWidth, showsSettings: $showsSettings
+                        previewMaxWidth: layout.previewMaxWidth, showsWrites: layout.isListPage || layout.listFloats,
+                        showsSettings: $showsSettings
                     )
                         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
                         .navigationSplitViewColumnWidth(min: 400, ideal: 460, max: 480)
                         .navigationBarTitleDisplayMode(.inline)
-                        .toolbar { toolbar(layout) }
+                        .toolbar { if model.isChoosing { choosingToolbar(layout) } else { toolbar(layout) } }
                 } detail: {
                     // By the window's width, not the size class, which is compact for the
                     // Full-Width List on an iPad too.
@@ -116,6 +118,10 @@ struct DeskView: View {
             if layout.listFloats, model.selection != nil { showsFloatingList = false }
             showChosenColumns()
         }
+        // Put away, the list is done choosing: nothing is acted on out of sight.
+        .onChange(of: !layout.isListPage && !isListShown(layout)) { _, isAway in
+            if isAway { model.stopChoosing() }
+        }
         // The selection from last time didn't come back after all: nothing to look at.
         .onChange(of: model.awaitsRestoredSelection) { showChosenColumns() }
         // The window is arranged another way (turned, resized), or the app is back in front:
@@ -130,6 +136,9 @@ struct DeskView: View {
             toggleList: { withAnimation { setListShown(!isListShown(layout), layout) } },
             toggleTable: { setTable(!layout.isTable, layout) }
         ))
+        .onChange(of: undoManager.map(ObjectIdentifier.init), initial: true) {
+            if let undoManager { model.use(undoManager) }
+        }
         .onAppear {
             // Start WebKit ahead of the first selection, and open the repository's own links here.
             _ = pages.timeline.webView
@@ -288,6 +297,35 @@ struct DeskView: View {
             )
         }
     }
+
+    /// While choosing: how many are chosen, where the lists are otherwise, and at the list's foot
+    /// what can be done with them. The filter stays in an iPad's bar: what is chosen is often
+    /// found by it.
+    @ToolbarContentBuilder
+    private func choosingToolbar(_ layout: DeskLayout) -> some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) { ChooseAllButton() }
+        ToolbarItem(placement: .principal) { ChosenCount() }
+        if !layout.isCompact {
+            DefaultToolbarItem(kind: .search, placement: .topBarTrailing)
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button("Done", systemImage: "checkmark", role: .confirm) {
+                withAnimation { model.stopChoosing() }
+            }
+        }
+        ToolbarItemGroup(placement: .bottomBar) {
+            ChosenReadButton()
+            ChosenPinButton()
+        }
+        ToolbarSpacer(.flexible, placement: .bottomBar)
+        ToolbarItemGroup(placement: .bottomBar) {
+            ChosenStatusMenu()
+            ChosenPriorityMenu()
+        }
+        ToolbarSpacer(.flexible, placement: .bottomBar)
+        ToolbarItem(placement: .bottomBar) { ChosenMoreMenu() }
+    }
 }
 
 /// What the menu bar's commands ask of the desk's window, whose layout only it knows.
@@ -325,6 +363,11 @@ private struct DeskMenu: View {
     var body: some View {
         @Bindable var model = model
         Menu("More", systemImage: "ellipsis") {
+            Section {
+                Button("Select", systemImage: "checkmark.circle") {
+                    withAnimation { model.startChoosing() }
+                }
+            }
             if canChooseLines {
                 Picker("Rows", selection: $rowLines) {
                     Label("Two Lines", systemImage: "rectangle.grid.1x2").tag(RowLines.two)

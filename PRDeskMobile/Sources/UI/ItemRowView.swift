@@ -56,6 +56,9 @@ struct ItemRowView: View {
             }
             .opacity(fade)
         }
+        // Said, or the system makes what has no color of its own white in a chosen row, which it
+        // takes for one on the accent color: here a row keeps its own ground.
+        .foregroundStyle(Color.primary)
         .padding(.trailing, RowColumns.trailingInset)
         .frame(minHeight: columns.height)
         .contentShape(Rectangle())

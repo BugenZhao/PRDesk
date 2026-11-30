@@ -22,7 +22,7 @@ struct ItemMenu: View {
 
     /// An emoji as a picture, in its own colors: a menu takes an image for a button's icon, and
     /// tints a template.
-    private static func picture(of emoji: String) -> UIImage {
+    static func picture(of emoji: String) -> UIImage {
         let text = emoji as NSString
         let attributes: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 19)]
         let size = text.size(withAttributes: attributes)
