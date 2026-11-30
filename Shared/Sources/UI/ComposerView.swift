@@ -310,6 +310,7 @@ struct ComposerView: View {
                 try await model.close(item, detail: detail, reason: reason, comment: body)
                 text = ""
                 isPreviewing = false
+                onDismiss?()
             } catch {
                 self.error = error.localizedDescription
             }
@@ -339,6 +340,7 @@ struct ComposerView: View {
                 try await model.submit(submission, body: body, item: item, detail: detail)
                 text = ""
                 isPreviewing = false
+                onDismiss?()
             } catch {
                 self.error = error.localizedDescription
             }

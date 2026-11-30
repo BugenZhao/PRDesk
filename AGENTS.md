@@ -430,8 +430,9 @@ are used off the main actor); no glass on content (cards, chips, rows).
 - Heavy fields in the list search (e.g. comment bodies) push pages past GitHub's time limit
   (502s and truncated JSON); keep the list query lean and fetch detail on selection.
 - Never post to GitHub (comments, reviews, marking notifications read, board fields,
-  subscriptions) or message Grok Bots while testing; use the dry-run flag above. A dry-run send
-  waits about as long as the CLI (so the faint in-flight mark shows) and still marks the item
+  subscriptions) or message Grok Bots while testing; use the dry-run flag above. A dry-run
+  write takes about as long as GitHub (so what shows meanwhile can be seen). A dry-run send
+  still marks the item
   sent in the shared database; clear the `*SentAt` columns of `itemState`
   afterwards.
 - Yab's `native_context` and `tabs` only see the space on screen, `native_context` gives tab URLs

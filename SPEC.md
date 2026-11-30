@@ -336,9 +336,10 @@ by its id, set in its Settings. In tests, dry-run only logs instead of sending.
 The left of the status bar normally shows shortcut hints; while a write is in flight it shows that
 write instead (a spinner plus e.g. `#63887 → Desk`, `🔥 #63887 → Richard Loop`,
 `Approve #63887`), then a checkmark for 3 seconds when done before going back; on failure it goes
-straight back, and the error still shows in an alert. This covers board Status / Priority, sends to
-Grok Bots, comments / reviews, Close, Ready / Draft and Park / Resume; with several at once, the
-newest shows.
+straight back, and the error still shows in an alert. This covers every write to GitHub the viewer
+makes: board Status / Priority / Pin, sends to Grok Bots, comments / reviews, reactions, Close,
+Rename, Ready / Draft and Park / Resume, a file's Viewed, and marking read what has a notification
+(not the read that comes of opening an item); with several at once, the newest shows.
 
 After a relaunch the window comes back as it was: Dashboard / Parity / Inbox, the selected item (only
 selected, not opened: not marked read and not added to Recently viewed), and whether the detail
@@ -912,6 +913,12 @@ has to fit a phone.
 A pull request's Conversation and Commits are pages side by side: a swipe turns them, as do the
 tabs, and each keeps its own place. Commits loads when first shown or swiped towards.
 
+A write (§4's status bar lists them) says how it goes in a capsule of glass over the pane's foot,
+above the bar there or the open composer, in the Mac status bar's words: a spinner, then a green
+check for three seconds; a failure takes it away and is an alert. Touches go through it. Not while
+the list floats over the pane, whose own button says it. Wherever it was made, a write that goes
+through and one that fails are also felt, on an iPhone (an iPad has nothing to feel them by).
+
 The page gets the whole pane:
 
 - The header going with the page, what is scrolled past isn't seen: an item followed to by a link
@@ -932,7 +939,8 @@ The page gets the whole pane:
   it is one card of glass floating over the page's foot,
   above the keyboard: the text lies on the card, and under it are the system's own glass buttons
   with the labels the system gives them (⌄ to fold it, preview and ••• as circles of one size,
-  Approve, and Comment as the prominent one), all of one height. Sending folds it too. Scrolling
+  Approve, and Comment as the prominent one), all of one height. Sending folds it too, as soon as
+  it is through. Scrolling
   the page puts the keyboard away. Where the keyboard leaves no room for the header and the
   composer both (an iPad mini on its side, a phone), the header moves up out of the way, the page
   with it, and the bar's title names the item

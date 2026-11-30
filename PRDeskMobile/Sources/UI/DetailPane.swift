@@ -13,6 +13,9 @@ struct DetailPane: View {
     /// The bar has room for the item's linked PR, session and GitHub beside the menu (not a
     /// phone's, where they are in the menu).
     var showsLinks = true
+    /// The pane says how a write goes; not while the list floats over it, which covers half of
+    /// that and says so itself (`SyncStatusButton`).
+    var showsWrites = true
     @AppStorage("showAutomated") private var showAutomated = false
     @State private var scrolls = PaneScrolls()
     /// How much of the pane the system's bars cover, which the pages reach under.
@@ -104,6 +107,12 @@ struct DetailPane: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Over the bar at the pane's foot, or over the composer, above the keyboard.
+        .overlay(alignment: .bottom) {
+            WriteStatus(isShown: showsWrites)
+                .padding(.bottom, isComposing ? composerHeight + 8 : 8)
+                .padding(.horizontal, 16)
+        }
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { bars = $0 }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { paneHeight = $0 }
         .navigationBarTitleDisplayMode(.inline)

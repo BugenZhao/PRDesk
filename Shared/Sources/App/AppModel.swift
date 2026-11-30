@@ -271,6 +271,10 @@ final class AppModel {
     }
 
     private(set) var activity: Activity?
+    /// How many writes have gone through and failed, those a newer one took the status bar from
+    /// included: an iPhone is felt at each change.
+    private(set) var writesDone = 0
+    private(set) var writesFailed = 0
 
     /// Runs `work` while the status bar shows `text`, then shows it done (unless a newer write
     /// took the status bar meanwhile).
@@ -279,6 +283,11 @@ final class AppModel {
         activity = Activity(id: id, text: text)
         do {
             let result = try await work()
+            #if DEBUG
+                // A dry run is over at once; about as long as GitHub takes shows what there is to see.
+                if UserDefaults.standard.bool(forKey: "PRDeskDryRunWrites") { try? await Task.sleep(for: .seconds(1.2)) }
+            #endif
+            writesDone += 1
             if activity?.id == id {
                 activity?.isDone = true
                 Task {
@@ -288,6 +297,7 @@ final class AppModel {
             }
             return result
         } catch {
+            writesFailed += 1
             if activity?.id == id { activity = nil }
             throw error
         }
@@ -761,19 +771,26 @@ final class AppModel {
         }
     }
 
-    /// Marks the item's notification thread read on GitHub, if it has one.
-    private func markNotificationRead(_ item: Item) {
+    /// Marks the item's notification thread read on GitHub, if it has one. `isAsked`: the viewer
+    /// said so, rather than opened the item, and is told how it goes.
+    private func markNotificationRead(_ item: Item, isAsked: Bool = false) {
         guard let index = inbox.firstIndex(where: { $0.repoNumber == item.repoNumber && !$0.isRead }) else { return }
         let note = inbox[index]
         // Keep the row in place so the selection doesn't jump; the next sync drops it.
         inbox[index].isRead = true
         rebuild()
         Task { [weak self, engine, logger] in
+            guard let self else { return }
             do {
-                try await engine.markThreadRead(note.threadID)
-                self?.hint(.inbox, [item.id])
+                if isAsked {
+                    try await withActivity("Mark #\(item.number) read") { try await engine.markThreadRead(note.threadID) }
+                } else {
+                    try await engine.markThreadRead(note.threadID)
+                }
+                hint(.inbox, [item.id])
             } catch {
                 logger.error("Failed to mark thread read: \(String(describing: error), privacy: .public)")
+                if isAsked { writeError = "Couldn't mark #\(item.number) read: \(error.localizedDescription)" }
             }
         }
     }
@@ -920,8 +937,11 @@ final class AppModel {
         }
         // Our own action shouldn't make the item look unread.
         updateState(item) { $0.seenAt = Date() }
-        _ = try? await engine.refresh(ids: [item.id])
-        loadDetail(force: true)
+        // It is out: the composer needn't wait for the item to come back with it.
+        Task {
+            _ = try? await engine.refresh(ids: [item.id])
+            loadDetail(force: true)
+        }
     }
 
     /// Adds or takes back the viewer's reaction on `subjectID` in the shown detail, at once on screen
@@ -932,16 +952,19 @@ final class AppModel {
         changed.setReactions(Reaction.toggling(content, in: reactions, viewer: viewer), on: subjectID)
         detail = changed
         Task { [weak self, engine] in
+            guard let self else { return }
             do {
-                try await engine.setReaction(content, on: subjectID, reacted: reacted)
-                self?.hint(.timeline, [changed.id])
+                try await withActivity(reacted ? "\(content.emoji) on #\(changed.number)" : "Take back \(content.emoji) on #\(changed.number)") {
+                    try await engine.setReaction(content, on: subjectID, reacted: reacted)
+                }
+                hint(.timeline, [changed.id])
             } catch {
-                guard let self else { return }
                 logger.error("Reacting to \(subjectID, privacy: .public) failed: \(String(describing: error), privacy: .public)")
                 if var current = detail, current.number == changed.number, let now = current.reactions(on: subjectID) {
                     current.setReactions(Reaction.toggling(content, in: now, viewer: viewer), on: subjectID)
                     detail = current
                 }
+                writeError = "Couldn't \(reacted ? "react" : "take back the reaction") on #\(changed.number): \(error.localizedDescription)"
             }
         }
     }
@@ -1070,14 +1093,18 @@ final class AppModel {
         let after: FileViewedState = viewed ? .viewed : .unviewed
         guard before != after else { return }
         viewedFiles[itemID]?[path] = after
+        let name = path.split(separator: "/").last.map(String.init) ?? path
         Task { [weak self, engine] in
+            guard let self else { return }
             do {
-                try await engine.setFileViewed(viewed, path: path, pullRequestID: itemID)
-                self?.hint(.files, [itemID])
+                try await withActivity("\(name) → \(viewed ? "Viewed" : "Not viewed")") {
+                    try await engine.setFileViewed(viewed, path: path, pullRequestID: itemID)
+                }
+                hint(.files, [itemID])
             } catch {
-                guard let self else { return }
                 logger.error("Marking \(path, privacy: .public) viewed failed: \(String(describing: error), privacy: .public)")
                 if viewedFiles[itemID]?[path] == after { viewedFiles[itemID]?[path] = before }
+                writeError = "Couldn't mark \(name) as \(viewed ? "viewed" : "not viewed"): \(error.localizedDescription)"
             }
         }
     }
@@ -1369,7 +1396,7 @@ final class AppModel {
             if rows.contains(where: { $0.1.isUnread }) {
                 for item in items {
                     updateState(item) { $0.seenAt = now }
-                    markNotificationRead(item)
+                    markNotificationRead(item, isAsked: true)
                 }
             } else {
                 // Unread until seen again, even where GitHub says its notification was read. GitHub

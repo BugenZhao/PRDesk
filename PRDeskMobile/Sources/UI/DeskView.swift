@@ -81,7 +81,10 @@ struct DeskView: View {
                 } detail: {
                     // By the window's width, not the size class, which is compact for the
                     // Full-Width List on an iPad too.
-                    DetailPane(pages: pages, showsLinks: !layout.isMeasured || layout.width >= 500)
+                    DetailPane(
+                        pages: pages, showsLinks: !layout.isMeasured || layout.width >= 500,
+                        showsWrites: !(layout.listFloats && isListShown(layout))
+                    )
                         .onAppear { detailHasAppeared = true }
                         .onDisappear { detailHasAppeared = false }
                 }
@@ -101,6 +104,7 @@ struct DeskView: View {
         }
         .sheet(isPresented: $showsSettings) { SettingsView() }
         .background(ItemHandoff())
+        .background(WriteHaptics())
         .modifier(ModelAlerts())
         .modifier(ExternalLinks())
         // The filter is the list's: asked for by key while the list is away, it comes back.
