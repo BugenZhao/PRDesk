@@ -229,7 +229,10 @@ are used off the main actor); no glass on content (cards, chips, rows).
   `DeskView` sets it to compact on the split view to get the system's own one column on an iPad.
   Don't lay anything else out by the class under it. After having been one column, the split
   view still writes `preferredCompactColumn = .sidebar` while regular: the binding drops the
-  selection only while the list is a page.
+  selection only while the list is a page. Whether the list is what one column shows is asked of
+  the split view itself (`showsListAlone`): the detail's `onAppear` comes as the app starts too,
+  with the list on top, and taken for the detail showing it had `settle` renew the compact width
+  (the list went wide, narrow, wide at every start).
 - The detail's bar title is a view of our own in `ToolbarItem(placement: .title)`, which the
   system keeps between the bar's buttons (a `principal` item took the width it liked, over them).
   The bar centers it at the width it asks for, so it asks for more than any bar has

@@ -36,8 +36,6 @@ struct DeskView: View {
     @State private var rearrangements = 0
     /// Set for a moment to have the split view take the compact width again (`settle`).
     @State private var renewsCompact = false
-    /// The detail's column is on screen.
-    @State private var detailHasAppeared = false
     @State private var width: CGFloat = 0
     /// Where the desk begins in the window (below the status bar, on a phone).
     @State private var origin = CGPoint.zero
@@ -96,8 +94,6 @@ struct DeskView: View {
                         pages: pages, showsLinks: !layout.isMeasured || layout.width >= 500,
                         showsWrites: !(layout.listFloats && isListShown(layout))
                     )
-                        .onAppear { detailHasAppeared = true }
-                        .onDisappear { detailHasAppeared = false }
                 }
                 // The split view goes by the size class: told the width is compact, it is the
                 // one column a phone has, with the list the whole window wide (the table).
@@ -229,7 +225,9 @@ struct DeskView: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(500))
             showChosenColumns()
-            if layout.isTable, model.selection == nil, detailHasAppeared {
+            // By the split view itself: the detail's `onAppear` comes as the app starts too, with
+            // the list on top, and the width renewed then is the list gone narrow and back.
+            if layout.isTable, model.selection == nil, let split = UISplitViewController.desk, !split.showsListAlone {
                 renewsCompact = true
                 try? await Task.sleep(for: .milliseconds(60))
                 renewsCompact = false
