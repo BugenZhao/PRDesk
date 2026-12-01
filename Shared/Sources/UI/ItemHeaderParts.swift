@@ -97,6 +97,16 @@ extension AppModel {
         )
     }
 
+    /// The item's Area on the board, to pick from: nil is none.
+    func areaBinding(for item: Item) -> Binding<Area?> {
+        Binding(
+            get: { self.board(for: item)?.areaValue },
+            set: { area in
+                if area != self.board(for: item)?.areaValue { self.perform(.area(area), on: item.id) }
+            }
+        )
+    }
+
     /// Whether the item's checks are shown (one popover at a time, wherever it was asked for).
     func checksBinding(for item: Item) -> Binding<Bool> {
         Binding(

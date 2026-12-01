@@ -119,7 +119,7 @@ struct BoardEntry: Codable, Hashable, Sendable {
     var session: String?
     /// Pinned by the viewer (the Pinned field has a value).
     var pinned = false
-    /// Id of the Area option the item has, as the board's contract has it matched; only read here.
+    /// Id of the Area option the item has, as the board's contract has it matched.
     var area: String?
     var isArchived: Bool
 

@@ -650,7 +650,7 @@ extension AppDatabase {
                     ?? BoardEntry(number: change.number, itemID: "", contentID: change.contentID, isArchived: false)
                 change.field.revert(&entry, to: old)
                 entry.isArchived = old.isArchived
-                if entry.itemID.isEmpty, entry.status == nil, entry.priority == nil, !entry.pinned {
+                if entry.itemID.isEmpty, entry.status == nil, entry.priority == nil, entry.area == nil, !entry.pinned {
                     try entry.delete(db)
                 } else {
                     try entry.save(db)

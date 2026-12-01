@@ -276,6 +276,15 @@ private struct DetailHeader: View {
             .fixedSize()
             .help("Priority on the board (1/2/3, 0 to clear)")
 
+            Picker("Area", selection: model.areaBinding(for: item)) {
+                Text("No Area").tag(Area?.none)
+                Divider()
+                ForEach(Area.allCases, id: \.self) { Text($0.name).tag(Optional($0)) }
+            }
+            .labelsHidden()
+            .fixedSize()
+            .help("Area on the board")
+
             if model.canAddToDesk(item) {
                 Button("Add to Desk", systemImage: "plus") { model.perform(.addToDesk, on: item.id) }
                     .help("Keep this item on the desk, in Triage (a)")

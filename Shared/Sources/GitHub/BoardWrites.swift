@@ -8,12 +8,13 @@ struct BoardChange: Sendable {
         /// Status Good, for a PR the viewer approved.
         case good
         case priority(Priority?)
+        case area(Area?)
         case pinned(Bool)
 
         var isStatus: Bool {
             switch self {
             case .status, .good: true
-            case .priority, .pinned: false
+            case .priority, .area, .pinned: false
             }
         }
 
@@ -27,6 +28,7 @@ struct BoardChange: Sendable {
                 entry.status = "Good"
                 entry.statusAt = Date()
             case let .priority(priority): entry.priority = priority?.optionName
+            case let .area(area): entry.area = area?.rawValue
             case let .pinned(pinned): entry.pinned = pinned
             }
         }
@@ -43,6 +45,9 @@ struct BoardChange: Sendable {
             case .priority:
                 guard entry.priority == mine.priority else { return }
                 entry.priority = before.priority
+            case .area:
+                guard entry.area == mine.area else { return }
+                entry.area = before.area
             case .pinned:
                 guard entry.pinned == mine.pinned else { return }
                 entry.pinned = before.pinned
@@ -58,11 +63,18 @@ struct BoardChange: Sendable {
                 })
             case .good: (schema.status, "Status", "Good")
             case let .priority(priority): (schema.priority, "Priority", priority?.optionName)
+            case let .area(area): (schema.area, "Area", area?.name)
             case let .pinned(pinned): (schema.pinned, "Pinned", pinned ? "Pinned" : nil)
             }
             guard let field else { throw BoardError.missingField(name) }
             guard let option else { return (field.id, nil) }
-            guard let id = field.options[option] else { throw BoardError.missingOption(field: name, option: option) }
+            // An area is written by its option's id, as it is read; the others by name.
+            let id = if case let .area(area?) = self {
+                field.options.values.first { $0 == area.rawValue }
+            } else {
+                field.options[option]
+            }
+            guard let id else { throw BoardError.missingOption(field: name, option: option) }
             return (field.id, id)
         }
     }

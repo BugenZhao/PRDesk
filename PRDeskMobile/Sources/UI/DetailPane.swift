@@ -539,7 +539,8 @@ private struct GlassMenuLabel: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Text(text).font(.subheadline.weight(.medium))
+            // Three of them, the pin and a spinner are about a phone's width.
+            Text(text).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
             Image(systemName: "chevron.up.chevron.down")
                 .font(.caption2.weight(.semibold))
                 .foregroundStyle(.secondaryText)
@@ -697,8 +698,9 @@ private struct DetailHeader: View {
 
     // MARK: Controls
 
-    /// Status and Priority on one row: as segments, one touch away, where they fit (an iPad);
-    /// as two menus where they don't (a phone), each a glass capsule saying what is set.
+    /// Status, Priority and Area on one row: the first two as segments, one touch away, where they
+    /// fit (an iPad), else as menus (a phone), each a glass capsule saying what is set. Area, with
+    /// too many to lay out, is a menu everywhere.
     private var controls: some View {
         let onBoard = model.isOnBoard(item)
         return ViewThatFits(in: .horizontal) {
@@ -706,6 +708,7 @@ private struct DetailHeader: View {
                 if onBoard {
                     statusPicker(spelledOut: false).pickerStyle(.segmented).fixedSize()
                     priorityPicker(spelledOut: false).pickerStyle(.segmented).fixedSize()
+                    areaMenu.buttonStyle(.plain)
                 }
                 Spacer(minLength: 0)
                 buttons(onBoard: onBoard)
@@ -724,6 +727,7 @@ private struct DetailHeader: View {
                         GlassMenuLabel(text: model.board(for: item)?.priorityValue.map(Self.name) ?? "Priority")
                     }
                     .accessibilityLabel("Priority")
+                    areaMenu
                 }
                 Spacer(minLength: 0)
                 buttons(onBoard: onBoard)
@@ -764,6 +768,22 @@ private struct DetailHeader: View {
             ForEach(Priority.allCases, id: \.self) { Text(spelledOut ? Self.name($0) : $0.letter).tag(Optional($0)) }
             Text(spelledOut ? "None" : "–").tag(Priority?.none)
         }
+    }
+
+    private var areaMenu: some View {
+        let area = model.board(for: item)?.areaValue
+        return Menu {
+            Picker("Area", selection: model.areaBinding(for: item)) {
+                ForEach(Area.allCases, id: \.self) { Text($0.name).tag(Optional($0)) }
+                Text("None").tag(Area?.none)
+            }
+            .pickerStyle(.inline)
+        } label: {
+            // Short, as in the list: the three share a phone's row with the pin.
+            GlassMenuLabel(text: area.map { $0.tag ?? $0.name } ?? "Area")
+        }
+        .accessibilityLabel("Area")
+        .accessibilityValue(area?.name ?? "None")
     }
 
     private func buttons(onBoard: Bool) -> some View {

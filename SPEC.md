@@ -127,9 +127,10 @@ covers the app's side of it, and where the two disagree, that note wins and this
   isn't on the board adds it without a Status (so it shows in Triage unless it's mine; the board's
   automation may still give an approved PR Good). Items of the other tracker can't be pinned
 - **Area**: a single-select field on the board, the part of the code an item is about (Model, Chat,
-  API, gRPC & Render, …; Outside is what isn't frontend code), matched by option id as the note says.
-  Read-only in the app: the note names no writer for it. Items not on the board have none, so most
-  of Triage; parity staging PRs never do. An area this version doesn't know shows as none
+  API, gRPC & Render, …; Outside is what isn't frontend code), read and written by option id as the note says.
+  Set in the detail (§6), only by hand; an item not on the board is put on it without a Status, as
+  for Pinned. Items not on the board have none, so most of Triage; parity staging PRs never do. An
+  area this version doesn't know shows as none
 - **Other Statuses**: `Python Parity Backlog` belongs to another tracker; the app ignores those
   items completely (doesn't show or change them). The old `Good` and `Pending` count as Desk,
   `Stale` as Tray; Done on an open item (e.g. reopened) counts as untriaged
@@ -463,7 +464,7 @@ well
 | `⌘` / `⇧` click | Multiple selection; the shortcuts below and the context menu act on every selected item (right-clicking a row outside the selection acts on that row only). Toggles act on the whole selection: cleared if all are already set, otherwise set on all |
 | `/` | Focus the filter field |
 | `w` / `b` / `s` / `m` | Set Status to Desk / Tray / Shelf / Attic; pressing the same key again clears Status (back to untriaged); `s` on a woken Shelf item shelves it again instead of clearing |
-| `⌘Z` / `⇧⌘Z` | With the list focused, undo / redo list actions: Status, Priority, Pin (Mark as read and Close can't be undone); board writes for one item go out in order, so an undo never reaches GitHub before the original; those of several items are shown on all of them at once and sent together (20 a request), each item succeeding or failing on its own: what failed is put back and named in the alert; in text fields it's still text undo |
+| `⌘Z` / `⇧⌘Z` | With the list focused, undo / redo list actions: Status, Priority, Area, Pin (Mark as read and Close can't be undone); board writes for one item go out in order, so an undo never reaches GitHub before the original; those of several items are shown on all of them at once and sent together (20 a request), each item succeeding or failing on its own: what failed is put back and named in the alert; in text fields it's still text undo |
 | `1` / `2` / `3` / `0` | Set Priority to H / M / L / clear |
 | `p` | Pin / unpin |
 | `n` | Mark read; on a read item, mark unread until opened again or `n` is pressed, even if its notification was read (local only, GitHub notifications unchanged); opening it then shows the latest activity by others as new |
@@ -619,8 +620,8 @@ the iPad to read rather than work out again (§9, Badges).
   an open PR still on the branch, or still carrying the commits, of a merged or closed PR. The current PR is bold and highlighted;
   clicking another row opens it in the app. `⌥↑` / `⌥↓` (with the list or conversation focused)
   move along the stack toward the base / the top. The timeline shows stack join / leave events
-- **Actions**: Status (Triage / Desk / Tray / Shelf / Attic) and Priority (High / Medium / Low /
-  none) as pop-up menus, Add to Desk on an item opened from a link, Pin; open PRs also get Ready
+- **Actions**: Status (Triage / Desk / Tray / Shelf / Attic), Priority (High / Medium / Low /
+  none) and Area as pop-up menus, Add to Desk on an item opened from a link, Pin; open PRs also get Ready
   for Review (a draft) or Convert to Draft. At the trailing end: the agent session where the board
   has one (§3.3), Refresh, and Open ↗. Parity staging PRs get
   only Park / Resume, the same switch under the agent's names (§3.2), and none of the board's controls
@@ -802,7 +803,7 @@ copy some commits behind is as good as it was.
 the Inbox's symbol in the app, not on the app's icon (which takes the permission to notify).
 
 **Other devices.** When a write of mine to GitHub has gone through on one device (a comment, a
-review, closing, a rename, draft or ready, a reaction, a file marked viewed, Status, Priority or a
+review, closing, a rename, draft or ready, a reaction, a file marked viewed, Status, Priority, Area or a
 pin on the board, a notification marked read), it tells my other devices which items to fetch
 again and which parts of them: the row, the board entry, the conversation, the files' marks, the
 inbox. Never the change itself, which they read from GitHub as they would at their next sync,
@@ -948,7 +949,8 @@ lines or one (•••, two by default):
 
 **Detail.** As §6, with Status and Priority as segmented controls (one touch; Triage and – clear)
 where the pane is wide enough for both on one row, and as two menus on that row where it isn't (a
-phone), each a glass capsule saying what is set,
+phone), each a glass capsule saying what is set; Area, with too many for segments, as such a capsule everywhere,
+with its short name;
 the checks in a popover from the CI status, and a round glass button for the pin. In the pane's
 bar, one capsule holds where else the item is: its linked PR (⇄, the other end of a parity pair,
 §3.2, where it has one), its agent session (`terminal`, where the board has

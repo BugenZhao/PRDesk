@@ -10,6 +10,8 @@ enum ItemAction {
     case triage(TriageStatus)
     /// Sets the board Priority; choosing the current one again clears it.
     case priority(Priority?)
+    /// Sets the board Area; choosing the current one again clears it.
+    case area(Area?)
     case togglePin
     /// Marks the items read; if all are read already, makes each unread again from its latest
     /// activity by others. Only local: GitHub can't mark a notification unread.
@@ -617,7 +619,7 @@ final class AppModel {
         item.isUpstream ? board[item.number] : nil
     }
 
-    /// Whether the board's fields (Status, Priority, the pin) are the app's to set: not for the
+    /// Whether the board's fields (Status, Priority, Area, the pin) are the app's to set: not for the
     /// parity fork's staging PRs, nor for another tracker's items on the board.
     func isOnBoard(_ item: Item) -> Bool {
         !item.isParityStaging && item.isUpstream && board(for: item)?.isForeign != true
@@ -1540,13 +1542,13 @@ final class AppModel {
     }
 
     /// Applies `action` to several items at once. Toggles work on the group: if every item already
-    /// has the status, priority or pin, it is cleared from all; otherwise all get it.
+    /// has the status, priority, area or pin, it is cleared from all; otherwise all get it.
     func perform(_ action: ItemAction, on itemIDs: [Item.ID]) {
         var items = itemIDs.compactMap { itemsByID[$0] }
         guard !items.isEmpty else { return }
         let now = Date()
         switch action {
-        case .triage, .priority:
+        case .triage, .priority, .area:
             // The other tracker's items stay its own, and only upstream items go on the board;
             // anything opened from a link joins the desk.
             items = items.filter { $0.isUpstream && board(for: $0)?.isForeign != true }
@@ -1576,6 +1578,11 @@ final class AppModel {
             let changes = items.filter { board(for: $0)?.priorityValue != next }
             guard !changes.isEmpty else { return }
             setPriority(changes.map { ($0, next) })
+        case let .area(area):
+            let next = items.allSatisfy { board(for: $0)?.areaValue == area } ? nil : area
+            let changes = items.filter { board(for: $0)?.areaValue != next }
+            guard !changes.isEmpty else { return }
+            setArea(changes.map { ($0, next) })
         case .togglePin:
             let pin = !items.allSatisfy { board(for: $0)?.isPinned == true }
             setPins(items.filter { board(for: $0)?.isPinned != pin }.map { ($0, pin) })
@@ -1687,7 +1694,7 @@ final class AppModel {
     /// Runs a board write, reporting failure in `writeError`.
     // MARK: Undo
 
-    /// Undo for list actions: Status, Priority and pins. On the Mac the table answers ⌘Z with
+    /// Undo for list actions: Status, Priority, Area and pins. On the Mac the table answers ⌘Z with
     /// it while it has focus; on iOS it is the window's own, which the system's ⌘Z and gestures
     /// find. Text fields keep their own. Each step records what it replaced, so undoing it
     /// registers the redo.
@@ -1749,6 +1756,16 @@ final class AppModel {
         let priorities = Set(changes.map(\.priority))
         let to = priorities.count == 1 ? (priorities.first!.map { "\($0.optionName) priority" } ?? "no priority") : "Priority"
         writeBoard({ "set the priority of \($0)" }, activity: "\(what) → \(to)", changes: changes.map { ($0.item, .priority($0.priority)) })
+    }
+
+    private func setArea(_ changes: [(item: Item, area: Area?)]) {
+        guard !changes.isEmpty else { return }
+        let previous = changes.map { (item: $0.item, area: board(for: $0.item)?.areaValue) }
+        registerUndo("Set Area") { $0.setArea(previous) }
+        let what = changes.count == 1 ? "#\(changes[0].item.number)" : "\(changes.count) items"
+        let areas = Set(changes.map(\.area))
+        let to = areas.count == 1 ? (areas.first!?.name ?? "no area") : "Area"
+        writeBoard({ "set the area of \($0)" }, activity: "\(what) → \(to)", changes: changes.map { ($0.item, .area($0.area)) })
     }
 
     private func setPins(_ changes: [(item: Item, pinned: Bool)]) {

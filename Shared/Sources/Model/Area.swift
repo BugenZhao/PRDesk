@@ -2,7 +2,6 @@ import Foundation
 
 /// The board's Area field: the part of the code an item is about (SPEC §3.1). The raw value is the
 /// option's id, which the board's contract says to match by; the cases are in the board's order.
-/// Only read here: nothing in the app writes it.
 enum Area: String, CaseIterable, Sendable {
     case model = "39ba8540"
     case chat = "b29af03e"

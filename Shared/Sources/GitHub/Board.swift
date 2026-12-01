@@ -3,8 +3,8 @@ import os
 
 /// The triage board: a GitHub Project whose Status, Priority and Comment fields are the source of
 /// truth for triage (SPEC §3.1), and its Pinned field holds the viewer's pins. Its Session field
-/// holds links the assistant bot writes (SPEC §3.3), its Area field the code an item is about;
-/// the app only reads those two.
+/// holds links the assistant bot writes (SPEC §3.3), only read here, its Area field the code an
+/// item is about.
 enum BoardQuery {
     static let owner = "vllm-project"
     static let number = 56
@@ -191,6 +191,7 @@ enum BoardQuery {
         var projectID: String
         var status: SelectField?
         var priority: SelectField?
+        var area: SelectField?
         var pinned: SelectField?
 
         init(_ project: Project) {
@@ -205,6 +206,7 @@ enum BoardQuery {
             }
             status = select("Status")
             priority = select("Priority")
+            area = select("Area")
             pinned = select("Pinned")
         }
     }
