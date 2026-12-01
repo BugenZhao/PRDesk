@@ -283,7 +283,19 @@ struct ItemRowView: View {
     /// no column for it.
     @ViewBuilder private var areaTag: some View {
         if let area = row.area, let tag = area.tag, !isParity {
-            let chip = Chip(text: tag).fixedSize().accessibilityLabel(area.name)
+            // Set as the title's own tags are, with a ground in place of the brackets: it is the
+            // board's, not the author's. No taller than the title.
+            let chip = Text(verbatim: tag)
+                .font(.subheadline)
+                .fontWeight(row.insight.isUnread ? .semibold : .regular)
+                .foregroundStyle(.secondaryText)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 3.5)
+                .background(Color.secondaryText.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
+                // Clear of the mark in the state icon's corner.
+                .padding(.leading, 1)
+                .accessibilityLabel(area.name)
             if !hasAreaColumn {
                 chip.padding(.trailing, 5)
             } else {

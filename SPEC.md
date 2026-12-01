@@ -878,8 +878,8 @@ lines or one (•••, two by default):
   glints as rows pass under it): pinned at the list's top, rows show dimly under it. Touching it
   folds the section
 
-- Two lines: the area's tag (§4.2's, as where there is no Area column) and the title with its tags
-  and that time, which says whose turn it is as well, with no
+- Two lines: the area's tag (§4.2's, as where there is no Area column; set as the title's tags are,
+  on a gray ground in place of brackets) and the title with its tags and that time, which says whose turn it is as well, with no
   word for it (`review`, `me` and `them` are three widths, and kept what follows from lining
   up): the label color and a medium weight when the move is mine, a review asked of me included; gray
   when it is theirs, fainter once theirs has been quiet for a week. Under it the number, author
