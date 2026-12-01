@@ -171,12 +171,6 @@ struct ItemTableView: NSViewRepresentable {
             isApplyingUpdate = true
             defer { isApplyingUpdate = false }
 
-            // Sorted by the menu bar too.
-            let shownSort = table.sortDescriptors.first
-            if shownSort?.key != parent.sort.key.rawValue || shownSort?.ascending != parent.sort.ascending {
-                table.sortDescriptors = [NSSortDescriptor(key: parent.sort.key.rawValue, ascending: parent.sort.ascending)]
-            }
-
             // What is selected, by identity, before rows move around.
             let selected = Set(table.selectedRowIndexes.compactMap { rows.indices.contains($0) ? rows[$0].selectionID : nil })
 
@@ -448,17 +442,8 @@ struct ItemTableView: NSViewRepresentable {
                     (table.view(atColumn: column, row: row, makeIfNecessary: false) as? RunsCellView)?.reservedWidth = slack
                 }
             }
-            let tagsArea = !isParity && ItemColumn.givesWay.prefix(givingWay).contains(.area)
-            if tagsArea != self.tagsArea {
-                self.tagsArea = tagsArea
-                measureTitles()
-                reloadTitles()
-            }
             updateTagMode()
         }
-
-        /// The area is a tag before the title, its column having given way.
-        private var tagsArea = false
 
         /// See `fitTitleColumn`.
         private var titleSlack: CGFloat = 0
@@ -474,22 +459,18 @@ struct ItemTableView: NSViewRepresentable {
         private func measureTitles() {
             fullTitleWidths = rows.map { row in
                 guard case let .item(_, itemRow) = row else { return nil }
-                let runs = ItemColumn.title.runs(for: itemRow, viewer: viewer, badges: parent.badges, contribution: parent.contribution, now: Date(), tagsArea: tagsArea)
+                let runs = ItemColumn.title.runs(for: itemRow, viewer: viewer, badges: parent.badges, contribution: parent.contribution, now: Date())
                 return RunsCellView.requiredWidth(runs)
             }
         }
 
         private func updateTagMode() {
+            guard let table else { return }
             let widths = fullTitleWidths.compactMap(\.self)
             let cut = widths.count { $0 > titleLayoutWidth + 0.5 }
             let abbreviates = cut * 4 > widths.count
             guard abbreviates != abbreviatesTags else { return }
             abbreviatesTags = abbreviates
-            reloadTitles()
-        }
-
-        private func reloadTitles() {
-            guard let table else { return }
             let column = table.column(withIdentifier: ItemColumn.title.identifier)
             guard column >= 0, !rows.isEmpty else { return }
             table.reloadData(forRowIndexes: IndexSet(integersIn: 0 ..< rows.count), columnIndexes: [column])
@@ -727,7 +708,7 @@ struct ItemTableView: NSViewRepresentable {
                 cell.alignment = column.alignment
                 cell.runs = column.runs(
                     for: itemRow, viewer: viewer, badges: parent.badges, contribution: parent.contribution, now: Date(),
-                    abbreviatesTags: column == .title && abbreviatesTags, tagsArea: column == .title && tagsArea
+                    abbreviatesTags: column == .title && abbreviatesTags
                 )
                 cell.opacity = Self.opacity(of: itemRow.item, in: column)
                 cell.reservedWidth = column == .title ? titleSlack : 0
@@ -761,9 +742,8 @@ struct ItemTableView: NSViewRepresentable {
                 switch itemColumn {
                 case .title:
                     var truncated = (table.view(atColumn: column, row: row, makeIfNecessary: false) as? RunsCellView)?.truncatedText
-                    // With its tags shortened or left out, the title shows in full, in place of the cut one.
-                    let area = tagsArea ? itemRow.area : nil
-                    if let shortened = ItemColumn.shortenedTitle(itemRow.item.title, after: area, abbreviatesTags: abbreviatesTags) {
+                    // With its tags shortened, the title shows in full, in place of the cut one.
+                    if abbreviatesTags, let shortened = ItemColumn.shortenedTitle(itemRow.item.title) {
                         let others = (truncated ?? "").split(separator: "\n").map(String.init).filter { $0 != shortened }
                         truncated = ([itemRow.item.title] + others).joined(separator: "\n")
                     }
@@ -895,7 +875,7 @@ struct ItemTableView: NSViewRepresentable {
         }
 
         func tableView(_ tableView: NSTableView, sortDescriptorsDidChange _: [NSSortDescriptor]) {
-            guard !isApplyingUpdate, let descriptor = tableView.sortDescriptors.first,
+            guard let descriptor = tableView.sortDescriptors.first,
                   let key = descriptor.key.flatMap(ItemSort.Key.init(rawValue:))
             else { return }
             parent.onSort(ItemSort(key: key, ascending: descriptor.ascending))

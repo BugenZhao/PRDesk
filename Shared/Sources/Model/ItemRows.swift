@@ -185,12 +185,6 @@ struct TableSelection: Hashable, Codable {
 struct ItemSort: Equatable, Codable {
     enum Key: String, Codable {
         case priority, area, number, title, author, review, turn, ci, size, age, updated
-
-        /// As the menus offer them.
-        static let offered: [(key: Key, name: String)] = [
-            (.updated, "Updated"), (.age, "Opened"), (.number, "Number"), (.title, "Title"), (.author, "Author"),
-            (.priority, "Priority"), (.area, "Area"), (.review, "Review"), (.turn, "Turn"), (.ci, "CI"), (.size, "Size"),
-        ]
     }
 
     var key: Key = .updated

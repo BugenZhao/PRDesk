@@ -68,20 +68,6 @@ private struct AppCommands: Commands {
         CommandGroup(after: .toolbar) {
             Button(showsDetail ? "Hide Detail" : "Show Detail") { showsDetail.toggle() }
                 .keyboardShortcut("b")
-            // As the column titles, for the columns a narrow list has no room for.
-            Menu("Sort By") {
-                Picker("Sort By", selection: Binding(get: { model.sort.key }, set: { model.sort.key = $0 })) {
-                    ForEach(ItemSort.Key.offered, id: \.key) { key, name in Text(name).tag(key) }
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-                Picker("Order", selection: Binding(get: { model.sort.ascending }, set: { model.sort.ascending = $0 })) {
-                    Text("Descending").tag(false)
-                    Text("Ascending").tag(true)
-                }
-                .pickerStyle(.inline)
-                .labelsHidden()
-            }
             Divider()
             Button("Sync Now") {
                 Task { await model.sync() }

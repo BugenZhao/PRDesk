@@ -423,7 +423,7 @@ well
 | (row) | Closed items are faded as a whole row; so are draft PRs (keeping only the unread dot), setting them apart from PRs waiting for review at a glance |
 | (marker) | The first, narrow column: `•` for unread activity from others since I last saw the item: opened it here, or read its notification anywhere (on the web, in GitHub's apps), going by when GitHub says each notification updated in the last 14 days was last read. When the item is in a stack, this column draws the stack's lines (see §4.1), with this dot as the node: the accent color when unread, otherwise gray (the icon before the title shows state), hollow for drafts; a forked child turns from its parent onto its own line to the right; official stacks are joined by solid lines, branch- and commit-joined ones by dashed lines. Two lines fit, with narrower spacing for more. Hovering shows the stack number and position, the base branch, the PR whose commits it starts with (for a commit-joined one), and which members are in other groups. Priority has no column of its own, only the row's background (§4.3) |
 | # | Number; small icons tell PRs and issues apart |
-| Area | The board's Area (§3.1) by a short name (`gRPC`, `SO`, `MM`, `Obs`, `Token`), in full in a tooltip; a dash for Outside, empty for none. Not in the Parity tab. The first column to give way as the list narrows (a list beside the detail, mostly): the area is then a gray tag before the title, which stands for the title's own tags that say no more, left out of the title there: `[Rust Frontend]` and those that name the area (`gRPC` and `Stream…` for `[Rust Frontend][gRPC] Stream…`). Other tags stay. Nothing for Outside, whose title stays whole. Where the column shows, titles are always whole. The tooltip and VoiceOver (on iOS), and everywhere but the list's rows, have the whole title; the filter matches it |
+| Area | The board's Area (§3.1) by a short name (`gRPC`, `SO`, `MM`, `Obs`, `Token`), in full in a tooltip; a dash for Outside, empty for none. Not in the Parity tab. Always there: it never gives way to the title, which keeps all its tags |
 | Title | State icon + title (leading `[..]` / `xx:` tags faded), a reason tag on woken items (purple, e.g. `mentioned you`, `@xx replied`; left out when the latest event at the cell's end is the very thing that woke the item, which is then a purple as faint as its gray, so one thing isn't said twice); the matching emoji on items sent to Grok Bots, a mark in the state icon's bottom-trailing corner (as on the iPad and iPhone; it reaches into the space before the title, which stays where it is on every row): `link` on PRs the parity agent is adopting (§3.2), else `terminal` on items with a board Session (§3.3); then the board Comment, if any; a gray summary of the latest event (e.g. `@xx commented 2h`, `you reviewed 2d`) always right-aligned; truncated text (title, comment, summary) shows in full in a tooltip on hover |
 | Author | Avatar + login (italic for first-time contributors); trust marks (seal, org badges, see §5, §5.1) right-aligned |
 | Review | A bare ✓ + total approvals (including mine): on others' PRs, green when I've approved, gray when only others have; on my own PRs (which I can't approve), green when reviewDecision = APPROVED (approvals meet the merge requirement, the same condition as the Good group), gray otherwise; a red ✗ follows when I've requested changes. Built like the CI column: a small mark + a number, in fixed positions |
@@ -432,9 +432,9 @@ well
 | Size | `+add` on the left, `−del` on the right, in colors a shade darker than the system green / red (GitHub's diff colors), distinct from Review / CI (empty for issues); fits at least `+8888 −8888` |
 | Age / Upd | Relative time |
 
-- Every column sorts on click, and View › Sort By has them all (for those a narrow list hides), Upd
-  descending by default. By Area, descending is the board's order with none last, the latest updated
-  first within an area; mine still come first in the groups that say so (§4.1). Column widths, order and visibility
+- Every column sorts on click, Upd descending by default; by Area, descending is the board's order
+  with none last, the latest updated first within an area, and mine still come first in the groups
+  that say so (§4.1). Column widths, order and visibility
   persist
 - Rows are about 20 pt tall, text 11–12 pt, with monospaced digits in number columns
 
@@ -878,8 +878,7 @@ lines or one (•••, two by default):
   glints as rows pass under it): pinned at the list's top, rows show dimly under it. Touching it
   folds the section
 
-- Two lines: the area's tag (§4.2's, as where there is no Area column; set as the title's tags are,
-  on a gray ground in place of brackets) and the title with its tags and that time, which says whose turn it is as well, with no
+- Two lines: the area's tag (below) and the title with its tags and that time, which says whose turn it is as well, with no
   word for it (`review`, `me` and `them` are three widths, and kept what follows from lining
   up): the label color and a medium weight when the move is mine, a review asked of me included; gray
   when it is theirs, fainter once theirs has been quiet for a week. Under it the number, author
@@ -894,6 +893,12 @@ lines or one (•••, two by default):
   the number, Area, the Comment and the latest event under 640 (Area going to its tag before the
   title). Tags are shortened ("[RF]") under 960
   too, so everywhere but a table on an iPad on its side
+- The board's Area, where there is no column for it (two lines, or a list under 640 pt), is a tag
+  before the title, set as the title's tags are, on a gray ground in place of brackets. It stands for
+  the title's own tags that say no more, left out of the title there: `[Rust Frontend]` and those
+  that name the area (`gRPC` and `Stream…` for `[Rust Frontend][gRPC] Stream…`); other tags stay.
+  Nothing for Outside, whose title stays whole. VoiceOver and the item's card have the whole title,
+  the detail's header too, and the filter matches it
 - Narrower than 450 pt rows are always two lines, and ••• doesn't offer the choice
 - ••• also sorts (the same keys as the Mac's columns). Pulling down syncs
 - A row has room for one time, at its end: when the item was last updated (the Mac's Upd), or

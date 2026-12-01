@@ -41,7 +41,7 @@ enum Area: String, CaseIterable, Sendable {
     /// What the Area column shows: short enough for a narrow column, a dash for what is outside.
     var columnText: String { tag ?? "–" }
 
-    /// What a row without the column shows before the title; nothing for what is outside.
+    /// What a row without the column (iOS) shows before the title; nothing for what is outside.
     var tag: String? {
         switch self {
         case .structuredOutput: "SO"
