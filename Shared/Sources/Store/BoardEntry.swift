@@ -119,6 +119,8 @@ struct BoardEntry: Codable, Hashable, Sendable {
     var session: String?
     /// Pinned by the viewer (the Pinned field has a value).
     var pinned = false
+    /// Id of the Area option the item has, as the board's contract has it matched; only read here.
+    var area: String?
     var isArchived: Bool
 
     /// Another tracker shares the board; its items are left alone entirely.
@@ -147,6 +149,11 @@ struct BoardEntry: Codable, Hashable, Sendable {
     }
 
     var isPinned: Bool { !isArchived && pinned }
+
+    var areaValue: Area? {
+        guard !isArchived else { return nil }
+        return area.flatMap(Area.init(rawValue:))
+    }
 
     var priorityValue: Priority? {
         guard !isArchived else { return nil }

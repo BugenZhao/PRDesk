@@ -4,7 +4,7 @@ import SwiftUI
 /// `ItemPreview`), and for a link to the item in a page (`LinkPreviewCard`). The whole title; the
 /// beginning of the description, where it is at hand; the author as a name's menu tells of them
 /// in a page (PRs merged, each affiliation and why, the profile's company and bio); then where the
-/// item stands: the board's Status, Priority and Comment, reviews, CI and size, the latest event
+/// item stands: the board's Status, Priority, Area and Comment, reviews, CI and size, the latest event
 /// and whose turn it is, the labels, and when it was opened and last updated. Nothing here costs
 /// a request.
 struct ItemCard: View {
@@ -161,6 +161,7 @@ struct ItemCard: View {
             let status = row.listedTriage
             var parts = [status?.rawValue ?? "Triage"]
             if let priority = row.priority { parts.append("\(Self.name(priority)) priority") }
+            if let area = row.area { parts.append(area.name) }
             lines.append(FactLine(id: "board", symbol: status?.symbol ?? "tray", text: Text(parts.joined(separator: " · "))))
         }
         if let comment = row.comment, !comment.isEmpty {

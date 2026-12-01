@@ -23,6 +23,7 @@ struct ItemRow: Hashable, Sendable {
     /// Merger is merging the PR (Status Merging on the board).
     var isMerging: Bool { item.isOpen && triage == .merging }
     var priority: Priority? { board?.priorityValue }
+    var area: Area? { board?.areaValue }
     /// Pinned on the board (its Pinned field).
     var isPinned: Bool { board?.isPinned == true }
     var comment: String? { board?.isArchived == false ? board?.comment : nil }
@@ -183,7 +184,13 @@ struct TableSelection: Hashable, Codable {
 /// Column-based ordering of rows within a section.
 struct ItemSort: Equatable, Codable {
     enum Key: String, Codable {
-        case priority, number, title, author, review, turn, ci, size, age, updated
+        case priority, area, number, title, author, review, turn, ci, size, age, updated
+
+        /// As the menus offer them.
+        static let offered: [(key: Key, name: String)] = [
+            (.updated, "Updated"), (.age, "Opened"), (.number, "Number"), (.title, "Title"), (.author, "Author"),
+            (.priority, "Priority"), (.area, "Area"), (.review, "Review"), (.turn, "Turn"), (.ci, "CI"), (.size, "Size"),
+        ]
     }
 
     var key: Key = .updated
@@ -192,6 +199,7 @@ struct ItemSort: Equatable, Codable {
     func areInIncreasingOrder(_ a: ItemRow, _ b: ItemRow) -> Bool {
         let result: ComparisonResult = switch key {
         case .priority: compare(a.priority?.rawValue ?? 9, b.priority?.rawValue ?? 9, reversed: true)
+        case .area: compare(a.area?.rank ?? Area.allCases.count, b.area?.rank ?? Area.allCases.count, reversed: true)
         case .number: compare(a.item.number, b.item.number)
         case .title: a.item.title.localizedCaseInsensitiveCompare(b.item.title)
         case .author: (a.item.author ?? "").localizedCaseInsensitiveCompare(b.item.author ?? "")
@@ -202,11 +210,16 @@ struct ItemSort: Equatable, Codable {
         case .age: compare(a.item.createdAt, b.item.createdAt)
         case .updated: compare(a.item.updatedAt, b.item.updatedAt)
         }
-        if result == .orderedSame { return a.item.number > b.item.number }
+        if result == .orderedSame {
+            // An area has many items: within one, the order the list has on its own.
+            if key == .area, a.item.updatedAt != b.item.updatedAt { return a.item.updatedAt > b.item.updatedAt }
+            return a.item.number > b.item.number
+        }
         return ascending ? result == .orderedAscending : result == .orderedDescending
     }
 
-    /// For priority, "larger" means more important, so descending puts H first.
+    /// For priority, "larger" means more important, so descending puts H first; for area, earlier
+    /// on the board, so descending has the board's order and what has none last.
     private func compare<T: Comparable>(_ a: T, _ b: T, reversed: Bool = false) -> ComparisonResult {
         if a == b { return .orderedSame }
         return (a < b) != reversed ? .orderedAscending : .orderedDescending

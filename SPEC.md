@@ -56,7 +56,7 @@ implementation that doesn't consult the source of any existing tool. Two apps: t
   prefetching stops. What the user does (⌘R, opening an item, writes) is still tried: GitHub can
   keep windows with different starts for one user, so `rate_limit` may show points left while
   about half the queries are refused, and a retry often goes through
-- **Board**: all board items (Status, Priority, Comment) are read at most every 3 minutes, and
+- **Board**: all board items (Status, Priority, Area, Comment) are read at most every 3 minutes, and
   always on ⌘R; board items that aren't local yet are fetched by id
 - **Inbox**: GitHub notifications (only this repository and the parity fork, only participating,
   not watching); the unread count shows on the tab, the Dock and the menu bar; opening an item or
@@ -126,6 +126,10 @@ covers the app's side of it, and where the two disagree, that note wins and this
   the board rather than locally so they're the same wherever the board is read. Pinning an item that
   isn't on the board adds it without a Status (so it shows in Triage unless it's mine; the board's
   automation may still give an approved PR Good). Items of the other tracker can't be pinned
+- **Area**: a single-select field on the board, the part of the code an item is about (Model, Chat,
+  API, gRPC & Render, …; Outside is what isn't frontend code), matched by option id as the note says.
+  Read-only in the app: the note names no writer for it. Items not on the board have none, so most
+  of Triage; parity staging PRs never do. An area this version doesn't know shows as none
 - **Other Statuses**: `Python Parity Backlog` belongs to another tracker; the app ignores those
   items completely (doesn't show or change them). The old `Good` and `Pending` count as Desk,
   `Stale` as Tray; Done on an open item (e.g. reopened) counts as untriaged
@@ -419,6 +423,7 @@ well
 | (row) | Closed items are faded as a whole row; so are draft PRs (keeping only the unread dot), setting them apart from PRs waiting for review at a glance |
 | (marker) | The first, narrow column: `•` for unread activity from others since I last saw the item: opened it here, or read its notification anywhere (on the web, in GitHub's apps), going by when GitHub says each notification updated in the last 14 days was last read. When the item is in a stack, this column draws the stack's lines (see §4.1), with this dot as the node: the accent color when unread, otherwise gray (the icon before the title shows state), hollow for drafts; a forked child turns from its parent onto its own line to the right; official stacks are joined by solid lines, branch- and commit-joined ones by dashed lines. Two lines fit, with narrower spacing for more. Hovering shows the stack number and position, the base branch, the PR whose commits it starts with (for a commit-joined one), and which members are in other groups. Priority has no column of its own, only the row's background (§4.3) |
 | # | Number; small icons tell PRs and issues apart |
+| Area | The board's Area (§3.1) by a short name (`gRPC`, `SO`, `MM`, `Obs`, `Token`), in full in a tooltip; a dash for Outside, empty for none. Not in the Parity tab. The first column to give way as the list narrows (a list beside the detail, mostly): the area is then a gray tag before the title, which stands for the title's own tags that say no more, left out of the title there: `[Rust Frontend]` and those that name the area (`gRPC` and `Stream…` for `[Rust Frontend][gRPC] Stream…`). Other tags stay. Nothing for Outside, whose title stays whole. Where the column shows, titles are always whole. The tooltip and VoiceOver (on iOS), and everywhere but the list's rows, have the whole title; the filter matches it |
 | Title | State icon + title (leading `[..]` / `xx:` tags faded), a reason tag on woken items (purple, e.g. `mentioned you`, `@xx replied`; left out when the latest event at the cell's end is the very thing that woke the item, which is then a purple as faint as its gray, so one thing isn't said twice); the matching emoji on items sent to Grok Bots, a mark in the state icon's bottom-trailing corner (as on the iPad and iPhone; it reaches into the space before the title, which stays where it is on every row): `link` on PRs the parity agent is adopting (§3.2), else `terminal` on items with a board Session (§3.3); then the board Comment, if any; a gray summary of the latest event (e.g. `@xx commented 2h`, `you reviewed 2d`) always right-aligned; truncated text (title, comment, summary) shows in full in a tooltip on hover |
 | Author | Avatar + login (italic for first-time contributors); trust marks (seal, org badges, see §5, §5.1) right-aligned |
 | Review | A bare ✓ + total approvals (including mine): on others' PRs, green when I've approved, gray when only others have; on my own PRs (which I can't approve), green when reviewDecision = APPROVED (approvals meet the merge requirement, the same condition as the Good group), gray otherwise; a red ✗ follows when I've requested changes. Built like the CI column: a small mark + a number, in fixed positions |
@@ -427,7 +432,9 @@ well
 | Size | `+add` on the left, `−del` on the right, in colors a shade darker than the system green / red (GitHub's diff colors), distinct from Review / CI (empty for issues); fits at least `+8888 −8888` |
 | Age / Upd | Relative time |
 
-- Every column sorts on click, Upd descending by default; column widths, order and visibility
+- Every column sorts on click, and View › Sort By has them all (for those a narrow list hides), Upd
+  descending by default. By Area, descending is the board's order with none last, the latest updated
+  first within an area; mine still come first in the groups that say so (§4.1). Column widths, order and visibility
   persist
 - Rows are about 20 pt tall, text 11–12 pt, with monospaced digits in number columns
 
@@ -445,7 +452,7 @@ well
   goes back to the list); free text matches title, number and author
 - Tokens: `is:pr` `is:issue` `is:draft` `is:open` `is:unread` `is:pinned` `is:first` `is:regular`
   `status:triage|desk|tray|shelf|attic` (the old names work too) `turn:me` `author:x` `label:x` `ci:fail` `p:h`
-  `org:redhat` `merged:>=10`; a leading `-` negates
+  `area:grpc` (a short or full name without spaces, or `none`) `org:redhat` `merged:>=10`; a leading `-` negates
 
 ### 4.5 Keyboard shortcuts
 
@@ -730,7 +737,7 @@ the iPad to read rather than work out again (§9, Badges).
   read on GitHub, the last send time and note of each kind of Grok Bot request (keyed by the
   item's node id)
 - `boardItem`: the cache of board items (item id, Status and when it was set, Priority, Comment,
-  Session, Pinned)
+  Session, Pinned, Area's option id)
 - `userInfo`: login, company, orgs, email domains, bio, merged count, when fetched
 - `orgOverride`: the manual affiliations
 - `detailCache`: the detail cache (with the item's updated time, which prefetching uses to judge
@@ -871,7 +878,8 @@ lines or one (•••, two by default):
   glints as rows pass under it): pinned at the list's top, rows show dimly under it. Touching it
   folds the section
 
-- Two lines: the title with its tags and that time, which says whose turn it is as well, with no
+- Two lines: the area's tag (§4.2's, as where there is no Area column) and the title with its tags
+  and that time, which says whose turn it is as well, with no
   word for it (`review`, `me` and `them` are three widths, and kept what follows from lining
   up): the label color and a medium weight when the move is mine, a review asked of me included; gray
   when it is theirs, fainter once theirs has been quiet for a week. Under it the number, author
@@ -883,7 +891,8 @@ lines or one (•••, two by default):
 - One line: the Mac's columns under sortable column titles. They give way as the list narrows so
   the title keeps the most room: Author's name under 960 pt (the picture stays), Age under 800,
   Size under 720,
-  the number, the Comment and the latest event under 640. Tags are shortened ("[RF]") under 960
+  the number, Area, the Comment and the latest event under 640 (Area going to its tag before the
+  title). Tags are shortened ("[RF]") under 960
   too, so everywhere but a table on an iPad on its side
 - Narrower than 450 pt rows are always two lines, and ••• doesn't offer the choice
 - ••• also sorts (the same keys as the Mac's columns). Pulling down syncs

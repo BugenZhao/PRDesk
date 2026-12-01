@@ -3,7 +3,8 @@ import os
 
 /// The triage board: a GitHub Project whose Status, Priority and Comment fields are the source of
 /// truth for triage (SPEC §3.1), and its Pinned field holds the viewer's pins. Its Session field
-/// holds links the assistant bot writes (SPEC §3.3).
+/// holds links the assistant bot writes (SPEC §3.3), its Area field the code an item is about;
+/// the app only reads those two.
 enum BoardQuery {
     static let owner = "vllm-project"
     static let number = 56
@@ -54,6 +55,9 @@ enum BoardQuery {
       }
       pinned: fieldValueByName(name: "Pinned") {
         ... on ProjectV2ItemFieldSingleSelectValue { name }
+      }
+      area: fieldValueByName(name: "Area") {
+        ... on ProjectV2ItemFieldSingleSelectValue { optionId }
       }
     }
     """
@@ -142,6 +146,7 @@ enum BoardQuery {
 
             struct SelectValue: Decodable, Sendable { let name: String?; let updatedAt: Date? }
             struct TextValue: Decodable, Sendable { let text: String? }
+            struct OptionValue: Decodable, Sendable { let optionId: String? }
 
             let id: String
             let isArchived: Bool
@@ -151,6 +156,7 @@ enum BoardQuery {
             let comment: TextValue?
             let session: TextValue?
             let pinned: SelectValue?
+            let area: OptionValue?
 
             var entry: BoardEntry? {
                 guard let content, let contentID = content.id, let number = content.number,
@@ -160,7 +166,7 @@ enum BoardQuery {
                     number: number, itemID: id, contentID: contentID,
                     status: status?.name, statusAt: status?.updatedAt,
                     priority: priority?.name, comment: comment?.text, session: session?.text,
-                    pinned: pinned?.name != nil, isArchived: isArchived
+                    pinned: pinned?.name != nil, area: area?.optionId, isArchived: isArchived
                 )
             }
         }

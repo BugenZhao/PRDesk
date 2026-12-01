@@ -81,6 +81,9 @@ struct RowDensity: Equatable {
     /// One line is there to choose.
     var canUseOneLine: Bool { listWidth >= 450 }
     var showsNumber: Bool { listWidth >= 640 }
+    /// A column for the board's Area (one-line rows). Where there is none, its tag is before the
+    /// title, in the place of the title's tags it stands for.
+    var showsArea: Bool { listWidth >= 640 }
     var showsSize: Bool { listWidth >= 720 }
     /// A column for when the item was opened, beside the one for when it was last updated.
     /// Narrower, and in two-line rows, one column is whichever the list is sorted by.

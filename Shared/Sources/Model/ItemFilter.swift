@@ -4,7 +4,7 @@ import Foundation
 ///
 /// Supported tokens: `is:pr|issue|draft|open|closed|merged|unread|pinned|first|regular`,
 /// `status:triage|desk|tray|shelf|attic|merging` (or the old `working|backlog|skipped|muted`),
-/// `turn:me|them`, `author:x`, `label:x`, `ci:fail|pending|pass`, `p:h|m|l`, `org:x`, and
+/// `turn:me|them`, `author:x`, `label:x`, `ci:fail|pending|pass`, `p:h|m|l`, `area:x` (or `none`), `org:x`, and
 /// `merged:N` / `merged:>=N`
 /// (also `>`, `<`, `<=`) on the author's merged PR count.
 /// A leading `-` negates a token.
@@ -15,7 +15,7 @@ struct ItemFilter: Equatable {
         var negated: Bool
     }
 
-    private static let keys: Set = ["is", "status", "turn", "author", "label", "ci", "p", "org", "merged"]
+    private static let keys: Set = ["is", "status", "turn", "author", "label", "ci", "p", "area", "org", "merged"]
 
     var text: [String] = []
     var tokens: [Token] = []
@@ -89,6 +89,8 @@ struct ItemFilter: Equatable {
             }
         case "p":
             return row.priority?.letter.lowercased() == value
+        case "area":
+            return value == "none" ? row.area == nil : Area(filterName: value).map { row.area == $0 } ?? false
         case "merged":
             guard let merged = authorContribution?.merged else { return false }
             return Self.compare(merged, value)

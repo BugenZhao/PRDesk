@@ -413,6 +413,11 @@ private struct ColumnTitles: View {
                         title("#", .number, width: widths.number, alignment: .leading)
                     }
                 }
+                if density.showsArea, !isParity {
+                    Reveal(part: \.showsArea, gap: RowColumns.spacing) {
+                        title("Area", .area, width: widths.area, alignment: .leading)
+                    }
+                }
                 title("Title", .title, width: nil, alignment: .leading)
             }
             if isParity {

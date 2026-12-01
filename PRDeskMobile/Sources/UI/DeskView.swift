@@ -375,11 +375,6 @@ private struct DeskMenu: View {
     let canChooseLines: Bool
     @Binding var showsSettings: Bool
 
-    private static let keys: [(ItemSort.Key, String)] = [
-        (.updated, "Updated"), (.age, "Opened"), (.number, "Number"), (.title, "Title"), (.author, "Author"),
-        (.priority, "Priority"), (.review, "Review"), (.turn, "Turn"), (.ci, "CI"), (.size, "Size"),
-    ]
-
     var body: some View {
         @Bindable var model = model
         Menu("More", systemImage: "ellipsis") {
@@ -395,7 +390,7 @@ private struct DeskMenu: View {
                 }
             }
             Picker("Sort By", selection: $model.sort.key) {
-                ForEach(Self.keys, id: \.0) { key, name in Text(name).tag(key) }
+                ForEach(ItemSort.Key.offered, id: \.key) { key, name in Text(name).tag(key) }
             }
             .pickerStyle(.menu)
             Picker("Order", selection: $model.sort.ascending) {

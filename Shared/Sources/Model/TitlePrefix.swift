@@ -91,6 +91,21 @@ extension TitlePrefix {
         return short.count < prefix.count ? short : nil
     }
 
+    /// The title as a row shows it after the area's tag (`Area.tag`): without the tags that one
+    /// stands for, e.g. "[Rust Frontend][gRPC] Stream…" → "Stream…" and
+    /// "[Bugfix][Rust Frontend] Prevent…" → "[Bugfix] Prevent…".
+    static func title(_ title: String, after area: Area) -> String {
+        let (prefix, rest) = split(title)
+        guard prefix.hasPrefix("[") else {
+            let label = prefix.trimmingCharacters(in: .whitespaces)
+            return label.hasSuffix(":") && area.stands(for: label.dropLast()) ? String(rest) : title
+        }
+        let tags = prefix.matches(of: bracketed)
+        let kept = tags.filter { !area.stands(for: $0.1) }
+        guard let last = tags.last, kept.count < tags.count else { return title }
+        return kept.isEmpty ? String(rest) : kept.map(\.0).joined() + prefix[last.range.upperBound...] + rest
+    }
+
     /// A tag as it is and as it is shortened: the same where it has no shorter form, and nothing
     /// in short for what the short forms leave out.
     struct TagForms: Equatable {
@@ -98,21 +113,37 @@ extension TitlePrefix {
         let full: String
     }
 
-    /// The title's tags one by one, and the rest of it with the space before: for one form going
-    /// over into the other. Nil where the short form saves nothing.
-    static func tagForms(_ title: String) -> (tags: [TagForms], rest: String)? {
+    /// The title's tags one by one, and the rest of it: for one form going over into the other.
+    /// Nil where the two are the same. The short form is also without the tags `area`'s tag stands
+    /// for, where the narrower rows have that; the full one is only so with `fullTags`.
+    static func tagForms(_ title: String, after area: Area? = nil, fullTags: Bool = true) -> (tags: [TagForms], rest: String)? {
         let (prefix, rest) = split(title)
-        guard let short = abbreviate(prefix)?.trimmingCharacters(in: .whitespaces) else { return nil }
-        let full = prefix.trimmingCharacters(in: .whitespaces)
-        var tags = full.matches(of: bracketed).map { TagForms(short: "[\(abbreviate(tag: $0.1))]", full: String($0.0)) }
-        let joined = tags.map(\.full).joined()
-        if tags.isEmpty || !full.hasPrefix(joined) {
+        func trimmed(_ text: some StringProtocol) -> String { text.trimmingCharacters(in: .whitespaces) }
+        let whole = trimmed(prefix)
+        let short = trimmed(abbreviate(prefix) ?? String(prefix))
+        func isGone(_ tag: Substring) -> Bool { area?.stands(for: tag) == true }
+
+        let matches = whole.matches(of: bracketed)
+        let joined = matches.map(\.0).joined()
+        var tags: [TagForms]
+        if matches.isEmpty || !whole.hasPrefix(joined) {
             // Not in brackets ("fix(rust): "), or with spaces between them, which the short form drops.
-            tags = [TagForms(short: short, full: full)]
-        } else if full != joined {
-            // The colon after an issue template's tags.
-            tags.append(TagForms(short: "", full: String(full.dropFirst(joined.count))))
+            let shown = area.map { self.title(title, after: $0) } ?? title
+            let left = shown.hasSuffix(rest) ? shown.dropLast(rest.count) : prefix
+            tags = [TagForms(short: trimmed(abbreviate(left) ?? String(left)), full: fullTags ? whole : short)]
+        } else {
+            tags = matches.map { match in
+                let short = "[\(abbreviate(tag: match.1))]"
+                return TagForms(short: isGone(match.1) ? "" : short, full: fullTags ? String(match.0) : short)
+            }
+            if fullTags, whole != joined {
+                // The colon after an issue template's tags.
+                tags.append(TagForms(short: "", full: String(whole.dropFirst(joined.count))))
+            }
         }
-        return (tags, " " + rest)
+        guard tags.contains(where: { $0.short != $0.full }) else { return nil }
+        // The space before the rest goes with the last of the tags.
+        guard tags.allSatisfy(\.short.isEmpty) else { return (tags, " " + rest) }
+        return (tags + [TagForms(short: "", full: " ")], String(rest))
     }
 }

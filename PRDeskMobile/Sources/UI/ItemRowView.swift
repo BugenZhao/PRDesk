@@ -12,6 +12,8 @@ struct RowColumns {
     /// The unread dot, or the stack's rail (two lanes fit).
     var marker: CGFloat { StackRailShape.width + 6 }
     var number: CGFloat { 48 * scale }
+    /// Fits "Engine", the widest of its names.
+    var area: CGFloat { 40 * scale }
     /// The picture, the login and marks of trust.
     var author: CGFloat { 150 * scale }
     var avatar: CGFloat { 18 * scale }
@@ -79,6 +81,11 @@ struct ItemRowView: View {
                         .frame(width: columns.number, alignment: .leading)
                 }
             }
+            if density.showsArea, !isParity {
+                Reveal(part: \.showsArea, gap: RowColumns.spacing) {
+                    area.column(columns.area, alignment: .leading)
+                }
+            }
             TitleLine(wakeIsEvent: row.wakeIsLatestEvent) {
                 titleCell(showsEvent: true, showsWake: false)
             } wake: {
@@ -136,7 +143,11 @@ struct ItemRowView: View {
     @ViewBuilder
     private func titleCell(showsEvent: Bool, showsWake: Bool = true) -> some View {
         stateIcon
-        title
+        HStack(spacing: 0) {
+            areaTag
+            title
+        }
+        .layoutPriority(1)
         tags
         if showsWake, !(showsEvent && row.wakeIsLatestEvent) { wakeTag }
     }
@@ -247,12 +258,38 @@ struct ItemRowView: View {
     /// The title with its tags dimmed, shortened beside the detail and on a phone, where room is
     /// short.
     private var title: some View {
-        RowTitle(title: item.title, showsFullTags: density.showsFullTags)
+        RowTitle(title: item.title, area: hasAreaColumn ? nil : row.area, movingArea: hasAreaColumn ? row.area : nil, showsFullTags: density.showsFullTags)
             .font(.subheadline)
             .fontWeight(row.insight.isUnread ? .semibold : .regular)
             .lineLimit(1)
             .truncationMode(.tail)
             .layoutPriority(1)
+    }
+
+    private var hasAreaColumn: Bool { isParity || density.showsArea && !density.usesTwoLines }
+
+    /// The area, in a column: one that is outside is as good as none, but said.
+    @ViewBuilder private var area: some View {
+        if let area = row.area {
+            Text(area.columnText)
+                .font(.caption)
+                .foregroundStyle(area.tag == nil ? .tertiaryText : .secondaryText)
+                .lineLimit(1)
+                .accessibilityLabel(area.name)
+        }
+    }
+
+    /// The area before the title, in the place of the title's tags it stands for, where there is
+    /// no column for it.
+    @ViewBuilder private var areaTag: some View {
+        if let area = row.area, let tag = area.tag, !isParity {
+            let chip = Chip(text: tag).fixedSize().accessibilityLabel(area.name)
+            if !hasAreaColumn {
+                chip.padding(.trailing, 5)
+            } else {
+                NarrowerOnly(part: \.showsArea) { chip }
+            }
+        }
     }
 
     /// The state icon, marked in its corner for an agent session on the board or an adoption
@@ -455,21 +492,38 @@ struct ItemRowView: View {
     }
 }
 
-/// A row's title. While the list moves between widths of which one has the tags in full, the
-/// tags are apart from the rest, which moves over as they grow.
+/// A row's title, without the tags that the area's tag before it stands for. While the list moves
+/// between widths of which one has the tags in full (or a column for the area, and so the whole
+/// title), the tags are apart from the rest, which moves over as they grow.
 private struct RowTitle: View {
     @Environment(ListWidth.self) private var listWidth
     let title: String
+    /// The area whose tag is before the title.
+    let area: Area?
+    /// The area whose tag is there in the narrower rows only.
+    let movingArea: Area?
     let showsFullTags: Bool
 
     var body: some View {
-        if listWidth.changes(\.showsFullTags), let (tags, rest) = TitlePrefix.tagForms(title) {
+        // Read out whole.
+        content.accessibilityLabel(title)
+    }
+
+    @ViewBuilder private var content: some View {
+        let shown = area.map { TitlePrefix.title(title, after: $0) } ?? title
+        let movesArea = movingArea != nil && listWidth.changes(\.showsArea)
+        if movesArea || listWidth.changes(\.showsFullTags),
+           let (tags, rest) = TitlePrefix.tagForms(
+               shown, after: movesArea ? movingArea : nil, fullTags: showsFullTags
+           )
+        {
             HStack(spacing: 0) {
-                MovingTags(tags: tags)
+                // Either changes with the same width, so as far along.
+                MovingTags(tags: tags, part: movesArea ? \.showsArea : \.showsFullTags)
                 Text(itemTitle: rest, shortenedTags: false, codeFont: .footnote.monospaced(), tagStyle: AnyShapeStyle(.primary))
             }
         } else {
-            Text(itemTitle: title, shortenedTags: !showsFullTags, codeFont: .footnote.monospaced(), tagStyle: .secondaryText)
+            Text(itemTitle: shown, shortenedTags: !showsFullTags, codeFont: .footnote.monospaced(), tagStyle: .secondaryText)
         }
     }
 }
@@ -478,9 +532,10 @@ private struct RowTitle: View {
 private struct MovingTags: View {
     @Environment(ListWidth.self) private var listWidth
     let tags: [TitlePrefix.TagForms]
+    let part: KeyPath<RowDensity, Bool>
 
     var body: some View {
-        let share = listWidth.share(of: \.showsFullTags)
+        let share = listWidth.share(of: part)
         HStack(spacing: 0) {
             ForEach(tags.indices, id: \.self) { index in
                 let tag = tags[index]

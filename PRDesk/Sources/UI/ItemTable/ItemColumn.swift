@@ -2,16 +2,16 @@ import AppKit
 
 /// Columns of the item table and how each renders a row.
 enum ItemColumn: String, CaseIterable {
-    case stack, number, title, author, avatar, link, review, turn, ci, size, age, updated
+    case stack, number, area, title, author, avatar, link, review, turn, ci, size, age, updated
 
     /// Shown in the Parity tab only, where it takes the place of Author (always the agent there).
     static let parityOnly: Set<ItemColumn> = [.link]
     /// Left out of the Parity tab.
-    static let notInParity: Set<ItemColumn> = [.author, .avatar]
+    static let notInParity: Set<ItemColumn> = [.area, .author, .avatar]
     /// Hidden one by one, in this order, while the title column would be narrower than
     /// `titleRoom`: the columns looked at least. Author gives way to `avatar`, its picture and
-    /// marks without the name.
-    static let givesWay: [ItemColumn] = [.turn, .ci, .author, .size, .age]
+    /// marks without the name; Area, first as it loses nothing by it, to a tag before the title.
+    static let givesWay: [ItemColumn] = [.area, .turn, .ci, .author, .size, .age]
     static let titleRoom: CGFloat = 360
 
     var identifier: NSUserInterfaceItemIdentifier { .init(rawValue) }
@@ -20,6 +20,7 @@ enum ItemColumn: String, CaseIterable {
         switch self {
         case .stack: ""
         case .number: "#"
+        case .area: "Area"
         case .title: "Title"
         case .author: "Author"
         case .avatar: "Author"
@@ -38,6 +39,7 @@ enum ItemColumn: String, CaseIterable {
         switch self {
         case .stack: StackRailShape.width + 2 * RunsCellView.inset
         case .number: 42
+        case .area: Self.areaWidth
         case .title: 520
         // Room for the picture, two marks and an 80-point login (three in four open items' authors);
         // with no marks, 115 points (nearly all). Longer logins truncate, whole in the tooltip.
@@ -55,6 +57,12 @@ enum ItemColumn: String, CaseIterable {
         case .updated: 34
         }
     }
+
+    /// Fits the widest of the areas' short names.
+    private static let areaWidth: CGFloat = {
+        let widths = Area.allCases.map { ceil($0.columnText.size(withAttributes: [.font: CellFont.small]).width) }
+        return widths.max()! + 2 * RunsCellView.inset
+    }()
 
     /// Fits "+8888 −8888" with a little room to spare, so four-digit sizes never truncate; also
     /// the column's minimum, which overrides a narrower width saved from before.
@@ -77,6 +85,7 @@ enum ItemColumn: String, CaseIterable {
         switch self {
         case .stack: nil
         case .number: .number
+        case .area: .area
         case .title: .title
         case .author, .avatar: .author
         case .link: nil
@@ -116,8 +125,9 @@ enum ItemColumn: String, CaseIterable {
 
     @MainActor
     /// `abbreviatesTags` shortens the title's tags ("[RF][Fix] "); the table turns it on for all
-    /// rows at once.
-    func runs(for row: ItemRow, viewer: String?, badges: (String) -> [Badge], contribution: (String) -> Contribution?, now: Date, abbreviatesTags: Bool = false) -> [CellRun] {
+    /// rows at once. `tagsArea` puts the area's tag before the title, in the place of the tags
+    /// it stands for: where its column gave way.
+    func runs(for row: ItemRow, viewer: String?, badges: (String) -> [Badge], contribution: (String) -> Contribution?, now: Date, abbreviatesTags: Bool = false, tagsArea: Bool = false) -> [CellRun] {
         let item = row.item
         switch self {
         case .stack:
@@ -131,8 +141,12 @@ enum ItemColumn: String, CaseIterable {
         case .number:
             return [.text(String(item.number), color: .secondaryLabelColor, font: CellFont.digits)]
 
+        case .area:
+            guard let area = row.area else { return [] }
+            return [.text(area.columnText, color: area.tag == nil ? .tertiaryLabelColor : .secondaryLabelColor, font: CellFont.small)]
+
         case .title:
-            return titleRuns(row, now: now, abbreviatesTags: abbreviatesTags)
+            return titleRuns(row, now: now, abbreviatesTags: abbreviatesTags, tagsArea: tagsArea)
 
         case .author, .avatar:
             let orgBadges = item.author.map(badges) ?? []
@@ -190,7 +204,7 @@ enum ItemColumn: String, CaseIterable {
     }
 
 
-    @MainActor private func titleRuns(_ row: ItemRow, now: Date, abbreviatesTags: Bool) -> [CellRun] {
+    @MainActor private func titleRuns(_ row: ItemRow, now: Date, abbreviatesTags: Bool, tagsArea: Bool) -> [CellRun] {
         let item = row.item
         // An agent session or an adoption marks the state icon's corner, as on the iPad and
         // iPhone: beside the title it took room the title is short of.
@@ -200,10 +214,10 @@ enum ItemColumn: String, CaseIterable {
         } else {
             .icon(item.stateIcon, color: color)
         }
-        var runs: [CellRun] = [
-            icon,
-            titleRun(item.title, bold: row.insight.isUnread, abbreviatesTags: abbreviatesTags),
-        ]
+        var runs: [CellRun] = [icon]
+        let area = tagsArea ? row.area : nil
+        if let tag = area?.tag { runs.append(.chip(tag, color: .secondaryLabelColor)) }
+        runs.append(titleRun(Self.title(item.title, after: area), bold: row.insight.isUnread, abbreviatesTags: abbreviatesTags))
         if let note = row.note {
             runs.append(.chip(note.reasonLabel, color: .controlAccentColor))
             // The Inbox has no triage sections, so say where the item stands.
@@ -267,11 +281,33 @@ enum ItemColumn: String, CaseIterable {
     /// to everything else a row scrolling in costs.
     @MainActor private static var titleSplits: [String: (pieces: [TitlePiece], shortPrefix: String?)] = [:]
 
-    /// The title as drawn with its tags shortened, when shortening changes it.
-    @MainActor static func shortenedTitle(_ title: String) -> String? {
-        let parsed = parsedTitle(title)
-        guard let short = parsed.shortPrefix else { return nil }
-        return short + parsed.pieces.filter { !$0.isPrefix }.map(\.text).joined()
+    /// The title as drawn, when that isn't whole: its tags shortened, or without those the area's
+    /// tag before it stands for.
+    @MainActor static func shortenedTitle(_ title: String, after area: Area?, abbreviatesTags: Bool) -> String? {
+        let drawn = Self.title(title, after: area)
+        let parsed = parsedTitle(drawn)
+        if abbreviatesTags, let short = parsed.shortPrefix {
+            return short + parsed.pieces.filter { !$0.isPrefix }.map(\.text).joined()
+        }
+        return drawn == title ? nil : parsed.pieces.map(\.text).joined()
+    }
+
+    private struct TaggedTitle: Hashable {
+        let title: String
+        let area: Area
+    }
+
+    /// Remembered as `titleSplits` are, for the same reason.
+    @MainActor private static var taggedTitles: [TaggedTitle: String] = [:]
+
+    @MainActor private static func title(_ title: String, after area: Area?) -> String {
+        guard let area else { return title }
+        let key = TaggedTitle(title: title, area: area)
+        if let shown = taggedTitles[key] { return shown }
+        let shown = TitlePrefix.title(title, after: area)
+        if taggedTitles.count > 5000 { taggedTitles.removeAll() }
+        taggedTitles[key] = shown
+        return shown
     }
 
     @MainActor private static func parsedTitle(_ title: String) -> (pieces: [TitlePiece], shortPrefix: String?) {

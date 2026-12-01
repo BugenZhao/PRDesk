@@ -361,6 +361,11 @@ final class AppDatabase: Sendable {
                 t.column("lastReadAt", .datetime)
             }
         }
+        migrator.registerMigration("v35") { db in
+            try db.alter(table: "boardItem") { t in
+                t.add(column: "area", .text)
+            }
+        }
         return migrator
     }
 }
