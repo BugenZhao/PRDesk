@@ -498,29 +498,25 @@ struct ItemRowView: View {
 }
 
 /// An area before a title, set as the title's own tags are, on a ground in place of the brackets: it
-/// is the board's, not the author's. The ground is as tall as a bracket (from 2.6 pt under the
-/// baseline to 11 over it, at 15 pt), and the letters a point smaller, so capitals, nearly as tall
-/// as a bracket, stay within it. The whole is as tall as the title and has its baseline.
+/// is the board's, not the author's. Capitals are nearly as tall as a bracket (which goes from 2.6 pt
+/// under the baseline to 11 over it, at 15 pt): the ground is as little taller as keeps them off its edge.
 private struct AreaTag: View {
     let text: String
     let scale: CGFloat
 
     var body: some View {
-        ZStack(alignment: .leadingFirstTextBaseline) {
-            Text(verbatim: " ").font(.subheadline).hidden()
-            Text(verbatim: text)
-                .font(.system(size: 14 * scale))
-                .foregroundStyle(.secondaryText)
-                .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, 3.5)
-                .background(alignment: .centerFirstTextBaseline) {
-                    RoundedRectangle(cornerRadius: 3.5 * scale)
-                        .fill(Color.secondaryText.opacity(0.15))
-                        .frame(height: 14.2 * scale)
-                        .alignmentGuide(.firstTextBaseline) { _ in 11.4 * scale }
-                }
-        }
+        Text(verbatim: text)
+            .font(.subheadline)
+            .foregroundStyle(.secondaryText)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 3.5)
+            .background(alignment: .centerFirstTextBaseline) {
+                RoundedRectangle(cornerRadius: 3.5 * scale)
+                    .fill(Color.secondaryText.opacity(0.15))
+                    .frame(height: 15.5 * scale)
+                    .alignmentGuide(.firstTextBaseline) { _ in 12.6 * scale }
+            }
     }
 }
 
