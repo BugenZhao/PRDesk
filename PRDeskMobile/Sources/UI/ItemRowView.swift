@@ -283,18 +283,11 @@ struct ItemRowView: View {
     /// no column for it.
     @ViewBuilder private var areaTag: some View {
         if let area = row.area, let tag = area.tag, !isParity {
-            // Set as the title's own tags are, with a ground in place of the brackets: it is the
-            // board's, not the author's. No taller than the title.
-            let chip = Text(verbatim: tag)
-                .font(.subheadline)
+            let chip = AreaTag(text: tag, scale: scale)
                 .fontWeight(row.insight.isUnread ? .semibold : .regular)
-                .foregroundStyle(.secondaryText)
-                .lineLimit(1)
-                .fixedSize()
-                .padding(.horizontal, 3.5)
-                .background(Color.secondaryText.opacity(0.15), in: RoundedRectangle(cornerRadius: 4))
                 // Clear of the mark in the state icon's corner.
                 .padding(.leading, 1)
+                .accessibilityElement()
                 .accessibilityLabel(area.name)
             if !hasAreaColumn {
                 chip.padding(.trailing, 5)
@@ -501,6 +494,33 @@ struct ItemRowView: View {
             .fixedSize()
             .layoutPriority(2)
             .accessibilityValue(mark.map { $0.isMine ? "Your turn" : "Their turn" } ?? "")
+    }
+}
+
+/// An area before a title, set as the title's own tags are, on a ground in place of the brackets: it
+/// is the board's, not the author's. The ground is as tall as a bracket (from 2.6 pt under the
+/// baseline to 11 over it, at 15 pt), and the letters a point smaller, so capitals, nearly as tall
+/// as a bracket, stay within it. The whole is as tall as the title and has its baseline.
+private struct AreaTag: View {
+    let text: String
+    let scale: CGFloat
+
+    var body: some View {
+        ZStack(alignment: .leadingFirstTextBaseline) {
+            Text(verbatim: " ").font(.subheadline).hidden()
+            Text(verbatim: text)
+                .font(.system(size: 14 * scale))
+                .foregroundStyle(.secondaryText)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, 3.5)
+                .background(alignment: .centerFirstTextBaseline) {
+                    RoundedRectangle(cornerRadius: 3.5 * scale)
+                        .fill(Color.secondaryText.opacity(0.15))
+                        .frame(height: 14.2 * scale)
+                        .alignmentGuide(.firstTextBaseline) { _ in 11.4 * scale }
+                }
+        }
     }
 }
 

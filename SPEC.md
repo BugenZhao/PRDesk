@@ -894,7 +894,8 @@ lines or one (•••, two by default):
   title). Tags are shortened ("[RF]") under 960
   too, so everywhere but a table on an iPad on its side
 - The board's Area, where there is no column for it (two lines, or a list under 640 pt), is a tag
-  before the title, set as the title's tags are, on a gray ground in place of brackets. It stands for
+  before the title, set as the title's tags are (a point smaller), on a gray ground in place of
+  brackets and as tall as they are. It stands for
   the title's own tags that say no more, left out of the title there: `[Rust Frontend]` and those
   that name the area (`gRPC` and `Stream…` for `[Rust Frontend][gRPC] Stream…`); other tags stay.
   Nothing for Outside, whose title stays whole. VoiceOver and the item's card have the whole title,
