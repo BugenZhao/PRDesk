@@ -340,6 +340,7 @@ struct DeskView: View {
         ToolbarItemGroup(placement: .bottomBar) {
             ChosenStatusMenu()
             ChosenPriorityMenu()
+            ChosenAreaMenu()
         }
         ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItem(placement: .bottomBar) { ChosenMoreMenu() }

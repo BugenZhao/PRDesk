@@ -94,6 +94,32 @@ struct ChosenPriorityMenu: View {
     }
 }
 
+struct ChosenAreaMenu: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let items = model.chosenItems.filter { model.isOnBoard($0) }
+        Menu("Area", systemImage: "square.grid.2x2") {
+            ForEach(Area.allCases, id: \.self) { area in
+                toggle(area, of: items) { Text(area.name) }
+            }
+            toggle(nil, of: items) { Text("No Area") }
+        }
+        .menuOrder(.fixed)
+        .disabled(items.isEmpty)
+    }
+
+    private func toggle(_ area: Area?, of items: [Item], @ViewBuilder label: () -> some View) -> some View {
+        GroupToggle(of: items, has: { model.board(for: $0)?.areaValue == area }) {
+            if !items.allSatisfy({ model.board(for: $0)?.areaValue == area }) {
+                model.perform(.area(area), on: items.map(\.id))
+            }
+        } label: {
+            label()
+        }
+    }
+}
+
 /// The rest: the links, the bots, and taking the last change back. What opens an item elsewhere
 /// (GitHub, its session, its author) is for one at a time, and isn't here.
 struct ChosenMoreMenu: View {

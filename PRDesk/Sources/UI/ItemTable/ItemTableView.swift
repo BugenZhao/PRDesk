@@ -553,6 +553,30 @@ struct ItemTableView: NSViewRepresentable {
         private static let copyLinkAfter = 1
         /// Index of `menuActions` after which the author's affiliation submenu goes.
         private static let affiliationAfter = 13
+        /// Index of `menuActions` after which the Area submenu goes, with the priorities.
+        private static let areaAfter = 11
+        /// The board's areas, then none; each item's tag is its index in `Area.allCases`, or -1.
+        private lazy var areaItem: NSMenuItem = {
+            let item = NSMenuItem(title: "Area", action: nil, keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: nil)
+            let menu = NSMenu()
+            for (index, area) in Area.allCases.enumerated() {
+                menu.addItem(areaMenuItem(area.name, tag: index))
+            }
+            menu.addItem(.separator())
+            menu.addItem(areaMenuItem("No Area", tag: -1))
+            menu.autoenablesItems = false
+            item.submenu = menu
+            return item
+        }()
+
+        private func areaMenuItem(_ title: String, tag: Int) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: #selector(performAreaAction(_:)), keyEquivalent: "")
+            item.tag = tag
+            item.target = self
+            return item
+        }
+
         /// Its submenu is made when the menu opens, for the authors right-clicked.
         private let affiliationItem: NSMenuItem = {
             let item = NSMenuItem(title: "Author's Affiliation", action: nil, keyEquivalent: "")
@@ -578,6 +602,7 @@ struct ItemTableView: NSViewRepresentable {
                     copy.target = self
                     menu.addItem(copy)
                 }
+                if index == Self.areaAfter { menu.addItem(areaItem) }
                 if index == Self.affiliationAfter { menu.addItem(affiliationItem) }
                 if Self.menuSeparatorsAfter.contains(index) { menu.addItem(.separator()) }
             }
@@ -610,6 +635,10 @@ struct ItemTableView: NSViewRepresentable {
                 let count = targets.count(where: matches)
                 return count == 0 ? .off : count == targets.count ? .on : .mixed
             }
+            for item in areaItem.submenu?.items ?? [] where item.action == #selector(performAreaAction(_:)) {
+                let area = Self.area(tagged: item.tag)
+                item.state = state { $0.area == area }
+            }
             for item in menu.items where item.action == #selector(performMenuAction(_:)) {
                 item.state = switch Self.menuActions[item.tag].action {
                 case let .triage(status): state { $0.listedTriage == status }
@@ -630,6 +659,17 @@ struct ItemTableView: NSViewRepresentable {
             let ids = menuTargets.map(\.item.id)
             guard !ids.isEmpty else { return }
             parent.onAction(Self.menuActions[sender.tag].action, ids)
+        }
+
+        private static func area(tagged tag: Int) -> Area? {
+            Area.allCases.indices.contains(tag) ? Area.allCases[tag] : nil
+        }
+
+        /// As the priorities: an area all of them have already is cleared; No Area clears any.
+        @objc private func performAreaAction(_ sender: NSMenuItem) {
+            let ids = menuTargets.map(\.item.id)
+            guard !ids.isEmpty else { return }
+            parent.onAction(.area(Self.area(tagged: sender.tag)), ids)
         }
 
         @objc private func copyClickedLinks() {

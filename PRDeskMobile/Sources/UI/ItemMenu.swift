@@ -74,6 +74,18 @@ struct ItemMenu: View {
                         set: { _ in if board?.priorityValue != nil { model.perform(.priority(nil), on: item.id) } }
                     ))
                 }
+                Menu("Area", systemImage: "square.grid.2x2") {
+                    ForEach(Area.allCases, id: \.self) { area in
+                        Toggle(area.name, isOn: Binding(
+                            get: { board?.areaValue == area },
+                            set: { _ in if board?.areaValue != area { model.perform(.area(area), on: item.id) } }
+                        ))
+                    }
+                    Toggle("No Area", isOn: Binding(
+                        get: { board?.areaValue == nil },
+                        set: { _ in if board?.areaValue != nil { model.perform(.area(nil), on: item.id) } }
+                    ))
+                }
                 if model.canAddToDesk(item) {
                     Button("Add to Desk", systemImage: "plus") { model.perform(.addToDesk, on: item.id) }
                 }

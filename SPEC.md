@@ -128,7 +128,7 @@ covers the app's side of it, and where the two disagree, that note wins and this
   automation may still give an approved PR Good). Items of the other tracker can't be pinned
 - **Area**: a single-select field on the board, the part of the code an item is about (Model, Chat,
   API, gRPC & Render, …; Outside is what isn't frontend code), read and written by option id as the note says.
-  Set in the detail (§6), only by hand; an item not on the board is put on it without a Status, as
+  Set by hand in the detail (§6), a row's menu and for several items at once (§4.5, §9); an item not on the board is put on it without a Status, as
   for Pinned. Items not on the board have none, so most of Triage; parity staging PRs never do. An
   area this version doesn't know shows as none
 - **Other Statuses**: `Python Parity Backlog` belongs to another tracker; the app ignores those
@@ -486,8 +486,8 @@ well
 
 A row's context menu has the commands that take an item, each with its key beside it, in groups:
 where else the item is (Open on GitHub, Open Agent Session, Copy Link); what I make of it (read,
-pin, then the four Statuses, then the Priorities); the item itself (Go to Linked PR, the author's
-profile and affiliation, §5); the Grok Bot requests (§3.3). Status, Priority and the requests
+pin, then the four Statuses, then the Priorities and an Area submenu, with No Area last); the item itself (Go to Linked PR, the author's
+profile and affiliation, §5); the Grok Bot requests (§3.3). Status, Priority, Area and the requests
 already sent are checked (a dash when only some of the selection has them), and what doesn't
 apply is dimmed. The iPad's menu has the same groups (§9).
 
@@ -621,7 +621,8 @@ the iPad to read rather than work out again (§9, Badges).
   clicking another row opens it in the app. `⌥↑` / `⌥↓` (with the list or conversation focused)
   move along the stack toward the base / the top. The timeline shows stack join / leave events
 - **Actions**: Status (Triage / Desk / Tray / Shelf / Attic), Priority (High / Medium / Low /
-  none) and Area as pop-up menus, Add to Desk on an item opened from a link, Pin; open PRs also get Ready
+  none) as pop-up menus, Area as a menu button saying its short name (a pop-up is as wide as its
+  longest option, and the full names took the row's room), Add to Desk on an item opened from a link, Pin; open PRs also get Ready
   for Review (a draft) or Convert to Draft. At the trailing end: the agent session where the board
   has one (§3.3), Refresh, and Open ↗. Parity staging PRs get
   only Park / Resume, the same switch under the agent's names (§3.2), and none of the board's controls
@@ -913,7 +914,7 @@ lines or one (•••, two by default):
   a PR Merger is merging. Tray, Attic and the pin are in the row's menu and the detail
 - Holding a row opens the Mac's row menu, in this order: Select (below), where else the item is, as a row of
   buttons at its head (GitHub, the agent session, Copy Link); what I make of it (read, pin,
-  Status, Priority, add to Desk); the item itself (linked PR, author, ready / draft); the Grok Bot
+  Status, Priority, Area, add to Desk); the item itself (linked PR, author, ready / draft); the Grok Bot
   requests, again as a row of buttons under their emoji. What doesn't apply to the item isn't in
   the menu at all (the Mac's shows it dimmed). The Mac's row menu has the same groups in the same
   order, as one flat list with each command's key beside it, and the author's affiliation
@@ -927,7 +928,7 @@ lines or one (•••, two by default):
     chosen are items, not rows: one in two sections is chosen in both and counts once. What the
     list no longer shows (filtered out, folded) is no longer chosen. The filter stays, and can be
     changed meanwhile
-  - At the list's foot: read / unread, the pin, Status and Priority (as menus: checked where all
+  - At the list's foot: read / unread, the pin, Status, Priority and Area (as menus: checked where all
     have it, a dash where only some), and ••• with Copy Links, Add to Desk, the Grok Bot requests
     (one message for all) and Undo. The Mac's rules for several items hold; what opens something
     (GitHub, a session, a profile) is for one item and isn't there. The single keys act on the

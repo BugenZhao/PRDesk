@@ -276,14 +276,23 @@ private struct DetailHeader: View {
             .fixedSize()
             .help("Priority on the board (1/2/3, 0 to clear)")
 
-            Picker("Area", selection: model.areaBinding(for: item)) {
-                Text("No Area").tag(Area?.none)
-                Divider()
-                ForEach(Area.allCases, id: \.self) { Text($0.name).tag(Optional($0)) }
+            // A menu, not a pop-up: a pop-up is as wide as its longest option, and the board's
+            // area names took the row's room. This one is as wide as the short name it shows.
+            Menu {
+                Picker("Area", selection: model.areaBinding(for: item)) {
+                    ForEach(Area.allCases, id: \.self) { Text($0.name).tag(Optional($0)) }
+                    Divider()
+                    Text("No Area").tag(Area?.none)
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } label: {
+                Text(board?.areaValue.map { $0.tag ?? $0.name } ?? "No Area")
             }
-            .labelsHidden()
             .fixedSize()
-            .help("Area on the board")
+            .accessibilityLabel("Area")
+            .accessibilityValue(board?.areaValue?.name ?? "None")
+            .help("Area on the board: \(board?.areaValue?.name ?? "none")")
 
             if model.canAddToDesk(item) {
                 Button("Add to Desk", systemImage: "plus") { model.perform(.addToDesk, on: item.id) }
