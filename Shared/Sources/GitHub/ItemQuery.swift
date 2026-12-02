@@ -146,6 +146,38 @@ enum ItemQuery {
     }
     """
 
+    /// The approvals and change requests of open PRs alone, to fill in `Item.advisoryReviews`
+    /// once for the PRs stored before it was fetched (`SyncEngine.fillAdvisoryReviews`).
+    static let opinions = """
+    query($ids: [ID!]!) {
+      nodes(ids: $ids) {
+        ... on PullRequest { id opinions: reviews(last: 30, states: [APPROVED, CHANGES_REQUESTED]) { nodes { author { login } state submittedAt authorCanPushToRepository } } }
+      }
+    }
+    """
+
+    struct OpinionsResponse: Decodable, Sendable {
+        struct Node: Decodable, Sendable {
+            let id: String
+            let opinions: Nodes<Review>
+        }
+
+        let nodes: [Node?]
+    }
+
+    /// The latest approval or change request of each reviewer who can't push, which GitHub
+    /// doesn't count (`latestOpinionatedReviews` leaves them out).
+    static func advisoryReviews(_ opinions: Nodes<Review>) -> [Item.Review] {
+        var latest: [String: Item.Review] = [:]
+        for review in opinions.values where review.authorCanPushToRepository == false {
+            guard let login = review.author?.login else { continue }
+            let key = login.lowercased()
+            if let seen = latest[key], (seen.submittedAt ?? .distantPast) > (review.submittedAt ?? .distantPast) { continue }
+            latest[key] = Item.Review(login: login, state: review.state, submittedAt: review.submittedAt)
+        }
+        return latest.values.sorted { ($0.submittedAt ?? .distantPast) < ($1.submittedAt ?? .distantPast) }
+    }
+
     struct CommitsResponse: Decodable, Sendable {
         struct Node: Decodable, Sendable {
             let id: String
@@ -499,18 +531,7 @@ enum ItemQuery {
         let timelineItems: Nodes<TimelineNode>
         let mentions: Nodes<TimelineNode>
 
-        /// The latest approval or change request of each reviewer who can't push, which GitHub
-        /// doesn't count (`latestOpinionatedReviews` leaves them out).
-        private var advisoryReviews: [Item.Review] {
-            var latest: [String: Item.Review] = [:]
-            for review in opinions.values where review.authorCanPushToRepository == false {
-                guard let login = review.author?.login else { continue }
-                let key = login.lowercased()
-                if let seen = latest[key], (seen.submittedAt ?? .distantPast) > (review.submittedAt ?? .distantPast) { continue }
-                latest[key] = Item.Review(login: login, state: review.state, submittedAt: review.submittedAt)
-            }
-            return latest.values.sorted { ($0.submittedAt ?? .distantPast) < ($1.submittedAt ?? .distantPast) }
-        }
+        private var advisoryReviews: [Item.Review] { ItemQuery.advisoryReviews(opinions) }
 
         func item(fetchedAt: Date) -> Item {
             Item(

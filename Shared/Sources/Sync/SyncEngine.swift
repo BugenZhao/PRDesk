@@ -119,6 +119,7 @@ actor SyncEngine {
         }
 
         await fetchCommits()
+        await fillAdvisoryReviews()
 
         try await db.setMeta(Self.lastSyncKey, Self.format(startedAt))
         if try await db.meta(AppDatabase.baselineKey) == nil {
@@ -149,6 +150,38 @@ actor SyncEngine {
             logger.info("Fetched the commits of \(fetched.count) PRs")
         } catch {
             logger.error("Failed to fetch commits: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    private static let advisoryReviewsKey = "advisoryReviewsFilled"
+
+    /// Fetches, once, the reviews GitHub doesn't count (`Item.advisoryReviews`) of the open PRs
+    /// stored before they were fetched with every item: a sync fetches only what was updated since
+    /// the last, so those would wait for their next update. A failure tries again next sync.
+    private func fillAdvisoryReviews() async {
+        do {
+            guard try await db.meta(Self.advisoryReviewsKey) == nil else { return }
+            var open: [Item] = []
+            for repo in [Self.repo, Parity.repo] {
+                open += try await db.openPullRequests(repo: repo, updatedSince: .distantPast)
+            }
+            let fetched = try await Self.concurrently(open.map(\.id).chunked(ItemQuery.probePageSize)) { chunk in
+                try await self.client.query(ItemQuery.opinions, variables: ItemQuery.NodesVariables(ids: chunk), as: ItemQuery.OpinionsResponse.self)
+                    .nodes.compactMap(\.self)
+            }.flatMap(\.self)
+            let reviews = Dictionary(fetched.map { ($0.id, ItemQuery.advisoryReviews($0.opinions)) }, uniquingKeysWith: { a, _ in a })
+            // Read again: a PR a search stored meanwhile has them already.
+            let patched = try await db.items(ids: Array(reviews.keys)).compactMap { item -> Item? in
+                guard let advisory = reviews[item.id], advisory != item.advisoryReviews else { return nil }
+                var item = item
+                item.advisoryReviews = advisory
+                return item
+            }
+            try await db.upsert(patched)
+            try await db.setMeta(Self.advisoryReviewsKey, Self.format(Date()))
+            logger.info("Filled in the uncounted reviews of \(open.count) open PRs: \(patched.count) had some")
+        } catch {
+            logger.error("Failed to fill in uncounted reviews: \(String(describing: error), privacy: .public)")
         }
     }
 
