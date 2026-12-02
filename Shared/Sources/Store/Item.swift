@@ -122,8 +122,11 @@ struct Item: Codable, Hashable, Identifiable, Sendable {
     var mergeable: String?
     var ci: CIStatus?
     var labels: [Label]
-    /// Latest opinionated review per reviewer.
+    /// Latest opinionated review per reviewer who can push: the ones GitHub counts.
     var reviews: [Review]
+    /// Latest approval or change request per reviewer who can't push, which GitHub doesn't count
+    /// (`ColleagueReview`).
+    var advisoryReviews: [Review] = []
     /// Pending review requests: user logins, or `team:<slug>`.
     var reviewRequests: [String]
     var assignees: [String]

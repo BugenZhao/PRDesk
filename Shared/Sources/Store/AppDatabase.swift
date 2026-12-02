@@ -366,6 +366,12 @@ final class AppDatabase: Sendable {
                 t.add(column: "area", .text)
             }
         }
+        migrator.registerMigration("v36") { db in
+            // Filled as each item is next fetched.
+            try db.alter(table: "item") { t in
+                t.add(column: "advisoryReviews", .jsonText).notNull().defaults(to: "[]")
+            }
+        }
         return migrator
     }
 }

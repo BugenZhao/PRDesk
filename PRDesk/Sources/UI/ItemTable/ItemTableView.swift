@@ -804,7 +804,7 @@ struct ItemTableView: NSViewRepresentable {
                     }
                 case .stack: return Self.stackTooltip(itemRow)
                 case .area: return itemRow.area?.name
-                case .review: return ItemColumn.reviewTooltip(itemRow.item)
+                case .review: return ItemColumn.reviewTooltip(itemRow)
                 case .ci: return ItemColumn.ciTooltip(itemRow.item)
                 default: return nil
                 }

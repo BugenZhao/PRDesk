@@ -203,6 +203,13 @@ struct ItemCard: View {
         if !changes.isEmpty {
             lines.append(FactLine(id: "changes", symbol: "xmark", tint: .red, text: Text("Changes asked by \(changes.formatted(.list(type: .and)))")))
         }
+        for line in row.colleagueReviewLines {
+            lines.append(FactLine(
+                id: line.approves ? "colleagueApproved" : "colleagueChanges",
+                symbol: line.approves ? "hand.thumbsup" : "hand.thumbsdown",
+                text: Text(line.text)
+            ))
+        }
         if item.isOpen, !item.reviewRequests.isEmpty {
             lines.append(FactLine(id: "requested", symbol: "eye", text: Text("Review asked of \(item.reviewRequests.formatted(.list(type: .and)))")))
         }

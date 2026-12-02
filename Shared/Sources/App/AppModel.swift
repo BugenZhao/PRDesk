@@ -663,12 +663,35 @@ final class AppModel {
         if item.isOpen, board?.triage == .merging {
             insight.turn = item.reviewDecision == "APPROVED" ? .them : .me
         }
+        let colleagueReviews = colleagueReviews(of: item)
+        if insight.reviewMark == .none, !colleagueReviews.isEmpty {
+            insight.reviewMark = ReviewMark(colleagueReviews: colleagueReviews, isMine: sameLogin(item.author, viewer))
+        }
         return ItemRow(
             item: item, state: state,
             insight: insight,
             board: board,
-            adoption: adoptions.byUpstream[item.id].flatMap { $0.isActive ? $0 : nil }
+            adoption: adoptions.byUpstream[item.id].flatMap { $0.isActive ? $0 : nil },
+            colleagueReviews: colleagueReviews
         )
+    }
+
+    /// The reviews GitHub doesn't count (by people who can't push) of those the viewer counts as
+    /// colleagues (`ColleagueReview`). Worked out with every row, not kept with the insight: they
+    /// follow the badges.
+    private func colleagueReviews(of item: Item) -> [ColleagueReview] {
+        item.advisoryReviews.compactMap { review in
+            guard review.state == "APPROVED" || review.state == "CHANGES_REQUESTED", let org = sharedOrg(with: review.login) else { return nil }
+            return ColleagueReview(login: review.login, org: org, approves: review.state == "APPROVED")
+        }
+    }
+
+    /// An org other than vLLM whose full badge both `login` and the viewer have.
+    private func sharedOrg(with login: String) -> Org? {
+        guard let viewer, !sameLogin(login, viewer) else { return nil }
+        let mine = Set(badges(for: viewer).filter { !$0.isSecondary && $0.org != .vllm }.map(\.org))
+        guard !mine.isEmpty else { return nil }
+        return badges(for: login).first { !$0.isSecondary && mine.contains($0.org) }?.org
     }
 
     private struct InsightInputs: Equatable {
@@ -772,7 +795,12 @@ final class AppModel {
                     guard let self else { return }
                     self.affiliations = affiliations
                     affiliationsVersion += 1
-                    if filterText.contains("org:") || filterText.contains("merged:") || filterText.contains("is:") { rebuild() }
+                    // Colleagues' reviews follow the badges (`ColleagueReview`).
+                    if filterText.contains("org:") || filterText.contains("merged:") || filterText.contains("is:")
+                        || snapshot.items.contains(where: { !$0.advisoryReviews.isEmpty })
+                    {
+                        rebuild()
+                    }
                 }
             } catch {
                 self?.logger.error("Affiliation observation failed: \(String(describing: error), privacy: .public)")

@@ -18,6 +18,8 @@ struct ItemRow: Hashable, Sendable {
     var adoption: Parity.Adoption?
     /// Its place on a stack's rail, when other members of its stack are in the same section.
     var rail: StackRail?
+    /// Reviews by colleagues who can't push, which GitHub doesn't count.
+    var colleagueReviews: [ColleagueReview] = []
 
     var triage: TriageStatus? { board?.triage }
     /// Merger is merging the PR (Status Merging on the board).

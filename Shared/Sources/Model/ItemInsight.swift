@@ -6,9 +6,16 @@ enum Turn: String, Sendable {
 }
 
 /// The one review mark a PR shows, in the order they rank: what concerns the viewer is colored,
-/// what only others think is gray.
+/// what only others think is gray. Reviews GitHub counts come first; a colleague's that it doesn't
+/// (`ColleagueReview`) shows only where there is none of those.
 enum ReviewMark: Int, Comparable, Sendable {
     case none
+    /// A colleague who can't push approved.
+    case colleagueApproved
+    /// A colleague who can't push asked for changes on someone else's PR.
+    case colleagueRequestedChanges
+    /// A colleague who can't push asked for changes on the viewer's own PR.
+    case colleagueRequestedChangesOfMine
     /// Others approved; not (yet) enough to merge the viewer's own PR.
     case approvedByOthers
     /// The viewer approved, or their own PR has the approvals it needs.
@@ -34,6 +41,25 @@ enum ReviewMark: Int, Comparable, Sendable {
             self = .none
         }
     }
+
+    /// The mark of colleagues' reviews alone: a change request outweighs approvals.
+    init(colleagueReviews: [ColleagueReview], isMine: Bool) {
+        if colleagueReviews.contains(where: { !$0.approves }) {
+            self = isMine ? .colleagueRequestedChangesOfMine : .colleagueRequestedChanges
+        } else {
+            self = colleagueReviews.isEmpty ? .none : .colleagueApproved
+        }
+    }
+}
+
+/// An approval or change request GitHub doesn't count, by someone who can't push to the
+/// repository, whom the viewer counts as a colleague: they have the full badge of an org the
+/// viewer has too, vLLM's aside (an Inferact engineer who isn't a committer). Thumbs in the Review
+/// column, where no review that counts is (`ReviewMark`).
+struct ColleagueReview: Hashable, Sendable {
+    var login: String
+    var org: Org
+    var approves: Bool
 }
 
 /// Someone turning to the viewer directly: what wakes a Shelf item (SPEC §3.1).

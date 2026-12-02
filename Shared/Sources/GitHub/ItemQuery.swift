@@ -89,6 +89,7 @@ enum ItemQuery {
         nodes { requestedReviewer { __typename ... on User { login } ... on Team { slug } } }
       }
       latestOpinionatedReviews(first: 30) { nodes { author { login } state submittedAt } }
+      opinions: reviews(last: 30, states: [APPROVED, CHANGES_REQUESTED]) { nodes { author { login } state submittedAt authorCanPushToRepository } }
       \(ci)
       \(prEvents)
       \(mentions)
@@ -340,6 +341,8 @@ enum ItemQuery {
         let author: Login?
         let state: String
         let submittedAt: Date?
+        /// Only asked for in `opinions`: `latestOpinionatedReviews` leaves out everyone who can't push.
+        var authorCanPushToRepository: Bool? = nil
     }
 
     /// Some of a PR's commits.
@@ -491,9 +494,23 @@ enum ItemQuery {
         let labels: Nodes<Label>
         let reviewRequests: Nodes<ReviewRequest>
         let latestOpinionatedReviews: Nodes<Review>
+        let opinions: Nodes<Review>
         let commits: Nodes<Commit>
         let timelineItems: Nodes<TimelineNode>
         let mentions: Nodes<TimelineNode>
+
+        /// The latest approval or change request of each reviewer who can't push, which GitHub
+        /// doesn't count (`latestOpinionatedReviews` leaves them out).
+        private var advisoryReviews: [Item.Review] {
+            var latest: [String: Item.Review] = [:]
+            for review in opinions.values where review.authorCanPushToRepository == false {
+                guard let login = review.author?.login else { continue }
+                let key = login.lowercased()
+                if let seen = latest[key], (seen.submittedAt ?? .distantPast) > (review.submittedAt ?? .distantPast) { continue }
+                latest[key] = Item.Review(login: login, state: review.state, submittedAt: review.submittedAt)
+            }
+            return latest.values.sorted { ($0.submittedAt ?? .distantPast) < ($1.submittedAt ?? .distantPast) }
+        }
 
         func item(fetchedAt: Date) -> Item {
             Item(
@@ -525,6 +542,7 @@ enum ItemQuery {
                 reviews: latestOpinionatedReviews.values.compactMap { review in
                     review.author.map { Item.Review(login: $0.login, state: review.state, submittedAt: review.submittedAt) }
                 },
+                advisoryReviews: advisoryReviews,
                 reviewRequests: reviewRequests.values.compactMap { request in
                     guard let reviewer = request.requestedReviewer else { return nil }
                     return reviewer.login ?? reviewer.slug.map { "team:\($0)" }

@@ -20,6 +20,16 @@ extension ItemRow {
         }
     }
 
+    /// The colleagues' reviews, as the Review column's tooltip and the item's card name them:
+    /// e.g. "Approved by alice (Inferact), who can't push: not counted".
+    var colleagueReviewLines: [(approves: Bool, text: String)] {
+        [true, false].compactMap { approves in
+            let names = colleagueReviews.filter { $0.approves == approves }.map { "\($0.login) (\($0.org.displayName))" }
+            guard !names.isEmpty else { return nil }
+            return (approves, "\(approves ? "Approved" : "Changes asked") by \(names.formatted(.list(type: .and))), who can't push: not counted")
+        }
+    }
+
     /// Unread activity, or an unread notification in the Inbox.
     var showsUnread: Bool { insight.isUnread || (note.map { !$0.isRead } ?? false) }
 
@@ -55,11 +65,15 @@ enum CornerMark: Sendable {
 }
 
 extension ReviewMark {
-    /// Crosses for change requests, checks for approvals; colored when it concerns the viewer,
-    /// gray when only others think so.
+    /// Crosses for change requests, checks for approvals, thumbs for a colleague's review that
+    /// GitHub doesn't count; colored when it concerns the viewer, gray when only others think so.
+    /// A colleague's approval doesn't make the viewer's own PR mergeable: gray there too.
     var symbol: (name: String, tint: StateTint)? {
         switch self {
         case .none: nil
+        case .colleagueApproved: ("hand.thumbsup", .gray)
+        case .colleagueRequestedChanges: ("hand.thumbsdown", .gray)
+        case .colleagueRequestedChangesOfMine: ("hand.thumbsdown", .red)
         case .approvedByOthers: ("checkmark", .gray)
         case .approved: ("checkmark", .green)
         case .changesRequestedByOthers: ("xmark", .gray)

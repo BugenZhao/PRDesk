@@ -317,12 +317,13 @@ enum ItemColumn: String, CaseIterable {
         return [.symbol(isReady ? "circle.fill" : "circle", color: color, pointSize: Self.markPointSize)]
     }
 
-    /// E.g. "Approved by alice, bob" and "Changes requested by carol", one per line.
-    static func reviewTooltip(_ item: Item) -> String? {
+    /// E.g. "Approved by alice, bob" and "Changes requested by carol", one per line, then the
+    /// colleagues' reviews GitHub doesn't count.
+    static func reviewTooltip(_ row: ItemRow) -> String? {
         let lines = [("APPROVED", "Approved by"), ("CHANGES_REQUESTED", "Changes requested by")].compactMap { state, label in
-            let logins = item.reviews.filter { $0.state == state }.map(\.login)
+            let logins = row.item.reviews.filter { $0.state == state }.map(\.login)
             return logins.isEmpty ? nil : "\(label) \(logins.joined(separator: ", "))"
-        }
+        } + row.colleagueReviewLines.map(\.text)
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 
