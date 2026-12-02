@@ -252,32 +252,48 @@ private struct DetailHeader: View {
         let board = model.board(for: item)
         let triage = model.triage(for: item)
         Group {
-            Picker("Status", selection: model.statusBinding(for: item)) {
-                Text("Triage").tag(TriageStatus?.none)
-                Divider()
-                ForEach(TriageStatus.settable, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
-                // Merging comes with 🚀 or from Merger; shown while the item has it, never offered.
-                if triage == .merging {
-                    Text(TriageStatus.merging.rawValue).tag(Optional(TriageStatus.merging)).selectionDisabled()
+            // Menus, not pop-ups: a pop-up is as wide as its longest option (the board's area
+            // names took the row's room); a menu is as wide as what is set.
+            Menu {
+                Picker("Status", selection: model.statusBinding(for: item)) {
+                    Text("Triage").tag(TriageStatus?.none)
+                    Divider()
+                    ForEach(TriageStatus.settable, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
+                    // Merging comes with 🚀 or from Merger; shown while the item has it, never offered.
+                    if triage == .merging {
+                        Text(TriageStatus.merging.rawValue).tag(Optional(TriageStatus.merging)).selectionDisabled()
+                    }
                 }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } label: {
+                Text(model.listedTriage(for: item)?.rawValue ?? "Triage")
             }
-            .labelsHidden()
             .fixedSize()
+            .accessibilityLabel("Status")
             .help("Status on the board (w/b/s/m)")
 
-            Picker("Priority", selection: model.priorityBinding(for: item)) {
-                Text("No Priority").tag(Priority?.none)
-                Divider()
-                ForEach(Priority.allCases, id: \.self) { priority in
-                    Label(priority.optionName, systemImage: priority.symbol).tag(Optional(priority))
+            Menu {
+                Picker("Priority", selection: model.priorityBinding(for: item)) {
+                    ForEach(Priority.allCases, id: \.self) { priority in
+                        Label(priority.optionName, systemImage: priority.symbol).tag(Optional(priority))
+                    }
+                    Divider()
+                    Text("No Priority").tag(Priority?.none)
+                }
+                .pickerStyle(.inline)
+                .labelsHidden()
+            } label: {
+                if let priority = board?.priorityValue {
+                    Label(priority.optionName, systemImage: priority.symbol)
+                } else {
+                    Text("No Priority")
                 }
             }
-            .labelsHidden()
             .fixedSize()
+            .accessibilityLabel("Priority")
             .help("Priority on the board (1/2/3, 0 to clear)")
 
-            // A menu, not a pop-up: a pop-up is as wide as its longest option, and the board's
-            // area names took the row's room. This one is as wide as the short name it shows.
             Menu {
                 Picker("Area", selection: model.areaBinding(for: item)) {
                     ForEach(Area.allCases, id: \.self) { Text($0.name).tag(Optional($0)) }

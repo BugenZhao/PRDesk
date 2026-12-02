@@ -621,8 +621,8 @@ the iPad to read rather than work out again (§9, Badges).
   clicking another row opens it in the app. `⌥↑` / `⌥↓` (with the list or conversation focused)
   move along the stack toward the base / the top. The timeline shows stack join / leave events
 - **Actions**: Status (Triage / Desk / Tray / Shelf / Attic), Priority (High / Medium / Low /
-  none) as pop-up menus, Area as a menu button saying its short name (a pop-up is as wide as its
-  longest option, and the full names took the row's room), Add to Desk on an item opened from a link, Pin; open PRs also get Ready
+  none) and Area (by its short name) as menu buttons, each as wide as what is set (a pop-up is as
+  wide as its longest option, and the areas' full names took the row's room), Add to Desk on an item opened from a link, Pin; open PRs also get Ready
   for Review (a draft) or Convert to Draft. At the trailing end: the agent session where the board
   has one (§3.3), Refresh, and Open ↗. Parity staging PRs get
   only Park / Resume, the same switch under the agent's names (§3.2), and none of the board's controls
