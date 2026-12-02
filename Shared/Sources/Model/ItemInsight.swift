@@ -53,12 +53,10 @@ enum ReviewMark: Int, Comparable, Sendable {
 }
 
 /// An approval or change request GitHub doesn't count, by someone who can't push to the
-/// repository, whom the viewer counts as a colleague: they have the full badge of an org the
-/// viewer has too, vLLM's aside (an Inferact engineer who isn't a committer). Thumbs in the Review
-/// column, where no review that counts is (`ReviewMark`).
+/// repository with Inferact's full badge (an Inferact engineer who isn't a committer). Thumbs in
+/// the Review column, where no review that counts is (`ReviewMark`).
 struct ColleagueReview: Hashable, Sendable {
     var login: String
-    var org: Org
     var approves: Bool
 }
 

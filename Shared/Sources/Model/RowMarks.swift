@@ -24,9 +24,9 @@ extension ItemRow {
     /// e.g. "Approved by alice (Inferact), who can't push: not counted".
     var colleagueReviewLines: [(approves: Bool, text: String)] {
         [true, false].compactMap { approves in
-            let names = colleagueReviews.filter { $0.approves == approves }.map { "\($0.login) (\($0.org.displayName))" }
+            let names = colleagueReviews.filter { $0.approves == approves }.map(\.login)
             guard !names.isEmpty else { return nil }
-            return (approves, "\(approves ? "Approved" : "Changes asked") by \(names.formatted(.list(type: .and))), who can't push: not counted")
+            return (approves, "\(approves ? "Approved" : "Changes asked") by \(names.formatted(.list(type: .and))) (Inferact), who can't push: not counted")
         }
     }
 
