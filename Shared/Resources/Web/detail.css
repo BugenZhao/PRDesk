@@ -47,6 +47,16 @@ html[data-platform="phone"] .file { border-radius: 12px; }
 html[data-platform="phone"] :is(.rc, .md pre) { border-radius: 9px; }
 html[data-platform="phone"] .rc-hunk { border-radius: 6px; }
 #root { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+/* A phone's width: cards and files run edge to edge, as a plain list's cells do, rather than
+   inset in rounded cards, which took a margin off both sides of every line. Their text stays
+   where it was, in line with the header's. */
+@media (max-width: 500px) {
+  html[data-platform="phone"] #root { padding-left: 0; padding-right: 0; }
+  html[data-platform="phone"] :is(.card, .file) {
+    border-radius: 0; border-left: none; border-right: none;
+  }
+  html[data-platform="phone"] .card.new { border-width: 1.5px 0; padding: 9px 10px; }
+}
 #root:empty { display: none; }
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }
