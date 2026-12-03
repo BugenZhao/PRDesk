@@ -230,6 +230,8 @@ extension WebDocument: WKScriptMessageHandler {
     func userContentController(_: WKUserContentController, didReceive message: WKScriptMessage) {
         guard let body = message.body as? [String: Any], let type = body["type"] as? String else { return }
         let point = CGPoint(x: body["x"] as? Double ?? 0, y: body["y"] as? Double ?? 0)
+        // A button's, from the point (its top leading corner); none for a point held.
+        let size = CGSize(width: body["width"] as? Double ?? 0, height: body["height"] as? Double ?? 0)
         switch type {
         case "ready":
             pageReady()
@@ -240,7 +242,7 @@ extension WebDocument: WKScriptMessageHandler {
         case "reactionMenu":
             if let subject = body["subject"] as? String { showMenu(.reaction(subject: subject), at: point) }
         case "linkMenu":
-            if let url = body["url"] as? String { showMenu(.link(url), at: point) }
+            if let url = body["url"] as? String { showMenu(.link(url), at: point, size: size) }
         case "react":
             if let subject = body["subject"] as? String, let content = (body["content"] as? String).flatMap(Reaction.Content.init) {
                 toggleReaction?(content, subject)
@@ -261,7 +263,7 @@ extension WebDocument: WKScriptMessageHandler {
         #endif
         case "fileMenu":
             if let path = body["path"] as? String {
-                showMenu(.file(path: path, url: body["url"] as? String ?? "", viewed: body["viewed"] as? Bool), at: point)
+                showMenu(.file(path: path, url: body["url"] as? String ?? "", viewed: body["viewed"] as? Bool), at: point, size: size)
             }
         case "fileViewed":
             if let path = body["path"] as? String, let viewed = body["viewed"] as? Bool { setFileViewed?(path, viewed) }

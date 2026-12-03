@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// A menu a detail page asks for (`WebDocument.MenuRequest`): on a reaction's or "More" button, on tapping
-/// or holding a person, on holding a file's header. Shown as a popover at the point the page gave.
+/// A menu a detail page asks for (`WebDocument.MenuRequest`): on a reaction's button, on tapping
+/// or holding a person. Shown as a popover at the point the page gave. (A file's and a comment's
+/// link are the system's menus, `WebDocument.showMenu`.)
 struct PageMenu: Identifiable {
     let id = UUID()
     let request: WebDocument.MenuRequest
@@ -16,8 +17,8 @@ struct PageMenu: Identifiable {
     /// to the system (they are asked for anywhere on the page).
     var arrowEdge: Edge? {
         switch request {
-        case .reaction, .link: .top
-        case .login, .file: nil
+        case .reaction: .top
+        case .login, .file, .link: nil
         }
     }
 }
@@ -32,8 +33,8 @@ struct PageMenuView: View {
             switch menu.request {
             case let .reaction(subject): reactions(subject)
             case let .login(login): PersonMenuView(login: login)
-            case let .file(path, url, viewed): file(path: path, url: url, viewed: viewed)
-            case let .link(url): link(url)
+            // The page shows these itself, as the system's menus (`WebDocument.showMenu`).
+            case .file, .link: EmptyView()
             }
         }
         // A popover on a phone too: these are a few buttons, not a sheet's worth.
@@ -62,57 +63,6 @@ struct PageMenuView: View {
             }
         }
         .padding(8)
-    }
-
-    // MARK: A comment's link
-
-    /// What the head's ↗ does on the Mac, a tap further away: one tap there left the app.
-    private func link(_ url: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let link = URL(string: url) {
-                MenuRow("Open on GitHub", systemImage: "arrow.up.right") {
-                    Platform.open(link)
-                    dismiss()
-                }
-            }
-            MenuRow("Copy Link", systemImage: "link") {
-                Platform.copy(url)
-                dismiss()
-            }
-        }
-        .frame(width: 240)
-    }
-
-    // MARK: A file
-
-    private func file(path: String, url: String, viewed: Bool?) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(path)
-                .font(.caption.monospaced())
-                .foregroundStyle(.secondaryText)
-                .lineLimit(2)
-                .truncationMode(.middle)
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-            Divider()
-            if let viewed, let literal = WebDocument.jsonLiteral(path) {
-                MenuRow("Viewed", isOn: viewed) {
-                    menu.page.run("PRDesk.toggleViewed(\(literal))")
-                    dismiss()
-                }
-            }
-            MenuRow("Copy Path", systemImage: "doc.on.doc") {
-                Platform.copy(path)
-                dismiss()
-            }
-            if let link = URL(string: url), !url.isEmpty {
-                MenuRow("Open on GitHub", systemImage: "arrow.up.right") {
-                    Platform.open(link)
-                    dismiss()
-                }
-            }
-        }
-        .frame(width: 290)
     }
 }
 

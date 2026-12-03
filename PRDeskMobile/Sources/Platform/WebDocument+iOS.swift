@@ -17,8 +17,68 @@ extension WebDocument {
     }
 
     /// The page gives the point in its own coordinates, which are the web view's.
-    func showMenu(_ request: MenuRequest, at point: CGPoint) {
-        menuHandler?(request, webView.convert(point, to: nil))
+    /// A button's menu comes out of the button (`size`), a held point's out of the point.
+    func showMenu(_ request: MenuRequest, at point: CGPoint, size: CGSize = .zero) {
+        switch request {
+        case let .link(url):
+            guard let link = URL(string: url) else { return }
+            showSystemMenu(UIMenu(children: [
+                UIAction(title: "Open on GitHub", image: UIImage(systemName: "arrow.up.right")) { _ in Platform.open(link) },
+                UIAction(title: "Copy Link", image: UIImage(systemName: "link")) { _ in Platform.copy(url) },
+            ]), from: CGRect(origin: point, size: size))
+        case let .file(path, url, viewed):
+            showSystemMenu(fileMenu(path: path, url: url, viewed: viewed), from: CGRect(origin: point, size: size))
+        case .login, .reaction:
+            menuHandler?(request, webView.convert(point, to: nil))
+        }
+    }
+
+    /// A file's: from its ⋯ (where the Mac has ↗) or held header. Its path is the menu's title.
+    private func fileMenu(path: String, url: String, viewed: Bool?) -> UIMenu {
+        var actions: [UIMenuElement] = []
+        if let viewed, let literal = Self.jsonLiteral(path) {
+            // Its checkmark is the mark; a picture of a box beside it read as ticked either way.
+            actions.append(UIAction(title: "Viewed", state: viewed ? .on : .off) { [weak self] _ in
+                self?.run("PRDesk.toggleViewed(\(literal))")
+            })
+        }
+        actions.append(UIAction(title: "Copy Path", image: UIImage(systemName: "doc.on.doc")) { _ in Platform.copy(path) })
+        if let link = URL(string: url), !url.isEmpty {
+            actions.append(UIAction(title: "Open on GitHub", image: UIImage(systemName: "arrow.up.right")) { _ in Platform.open(link) })
+        }
+        return UIMenu(title: path, children: actions)
+    }
+
+    /// The system's menu, out of a button of the page's as out of a bar's ⋯ (or out of a point
+    /// held). Only a control presents one, so a button of no look is laid over the page's for as
+    /// long as the menu is up.
+    private func showSystemMenu(_ menu: UIMenu, from rect: CGRect) {
+        let scrollView = webView.scrollView
+        for stale in scrollView.subviews where stale is PageMenuButton {
+            stale.removeFromSuperview()
+        }
+        let frame = webView.convert(rect, to: scrollView)
+        let button = PageMenuButton(frame: frame.insetBy(dx: min(0, frame.width / 2 - 1), dy: min(0, frame.height / 2 - 1)))
+        button.showsMenuAsPrimaryAction = true
+        button.menu = menu
+        scrollView.addSubview(button)
+        button.performPrimaryAction()
+    }
+}
+
+/// Stands in for a button of the page while its menu is up (`showCommentMenu`), in the scroll
+/// view so it moves with the page, and gone with the menu.
+private final class PageMenuButton: UIButton {
+    override func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction, willEndFor configuration: UIContextMenuConfiguration,
+        animator: (any UIContextMenuInteractionAnimating)?
+    ) {
+        super.contextMenuInteraction(interaction, willEndFor: configuration, animator: animator)
+        if let animator {
+            animator.addCompletion { [weak self] in self?.removeFromSuperview() }
+        } else {
+            removeFromSuperview()
+        }
     }
 }
 

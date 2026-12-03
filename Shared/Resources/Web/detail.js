@@ -560,7 +560,9 @@ const PRDesk = (() => {
       + `<span class="spacer"></span>`
       + `<span class="fstat c-green">+${file.additions}</span><span class="fstat c-red">−${file.deletions}</span>`
       + `<span class="vbox"><i class="sym s-square"></i><i class="sym s-checkmark-square-fill"></i></span>`
-      + (file.url ? `<a class="icon-link" href="${escapeHTML(file.url)}" title="Open on GitHub"><i class="sym s-arrow-up-right"></i></a>` : "");
+      + (file.url ? `<a class="icon-link head-act" href="${escapeHTML(file.url)}" title="Open on GitHub"><i class="sym s-arrow-up-right"></i></a>` : "")
+      // Under a finger, a menu (with the link) rather than the link beside the Viewed box.
+      + `<button class="icon-link file-more touch-act" title="More"><i class="sym s-ellipsis"></i></button>`;
   }
 
   function renderFiles(data) {
@@ -780,7 +782,7 @@ const PRDesk = (() => {
     const moreLink = event.target.closest(".more-link");
     if (moreLink) {
       const rect = moreLink.getBoundingClientRect();
-      post({ type: "linkMenu", url: moreLink.dataset.url, x: rect.left + rect.width / 2, y: rect.bottom + 2 });
+      post({ type: "linkMenu", url: moreLink.dataset.url, x: rect.left, y: rect.top, width: rect.width, height: rect.height });
       return;
     }
     const reaction = event.target.closest(".reaction");
@@ -791,6 +793,14 @@ const PRDesk = (() => {
     const head = event.target.closest(".card:not(.fixed) > .head, .card > .preview");
     if (head && !isSelectingIn(head)) {
       toggleCard(head.parentElement);
+      return;
+    }
+    const fileMore = event.target.closest(".file-more");
+    if (fileMore) {
+      const file = fileMore.closest(".file");
+      const rect = fileMore.getBoundingClientRect();
+      const viewed = file.dataset.viewed ? file.dataset.viewed === "VIEWED" : null;
+      post({ type: "fileMenu", path: file.dataset.path, url: file.dataset.url || "", viewed, x: rect.left, y: rect.top, width: rect.width, height: rect.height });
       return;
     }
     const viewedBox = event.target.closest(".vbox");

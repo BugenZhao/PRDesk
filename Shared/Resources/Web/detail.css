@@ -38,7 +38,7 @@ html[data-platform="phone"] {
 html[data-platform="phone"] [data-login], html[data-platform="phone"] .fhead { -webkit-touch-callout: none; -webkit-user-select: none; }
 /* Under a finger WebKit sends a click only to what it takes for clickable, which a listener on
    the window doesn't make an element: a pointer cursor does. Without its gray flash. */
-html[data-platform="phone"] :is(.fhead, .vbox, .card .head, .card > .preview, .reaction, .react-add) {
+html[data-platform="phone"] :is(.fhead, .vbox, .card .head, .card > .preview, .reaction, .react-add, .more-link, .file-more) {
   cursor: pointer; -webkit-tap-highlight-color: transparent;
 }
 /* Rounder there, as the system's own cards and cells are. */
@@ -221,6 +221,13 @@ html[data-platform="phone"] .card.new .head { margin-top: -9px; padding-top: 9px
 .file[data-viewed="VIEWED"] .vbox > .s-checkmark-square-fill { display: inline-block; color: var(--accent); }
 .file[data-viewed="DISMISSED"] .vbox { color: -apple-system-orange; }
 .no-diff { font-size: 11px; color: var(--secondary); padding: 8px; }
+/* Under a finger the header is a finger's height, its link is in the ⋯'s menu (where ↗ beside
+   the Viewed box left the app at a slip), and Viewed and ⋯ are each 44 points to hit. */
+.touch-act { display: none; }
+html[data-platform="phone"] .fhead { padding: 10px; }
+html[data-platform="phone"] .fhead > .touch-act { display: inline-flex; margin-left: 14px; }
+html[data-platform="phone"] .fhead > :is(.vbox, .file-more) { position: relative; }
+html[data-platform="phone"] .fhead > :is(.vbox, .file-more)::after { content: ""; position: absolute; inset: -11px; }
 
 .diff { font: 11px/16px var(--mono); --nw: 4ch; tab-size: 4; }
 .diff .lines { min-width: 100%; }

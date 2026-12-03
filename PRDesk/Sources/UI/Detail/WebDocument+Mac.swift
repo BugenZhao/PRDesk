@@ -21,7 +21,7 @@ extension WebDocument {
     }
 
     /// Pops up the menu the page asked for where it was right-clicked.
-    func showMenu(_ request: MenuRequest, at point: CGPoint) {
+    func showMenu(_ request: MenuRequest, at point: CGPoint, size _: CGSize = .zero) {
         let menu: NSMenu? = switch request {
         case let .login(login): loginMenu?(login)
         case let .reaction(subject): reactionMenu?(subject)
