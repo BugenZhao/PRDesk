@@ -1116,8 +1116,8 @@ final class ItemRowView: NSTableRowView {
         super.drawSelection(in: dirtyRect)
         guard let stripe, !isGroupRowStyle else { return }
         stripe.setFill()
-        let bar = NSRect(x: bounds.minX + 1, y: bounds.minY + 3, width: 3, height: bounds.height - 6)
-        NSBezierPath(roundedRect: bar, xRadius: 1.5, yRadius: 1.5).fill()
+        // The row's whole height, at its edge: selected rows next to each other make one bar.
+        NSRect(x: bounds.minX, y: bounds.minY, width: 4, height: bounds.height).fill()
     }
 }
 

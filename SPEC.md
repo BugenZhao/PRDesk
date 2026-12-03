@@ -446,7 +446,8 @@ well
 
 - Row background: light orange for H, light yellow for M, none for L and no priority (rows already
   alternate in the system's colors); L has no mark in the list, but `p:l` filters for it. A selected
-  row, whose ground hides that, has a bar of the color (orange, yellow) at its leading edge
+  row, whose ground hides that, has a bar of the color (orange, yellow) at its leading edge, 4 pt
+  wide and the row's whole height
 - Turn = me in the body color, bold (no color: color is for priority); merged and closed rows are
   faded as a whole
 - The selected row uses the system selection color; every color above has light and dark variants

@@ -380,13 +380,11 @@ private struct ItemRowButton: View {
         ZStack {
             if isSelected {
                 Color.accentColor.opacity(0.22)
-                // The priority the selection's ground hides, as a bar at the leading edge.
+                // The priority the selection's ground hides, as a bar the row's whole height at
+                // its leading edge (as on the Mac).
                 if let stripe = entry.row.priority?.stripe {
                     stripe
-                        .frame(width: 3)
-                        .clipShape(Capsule())
-                        .padding(.vertical, 3)
-                        .padding(.leading, 1)
+                        .frame(width: 4)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             } else {
