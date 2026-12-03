@@ -7,6 +7,9 @@ indirect enum CellRun {
     case text(String, color: NSColor = .labelColor, font: NSFont = CellFont.regular, flexible: Bool = false, maxWidth: CGFloat? = nil)
     /// Small rounded tag tinted with `color`.
     case chip(String, color: NSColor)
+    /// Where a held row goes once the selection moves on ("→ Good"): a capsule, faint and
+    /// dashed until `sent`, then solid.
+    case heading(String, sent: Bool)
     case dot(NSColor)
     /// Fixed width, so what follows lines up from row to row; the run (if any) sits at its start,
     /// or its end when `trailing`.
@@ -90,6 +93,7 @@ final class RunsCellView: NSTableCellView {
     private static let imageSize: CGFloat = 13
     private static let chipHeight: CGFloat = 14
     private static let chipPadding: CGFloat = 4
+    private static let headingPadding: CGFloat = 6
 
     // Row views set this again on every frame of a row animation; redraw only when it changes.
     override var backgroundStyle: NSView.BackgroundStyle {
@@ -217,6 +221,8 @@ final class RunsCellView: NSTableCellView {
             min(Self.textWidth(string, font: font), maxWidth ?? .infinity)
         case let .chip(string, _):
             ceil(string.size(withAttributes: [.font: CellFont.chip]).width) + 2 * Self.chipPadding
+        case let .heading(string, _):
+            ceil(string.size(withAttributes: [.font: CellFont.chip]).width) + 2 * Self.headingPadding
         case .dot:
             Self.dotSize
         case let .slot(_, width, _):
@@ -303,6 +309,29 @@ final class RunsCellView: NSTableCellView {
                 font: CellFont.chip,
                 in: chipRect.insetBy(dx: Self.chipPadding, dy: 0)
             )
+
+        case let .heading(string, sent):
+            let capsule = NSRect(x: rect.minX, y: rect.midY - Self.chipHeight / 2, width: rect.width, height: Self.chipHeight)
+            // On the selection's accent (emphasized) in white, and in the accent where the
+            // selection is gray (the list not focused).
+            let ink = emphasized ? NSColor.white : .controlAccentColor
+            let text: NSColor
+            if sent {
+                let path = NSBezierPath(roundedRect: capsule, xRadius: Self.chipHeight / 2, yRadius: Self.chipHeight / 2)
+                ink.setFill()
+                path.fill()
+                text = emphasized ? .selectedContentBackgroundColor : .white
+            } else {
+                let path = NSBezierPath(
+                    roundedRect: capsule.insetBy(dx: 0.5, dy: 0.5), xRadius: Self.chipHeight / 2 - 0.5, yRadius: Self.chipHeight / 2 - 0.5
+                )
+                path.lineWidth = 1
+                path.setLineDash([2.5, 2], count: 2, phase: 0)
+                ink.withAlphaComponent(0.65).setStroke()
+                path.stroke()
+                text = ink.withAlphaComponent(0.75)
+            }
+            drawText(string, color: text, font: CellFont.chip, in: capsule.insetBy(dx: Self.headingPadding, dy: 0))
 
         case let .dot(color):
             let size = Self.dotSize
@@ -613,6 +642,7 @@ private extension CellRun {
     var spokenText: String? {
         switch self {
         case let .text(string, _, _, _, _), let .chip(string, _), let .tile(string, _): string
+        case let .heading(string, sent): sent ? string : "\(string), sending"
         case let .segments(parts, _, _): parts.map(\.text).joined()
         case let .slot(run?, _, _), let .optional(run, _, _): run.spokenText
 

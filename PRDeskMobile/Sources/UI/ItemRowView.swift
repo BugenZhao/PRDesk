@@ -347,9 +347,12 @@ struct ItemRowView: View {
         }
     }
 
-    /// What marks the item beside its title: why it is in the Inbox, why a Shelf item woke. An
-    /// agent session or an adoption marks the state icon instead (`stateIcon`).
+    /// What marks the item beside its title: where a held row goes, why it is in the Inbox, why a
+    /// Shelf item woke. An agent session or an adoption marks the state icon instead (`stateIcon`).
     @ViewBuilder private var tags: some View {
+        if let heading = row.heading {
+            HeadingMarker(heading: heading).fixedSize()
+        }
         if let note = row.note {
             HStack(spacing: 0) {
                 Chip(text: note.reasonLabel, color: .accentColor).fixedSize()
@@ -494,6 +497,28 @@ struct ItemRowView: View {
             .fixedSize()
             .layoutPriority(2)
             .accessibilityValue(mark.map { $0.isMine ? "Your turn" : "Their turn" } ?? "")
+    }
+}
+
+/// Where a selected row held in its place goes once another is picked ("→ Good"): a capsule in the
+/// accent, dashed and faint while the change is on its way to GitHub, solid once it has it.
+private struct HeadingMarker: View {
+    let heading: ItemRow.Heading
+
+    var body: some View {
+        Text(heading.label)
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(heading.isSent ? AnyShapeStyle(.white) : AnyShapeStyle(Color.accentColor.opacity(0.8)))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 1)
+            .background {
+                if heading.isSent {
+                    Capsule().fill(Color.accentColor)
+                } else {
+                    Capsule().strokeBorder(Color.accentColor.opacity(0.65), style: StrokeStyle(lineWidth: 1, dash: [2.5, 2]))
+                }
+            }
+            .accessibilityLabel(heading.isSent ? heading.label : "\(heading.label), sending")
     }
 }
 

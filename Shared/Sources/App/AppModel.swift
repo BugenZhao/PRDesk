@@ -252,18 +252,26 @@ final class AppModel {
     /// section it belongs in by now (`home`).
     private func addHeldRows(to members: inout [ListSection: [ItemRow]], row: (Item) -> ItemRow?, home: (ItemRow) -> ListSection?) {
         for key in heldRows.keys {
-            guard let row = itemsByID[key.itemID].flatMap(row) else { continue }
+            guard var row = itemsByID[key.itemID].flatMap(row) else { continue }
+            let home = home(row)
             if key.section != .opened {
                 guard members[key.section]?.contains(where: { $0.item.id == key.itemID }) != true else { continue }
+                if key.section != .recent, let home, home != key.section { row.heading = heading(row.item, to: home) }
                 members[key.section, default: []].append(row)
                 displacedRows.insert(key)
             }
-            guard key.section != .recent, let home = home(row), home != key.section else { continue }
+            guard key.section != .recent, let home, home != key.section else { continue }
             // Shown in both: a pinned item has a row in Pinned and, off the Desk, one of its own.
             if home == .pinned, rows.contains(where: { $0.selectionID == TableSelection(section: .pinned, itemID: key.itemID) }) { continue }
             if key.section == .pinned, home != .working, home != .good { continue }
             members[home]?.removeAll { $0.item.id == key.itemID }
         }
+    }
+
+    /// Where a held row of `item` goes once the selection moves on, and whether GitHub has what
+    /// sent it there.
+    private func heading(_ item: Item, to section: ListSection) -> ItemRow.Heading {
+        ItemRow.Heading(section: section, isSent: boardWritesSending[item.number] == nil)
     }
 
     /// Shows `rows`. With another list than the rows were held in, what is selected goes where it
@@ -1803,6 +1811,9 @@ final class AppModel {
     /// The latest board write for each item. A write waits for those of its items before it, so an
     /// undo never reaches GitHub ahead of what it undoes; other items' writes don't wait.
     @ObservationIgnored private var pendingBoardWrites: [Int: Task<Void, Never>] = [:]
+    /// How many board writes of each item are still on their way to GitHub, for the marker of a
+    /// row held where it was (`ItemRow.Heading.isSent`).
+    @ObservationIgnored private var boardWritesSending: [Int: Int] = [:]
 
     private struct BoardWriteFailed: Error {
         var outcome: BoardOutcome
@@ -1818,7 +1829,9 @@ final class AppModel {
         let numbers = items.map(\.number)
         let earlier = numbers.compactMap { pendingBoardWrites[$0] }
         let changes = changes.map { BoardChange(number: $0.item.number, contentID: $0.item.id, field: $0.field) }
+        for number in numbers { boardWritesSending[number, default: 0] += 1 }
         let task = Task { [engine, logger] in
+            defer { boardWriteEnded(numbers) }
             var outcome = BoardOutcome()
             do {
                 try await withActivity(activity) {
@@ -1841,6 +1854,20 @@ final class AppModel {
             self.writeError = Self.message(of: outcome, describe: describe)
         }
         for number in numbers { pendingBoardWrites[number] = task }
+    }
+
+    /// A board write of `numbers` is over, sent or not: a held row it moved says so, now that
+    /// GitHub has it (a failed one is put back, which moves the row back itself).
+    private func boardWriteEnded(_ numbers: [Int]) {
+        for number in numbers {
+            let left = (boardWritesSending[number] ?? 1) - 1
+            boardWritesSending[number] = left > 0 ? left : nil
+        }
+        let ended = Set(numbers)
+        let marked = rows.contains { row in
+            if case let .item(_, row) = row { row.heading?.isSent == false && ended.contains(row.item.number) } else { false }
+        }
+        if marked { rebuild() }
     }
 
     /// The failures of a board write in words, those with the same reason together.
@@ -2270,7 +2297,16 @@ final class AppModel {
         let openedRows: [TableRow] = openedItems.isEmpty ? [] : {
             let isCollapsed = collapsed.contains(.opened)
             return [.header(.opened, count: openedItems.count, collapsed: isCollapsed)]
-                + (isCollapsed ? [] : openedItems.map { .item(.opened, row(for: itemsByID[$0.id] ?? $0)) })
+                + (isCollapsed ? [] : openedItems.map { opened in
+                    var row = row(for: itemsByID[opened.id] ?? opened)
+                    // Added (a Status, a pin) while held here: it goes to the desk.
+                    if heldRows[TableSelection(section: .opened, itemID: opened.id)] != nil, isOnDesk(row.item),
+                       let section = ListSection.dashboardSection(of: row)
+                    {
+                        row.heading = heading(row.item, to: section)
+                    }
+                    return .item(.opened, row)
+                })
         }()
         let cutoff = Date().addingTimeInterval(-ListSection.closedRetention)
         let filter = ItemFilter(filterText)

@@ -868,9 +868,11 @@ struct ItemTableView: NSViewRepresentable {
             switch rows[row] {
             case let .item(_, itemRow):
                 view.tint = itemRow.priority?.rowTint
+                view.stripe = itemRow.priority?.stripe
                 view.drawsSeparator = false
             case .header:
                 view.tint = nil
+                view.stripe = nil
                 // Divides each section from the one above.
                 view.drawsSeparator = row > 0
             }
@@ -1075,12 +1077,17 @@ extension ItemNSTableView: NSViewToolTipOwner {
     }
 }
 
-/// A row view that tints unselected rows, e.g. by priority.
+/// A row view that tints unselected rows, e.g. by priority, and marks selected ones with a bar.
 final class ItemRowView: NSTableRowView {
     static let identifier = NSUserInterfaceItemIdentifier("itemRow")
 
     var tint: NSColor? {
         didSet { needsDisplay = true }
+    }
+
+    /// The bar at the leading edge of the row while selected, whose ground hides `tint`.
+    var stripe: NSColor? {
+        didSet { if stripe != oldValue { needsDisplay = true } }
     }
 
     /// A hairline along the top, for section headers.
@@ -1103,6 +1110,14 @@ final class ItemRowView: NSTableRowView {
         guard let tint, !isGroupRowStyle else { return }
         tint.setFill()
         dirtyRect.fill(using: .sourceOver)
+    }
+
+    override func drawSelection(in dirtyRect: NSRect) {
+        super.drawSelection(in: dirtyRect)
+        guard let stripe, !isGroupRowStyle else { return }
+        stripe.setFill()
+        let bar = NSRect(x: bounds.minX + 1, y: bounds.minY + 3, width: 3, height: bounds.height - 6)
+        NSBezierPath(roundedRect: bar, xRadius: 1.5, yRadius: 1.5).fill()
     }
 }
 

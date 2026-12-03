@@ -217,6 +217,9 @@ enum ItemColumn: String, CaseIterable {
             icon,
             titleRun(item.title, bold: row.insight.isUnread, abbreviatesTags: abbreviatesTags),
         ]
+        if let heading = row.heading {
+            runs.append(.heading(heading.label, sent: heading.isSent))
+        }
         if let note = row.note {
             runs.append(.chip(note.reasonLabel, color: .controlAccentColor))
             // The Inbox has no triage sections, so say where the item stands.
@@ -361,6 +364,15 @@ extension Priority {
         case .high: .systemRed
         case .medium: .systemOrange
         case .low: .secondaryLabelColor
+        }
+    }
+
+    /// The bar at a selected row's leading edge, where the selection hides `rowTint`.
+    var stripe: NSColor? {
+        switch self {
+        case .high: .systemOrange
+        case .medium: .systemYellow
+        case .low: nil
         }
     }
 

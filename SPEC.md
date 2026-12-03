@@ -390,7 +390,10 @@ Status or pin set here, what opening it fetched, a sync, another device), its ro
 but stays in its group and place, and goes where it belongs once I select something else; so `j` and
 `⌥↓` go on from where I was. All rows of a multiple selection stay, and an item opened from a link
 stays in that group after it is added. Another tab or filter shows every row where it belongs. A
-neighbor is selected only for an item that is gone or that the new filter or tab leaves out
+neighbor is selected only for an item that is gone or that the new filter or tab leaves out. A held
+row whose group is now another says which beside its title (`→ Good`, `→ Pinned`), as a dashed,
+faint capsule while a write of mine that moved it is on its way to GitHub and solid once GitHub has
+it, so setting a Status or pin from the list shows it took
 
 **Stacks**: PRs of one stack in the same group sit together, base on top and the top of the stack at
 the bottom, the whole run placed where the base would sort under the current sort (on any column).
@@ -442,7 +445,8 @@ well
 ### 4.3 Colors
 
 - Row background: light orange for H, light yellow for M, none for L and no priority (rows already
-  alternate in the system's colors); L has no mark in the list, but `p:l` filters for it
+  alternate in the system's colors); L has no mark in the list, but `p:l` filters for it. A selected
+  row, whose ground hides that, has a bar of the color (orange, yellow) at its leading edge
 - Turn = me in the body color, bold (no color: color is for priority); merged and closed rows are
   faded as a whole
 - The selected row uses the system selection color; every color above has light and dark variants

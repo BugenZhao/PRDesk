@@ -20,6 +20,18 @@ struct ItemRow: Hashable, Sendable {
     var rail: StackRail?
     /// Reviews by colleagues who can't push, which GitHub doesn't count.
     var colleagueReviews: [ColleagueReview] = []
+    /// For a selected row held where it was, the section it belongs in by now (a Status or pin
+    /// set here or elsewhere), which it goes to once the selection moves on.
+    var heading: Heading?
+
+    struct Heading: Hashable, Sendable {
+        var section: ListSection
+        /// GitHub has the change: false while a board write of this app's is still on its way.
+        var isSent: Bool
+
+        /// "→ Good", the marker's text.
+        var label: String { "→ \(section.headingTitle)" }
+    }
 
     var triage: TriageStatus? { board?.triage }
     /// Merger is merging the PR (Status Merging on the board).
@@ -60,6 +72,11 @@ struct ItemRow: Hashable, Sendable {
 enum ListSection: String, CaseIterable, Codable, Sendable {
     case opened, recent, pinned, working, good, triage, backlog, closed, skipped, muted, inbox
     case parityReview, parityDiscussing, parityApproved, parityUpstream, parityAdopted, parityParked, parityLanded, parityRejected
+
+    /// The section's name as a held row's marker gives it (`ItemRow.Heading`).
+    var headingTitle: String {
+        self == .closed ? "Closed" : title
+    }
 
     var title: String {
         switch self {
