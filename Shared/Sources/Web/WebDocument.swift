@@ -24,6 +24,8 @@ final class WebDocument: NSObject {
         case reaction(subject: String)
         /// `viewed` is the file's "Viewed" mark, nil when the page offers none.
         case file(path: String, url: String, viewed: Bool?)
+        /// A comment's own link, from the "More" button under it (iOS).
+        case link(String)
     }
 
     let kind: Kind
@@ -237,6 +239,8 @@ extension WebDocument: WKScriptMessageHandler {
             if let login = body["login"] as? String { showMenu(.login(login), at: point) }
         case "reactionMenu":
             if let subject = body["subject"] as? String { showMenu(.reaction(subject: subject), at: point) }
+        case "linkMenu":
+            if let url = body["url"] as? String { showMenu(.link(url), at: point) }
         case "react":
             if let subject = body["subject"] as? String, let content = (body["content"] as? String).flatMap(Reaction.Content.init) {
                 toggleReaction?(content, subject)

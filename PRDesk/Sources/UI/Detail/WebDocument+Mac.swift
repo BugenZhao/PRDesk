@@ -26,10 +26,21 @@ extension WebDocument {
         case let .login(login): loginMenu?(login)
         case let .reaction(subject): reactionMenu?(subject)
         case let .file(path, url, viewed): fileMenu(path: path, url: url, viewed: viewed)
+        case let .link(url): linkMenu(url)
         }
         guard let menu else { return }
         let location = NSPoint(x: point.x, y: webView.isFlipped ? point.y : webView.bounds.height - point.y)
         menu.popUp(positioning: nil, at: location, in: webView)
+    }
+
+    /// The Mac's pages show the link itself (the "More" button is iOS's), but it is answered all
+    /// the same.
+    private func linkMenu(_ url: String) -> NSMenu? {
+        guard let link = URL(string: url) else { return nil }
+        let menu = NSMenu()
+        menu.addItem(ClosureMenuItem("Open on GitHub") { Platform.open(link) })
+        menu.addItem(ClosureMenuItem("Copy Link") { Platform.copy(url) })
+        return menu
     }
 
     private func fileMenu(path: String, url: String, viewed: Bool?) -> NSMenu {

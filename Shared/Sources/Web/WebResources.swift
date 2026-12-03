@@ -58,7 +58,7 @@ enum WebSymbols {
         "doc.text", "arrow.up.circle", "arrow.triangle.2.circlepath", "arrow.triangle.merge", "xmark.circle",
         "arrow.uturn.left.circle", "eye", "pencil.circle", "person.badge.plus", "xmark.seal", "tag", "link",
         "person.crop.circle.badge.checkmark", "pencil", "eye.circle", "circle",
-        "plus.square", "minus.square", "arrow.right.square", "square.and.pencil", "face.smiling",
+        "plus.square", "minus.square", "arrow.right.square", "square.and.pencil", "face.smiling", "ellipsis",
         "square", "checkmark.square.fill", "square.stack.3d.up",
     ]
 

@@ -208,14 +208,11 @@ struct TimelineDocument {
             head += age(at, cls: "c-secondary")
             if isNew { head += #"<span class="chip accent">New</span>"# }
             head += #"<span class="spacer"></span>"#
-            head += reactButton(subjectID)
-            if let url {
-                head += #"<a class="icon-link" href="\#(url.htmlEscaped)" title="Open on GitHub">\#(symbol("arrow.up.right"))</a>"#
-            }
+            head += reactButton(subjectID) + openLink(url)
             // Kept in place (hidden) on fixed cards, so the buttons line up with other cards'.
             head += symbol("chevron.right", cls: "chev")
 
-            let foot = reactionBar(reactions, subjectID: subjectID)
+            let foot = footBar(reactions, subjectID: subjectID, url: url)
             if fixed {
                 return Block(
                     id: id, type: "card", cls: isNew ? "new" : "", head: head, preview: "", body: "", foot: foot,
@@ -245,8 +242,7 @@ struct TimelineDocument {
             html += #"<span class="rc-path" title="\#(location.htmlEscaped)"><bdi>\#(location.htmlEscaped)</bdi></span>"#
             if comment.isResolved == true { html += #"<span class="chip">Resolved</span>"# }
             if comment.outdated { html += #"<span class="chip">Outdated</span>"# }
-            html += #"<span class="spacer"></span>"# + reactButton(comment.id)
-            html += #"<a class="icon-link" href="\#(comment.url.htmlEscaped)" title="Open on GitHub">\#(symbol("arrow.up.right"))</a></div>"#
+            html += #"<span class="spacer"></span>"# + reactButton(comment.id) + openLink(comment.url) + "</div>"
             // The last few lines of the hunk, for where the comment sits.
             html += #"<div class="rc-hunk">"#
             for line in comment.diffHunk.split(separator: "\n", omittingEmptySubsequences: false).suffix(4) {
@@ -254,7 +250,7 @@ struct TimelineDocument {
                 html += #"<div class="\#(cls)">\#(String(line).htmlEscaped)</div>"#
             }
             html += #"</div><div class="md">\#(comment.bodyHTML)</div>"#
-            html += reactionBar(comment.reactions, subjectID: comment.id)
+            html += footBar(comment.reactions, subjectID: comment.id, url: comment.url)
             for reply in comment.replies ?? [] {
                 html += self.reply(reply)
             }
@@ -265,10 +261,9 @@ struct TimelineDocument {
             var html = #"<div class="rc-reply\#(isNew(reply) ? " new" : "")"><div class="rc-reply-head">"#
             html += avatar(reply.actor, small: true) + person(reply.actor) + age(reply.at, cls: "c-secondary")
             if isNew(reply) { html += #"<span class="chip accent">New</span>"# }
-            html += #"<span class="spacer"></span>"# + reactButton(reply.id)
-            html += #"<a class="icon-link" href="\#(reply.url.htmlEscaped)" title="Open on GitHub">\#(symbol("arrow.up.right"))</a></div>"#
+            html += #"<span class="spacer"></span>"# + reactButton(reply.id) + openLink(reply.url) + "</div>"
             html += #"<div class="md">\#(reply.bodyHTML)</div>"#
-            return html + reactionBar(reply.reactions, subjectID: reply.id) + "</div>"
+            return html + footBar(reply.reactions, subjectID: reply.id, url: reply.url) + "</div>"
         }
 
         func event(_ entry: TimelineEntry, isNew: Bool) -> Block {
@@ -320,22 +315,42 @@ struct TimelineDocument {
 
         // MARK: Parts
 
-        /// Opens the menu of reactions to add or take back on `subjectID`.
-        private func reactButton(_ subjectID: String) -> String {
-            #"<button class="icon-link react-add" data-subject="\#(subjectID.htmlEscaped)" title="Add Reaction">\#(symbol("face.smiling"))</button>"#
+        /// Opens the menu of reactions to add or take back on `subjectID`. In a head (`head-act`)
+        /// where a pointer can hover; at the foot (`foot-act`) where a finger reads to the end first.
+        private func reactButton(_ subjectID: String, place: String = "head-act") -> String {
+            #"<button class="icon-link react-add \#(place)" data-subject="\#(subjectID.htmlEscaped)" title="Add Reaction">\#(symbol("face.smiling"))</button>"#
         }
 
-        /// The reactions so far, each a button that adds or takes back the viewer's own.
-        private func reactionBar(_ reactions: [Reaction], subjectID: String) -> String {
-            guard !reactions.isEmpty else { return "" }
-            var html = #"<div class="reactions">"#
+        /// Opens the comment on GitHub, in a head where a pointer can hover. Under a finger, one tap
+        /// beside the head's fold left the app: there it is in the foot's menu (`more-link`).
+        private func openLink(_ url: String?) -> String {
+            guard let url else { return "" }
+            return #"<a class="icon-link head-act" href="\#(url.htmlEscaped)" title="Open on GitHub">\#(symbol("arrow.up.right"))</a>"#
+        }
+
+        /// The reactions so far, each a button that adds or takes back the viewer's own, and, for a
+        /// finger (`foot-act`, the stylesheet shows them on iOS alone), the button to add one and a
+        /// menu with the link. On the Mac a bar with no reactions isn't shown (`empty`).
+        private func footBar(_ reactions: [Reaction], subjectID: String, url: String?) -> String {
+            var html = #"<div class="reactions\#(reactions.isEmpty ? " empty" : "")">"#
+            html += reactionChips(reactions, subjectID: subjectID)
+            html += reactButton(subjectID, place: "foot-act")
+            if let url {
+                html += #"<span class="spacer foot-act"></span>"#
+                html += #"<button class="icon-link more-link foot-act" data-url="\#(url.htmlEscaped)" title="More">\#(symbol("ellipsis"))</button>"#
+            }
+            return html + "</div>"
+        }
+
+        private func reactionChips(_ reactions: [Reaction], subjectID: String) -> String {
+            var html = ""
             for reaction in reactions {
                 let cls = reaction.viewerHasReacted ? "reaction mine" : "reaction"
                 let title = "\(Self.names(reaction.logins, count: reaction.count)) reacted with \(reaction.content.name)"
                 html += #"<button class="\#(cls)" data-subject="\#(subjectID.htmlEscaped)" data-content="\#(reaction.content.rawValue)" title="\#(title.htmlEscaped)">"#
                 html += #"<span class="emoji">\#(reaction.content.emoji)</span><span class="count">\#(reaction.count)</span></button>"#
             }
-            return html + "</div>"
+            return html
         }
 
         /// "a, b and 3 others", from the first few of `count` people.

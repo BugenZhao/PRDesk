@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A menu a detail page asks for (`WebDocument.MenuRequest`): on a reaction's button, on tapping
+/// A menu a detail page asks for (`WebDocument.MenuRequest`): on a reaction's or "More" button, on tapping
 /// or holding a person, on holding a file's header. Shown as a popover at the point the page gave.
 struct PageMenu: Identifiable {
     let id = UUID()
@@ -15,7 +15,10 @@ struct PageMenu: Identifiable {
     /// they went beside it, where the row had no room and lost its ends. The others are left
     /// to the system (they are asked for anywhere on the page).
     var arrowEdge: Edge? {
-        if case .reaction = request { .top } else { nil }
+        switch request {
+        case .reaction, .link: .top
+        case .login, .file: nil
+        }
     }
 }
 
@@ -30,6 +33,7 @@ struct PageMenuView: View {
             case let .reaction(subject): reactions(subject)
             case let .login(login): PersonMenuView(login: login)
             case let .file(path, url, viewed): file(path: path, url: url, viewed: viewed)
+            case let .link(url): link(url)
             }
         }
         // A popover on a phone too: these are a few buttons, not a sheet's worth.
@@ -58,6 +62,25 @@ struct PageMenuView: View {
             }
         }
         .padding(8)
+    }
+
+    // MARK: A comment's link
+
+    /// What the head's ↗ does on the Mac, a tap further away: one tap there left the app.
+    private func link(_ url: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if let link = URL(string: url) {
+                MenuRow("Open on GitHub", systemImage: "arrow.up.right") {
+                    Platform.open(link)
+                    dismiss()
+                }
+            }
+            MenuRow("Copy Link", systemImage: "link") {
+                Platform.copy(url)
+                dismiss()
+            }
+        }
+        .frame(width: 240)
     }
 
     // MARK: A file

@@ -776,6 +776,13 @@ const PRDesk = (() => {
       post({ type: "reactionMenu", subject: reactAdd.dataset.subject, x, y: rect.bottom + 2 });
       return;
     }
+    // The comment's link, in a menu: on iOS it is in the foot, a tap away from leaving the app.
+    const moreLink = event.target.closest(".more-link");
+    if (moreLink) {
+      const rect = moreLink.getBoundingClientRect();
+      post({ type: "linkMenu", url: moreLink.dataset.url, x: rect.left + rect.width / 2, y: rect.bottom + 2 });
+      return;
+    }
     const reaction = event.target.closest(".reaction");
     if (reaction) {
       post({ type: "react", subject: reaction.dataset.subject, content: reaction.dataset.content });
