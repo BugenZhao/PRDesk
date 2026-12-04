@@ -597,8 +597,11 @@ final class RunsCellView: NSTableCellView {
     private static func symbol(_ name: String, color: NSColor, pointSize: CGFloat) -> NSImage? {
         let key = SymbolKey(name: name, color: color, pointSize: pointSize)
         if let image = symbols[key] { return image }
+        // Monochrome, as iOS and SF Symbols draw them: a single palette color alone fills every
+        // layer, the ones monochrome leaves out too (the hourglass's glass came out solid).
         let config = NSImage.SymbolConfiguration(pointSize: pointSize, weight: pointSize < 11 ? .bold : .medium)
             .applying(.init(paletteColors: [color]))
+            .applying(.preferringMonochrome())
         let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(config)
         if symbols.count > 500 { symbols.removeAll() }
         symbols[key] = image
