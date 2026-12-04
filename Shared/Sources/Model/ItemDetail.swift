@@ -52,10 +52,21 @@ struct TimelineEntry: Codable, Equatable, Identifiable, Sendable {
         !(bodyText ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !reviewComments.isEmpty
     }
 
+    /// A person's comment of nothing but commands to tooling ("/ci run"), shown as a one-line event.
+    /// Worked out from the text, so details cached before (which flagged it automated) show it too.
+    var command: ToolCommand? {
+        guard kind == .comment, let bodyText, !Item.Event.isAutomationLogin(actor ?? "") else { return nil }
+        return ToolCommand(body: bodyText)
+    }
+
+    /// Automation, hidden unless "Show automated" is on: a bot's or an agent's, or a script's note.
+    /// Details cached before commands were lines of their own flagged them too.
+    var isHiddenAutomation: Bool { isAutomated && command == nil }
+
     /// Shown as a card (with a body) rather than a one-line event.
     var isCard: Bool {
         switch kind {
-        case .comment: true
+        case .comment: command == nil
         case .approved, .changesRequested, .reviewed: hasBody || kind != .reviewed
         default: false
         }

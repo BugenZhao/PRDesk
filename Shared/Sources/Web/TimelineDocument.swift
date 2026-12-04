@@ -43,7 +43,7 @@ struct TimelineDocument {
         func shows(_ actor: String?, automated: Bool) -> Bool {
             showAutomated || !automated || item.isParityStaging && Parity.isBot(actor)
         }
-        let groups = Self.group(detail.entries.filter { shows($0.actor, automated: $0.isAutomated) }.map { entry in
+        let groups = Self.group(detail.entries.filter { shows($0.actor, automated: $0.isHiddenAutomation) }.map { entry in
             var entry = entry
             for index in entry.reviewComments.indices {
                 entry.reviewComments[index].replies?.removeAll { !shows($0.actor, automated: $0.isAutomated) }
@@ -81,6 +81,8 @@ struct TimelineDocument {
                 blocks.append(builder.commits(entries, id: group.id, isNew: isNew))
             case let .reviewRequests(entries):
                 blocks.append(builder.reviewRequests(entries, id: group.id, isNew: isNew))
+            case let .commands(entries):
+                blocks.append(builder.commands(entries, isNew: isNew))
             }
         }
 
@@ -131,24 +133,28 @@ struct TimelineDocument {
         case event(TimelineEntry)
         case commits([TimelineEntry])
         case reviewRequests([TimelineEntry])
+        /// One command said again and again ("/ci retry" four times) is one line.
+        case commands([TimelineEntry])
 
         var id: String {
             switch self {
             case let .card(entry), let .event(entry): entry.id
             case let .commits(entries): "commits-\(entries[0].id)"
             case let .reviewRequests(entries): "requests-\(entries[0].id)"
+            case let .commands(entries): entries[0].id
             }
         }
 
         var entries: [TimelineEntry] {
             switch self {
             case let .card(entry), let .event(entry): [entry]
-            case let .commits(entries), let .reviewRequests(entries): entries
+            case let .commits(entries), let .reviewRequests(entries), let .commands(entries): entries
             }
         }
     }
 
-    /// Groups consecutive commits, and consecutive review requests, by the same person.
+    /// Groups consecutive commits, consecutive review requests, and consecutive alike commands, by
+    /// the same person.
     private static func group(_ entries: [TimelineEntry]) -> [Group] {
         var groups: [Group] = []
         for entry in entries {
@@ -165,6 +171,13 @@ struct TimelineDocument {
                     groups[groups.count - 1] = .reviewRequests(group)
                 } else {
                     groups.append(.reviewRequests([entry]))
+                }
+            } else if let command = entry.command {
+                if case var .commands(group) = groups.last, sameLogin(group[0].actor, entry.actor), group[0].command == command {
+                    group.append(entry)
+                    groups[groups.count - 1] = .commands(group)
+                } else {
+                    groups.append(.commands([entry]))
                 }
             } else if entry.isCard {
                 groups.append(.card(entry))
@@ -281,6 +294,20 @@ struct TimelineDocument {
             }
             html += age(entry.at, cls: "age")
             return Block(id: entry.id, type: "row", cls: isNew ? "row new-bar" : "row", html: html)
+        }
+
+        /// "ran CI", "retried CI 4 times"; the commands as written on hover.
+        func commands(_ entries: [TimelineEntry], isNew: Bool) -> Block {
+            let first = entries[0]
+            let command = first.command
+            let times = entries.count > 1 ? " \(entries.count) times" : ""
+            var seen = Set<String>()
+            let written = entries.compactMap { $0.bodyText?.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { seen.insert($0).inserted }.joined(separator: "\n")
+            var html = symbol(command?.symbol ?? "circle", cls: "c-secondary") + avatar(first.actor, small: true) + person(first.actor)
+            html += #"<span class="text" title="\#(written.htmlEscaped)">\#(((command?.phrase ?? "commented") + times).htmlEscaped)</span>"#
+            html += age(entries[entries.count - 1].at, cls: "age")
+            return Block(id: first.id, type: "row", cls: isNew ? "row new-bar" : "row", html: html)
         }
 
         func commits(_ entries: [TimelineEntry], id: String, isNew: Bool) -> Block {
@@ -467,6 +494,17 @@ private extension TimelineEntry {
         case .removedFromStack: "removed this from stack \(detail ?? "")"
         case .reviewed: "reviewed"
         default: ""
+        }
+    }
+}
+
+private extension ToolCommand {
+    var symbol: String {
+        switch self {
+        case .runCI: "play.circle"
+        case .retryCI: "arrow.clockwise.circle"
+        case .ask: "sparkles"
+        case .slash: "terminal"
         }
     }
 }

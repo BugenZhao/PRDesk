@@ -527,8 +527,9 @@ enum DetailQuery {
             switch typename {
             case "IssueComment":
                 var entry = make(.comment, at: createdAt)
-                // "@codex review", "/ci run" and the like drive tooling; hidden with the automation.
-                if let bodyText, Item.Event.isCommand(bodyText) {
+                // A script's note is hidden with the automation; a command ("/ci run") is a line of
+                // its own (`TimelineEntry.command`).
+                if let bodyText, Item.Event.isAutomatedNote(bodyText) {
                     entry?.isAutomated = true
                 }
                 return entry

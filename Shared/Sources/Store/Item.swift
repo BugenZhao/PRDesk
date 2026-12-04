@@ -40,6 +40,9 @@ struct Item: Codable, Hashable, Identifiable, Sendable {
             case commit, forcePush, merged, closed, reopened, readyForReview, reviewRequested
             /// `target` was @mentioned; the event has no actor.
             case mentioned
+            /// A comment of nothing but commands to tooling (`command`): named in the summary, but
+            /// not conversation.
+            case command
         }
 
         var kind: Kind
@@ -49,6 +52,8 @@ struct Item: Codable, Hashable, Identifiable, Sendable {
         var at: Date
         /// For `reviewRequested`: the requested user; for `mentioned`: the mentioned user.
         var target: String?
+        /// For `command`: what it did.
+        var command: ToolCommand? = nil
 
         /// Accounts that act for tools rather than people, besides GitHub's `[bot]` logins.
         private static let automationLogins: Set = [
@@ -59,22 +64,10 @@ struct Item: Codable, Hashable, Identifiable, Sendable {
             login.hasSuffix("[bot]") || automationLogins.contains(login.lowercased())
         }
 
-        /// Agents and bots people summon with a mention, as in "@codex review".
-        private static let summonedAgents = ["codex", "claude", "gemini-code-assist", "copilot", "cursor", "coderabbitai", "mergify"]
-
-        /// A comment that only drives tooling: "[AUTOMATED] …", or nothing but commands such as
-        /// "@codex review", "@claude review" or "/ci run" (one per line, a few lines at most).
-        static func isCommand(_ body: String) -> Bool {
-            let text = body.trimmingCharacters(in: .whitespacesAndNewlines)
-            if text.hasPrefix("[AUTOMATED]") { return true }
-            let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            guard !lines.isEmpty, lines.count <= 3 else { return false }
-            return lines.allSatisfy { line in
-                let lower = line.lowercased()
-                // "/ci run", but not a path like "/path/to/file".
-                if lower.wholeMatch(of: /\/[a-z][\w-]*(\s.*)?/) != nil { return true }
-                return summonedAgents.contains { lower.hasPrefix("@\($0) ") || lower == "@\($0)" }
-            }
+        /// A note a script posted under a person's account ("[AUTOMATED] …"): automation, hidden as
+        /// a bot's would be.
+        static func isAutomatedNote(_ body: String) -> Bool {
+            body.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("[AUTOMATED]")
         }
     }
 

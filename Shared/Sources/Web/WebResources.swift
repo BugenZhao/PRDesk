@@ -60,6 +60,7 @@ enum WebSymbols {
         "person.crop.circle.badge.checkmark", "pencil", "eye.circle", "circle",
         "plus.square", "minus.square", "arrow.right.square", "square.and.pencil", "face.smiling", "ellipsis",
         "square", "checkmark.square.fill", "square.stack.3d.up",
+        "play.circle", "arrow.clockwise.circle", "sparkles", "terminal",
     ]
 
     static func className(_ name: String) -> String {

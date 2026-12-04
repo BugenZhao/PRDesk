@@ -98,9 +98,12 @@ struct ItemInsight: Hashable, Sendable {
     init(item: Item, state: ItemState?, viewer: String?, baseline: Date?, adoptedSince: Date? = nil) {
         let isMe = { (login: String?) in sameLogin(login, viewer) }
         // On a staging PR the parity agent is the other side of the conversation, not noise.
-        let human = item.events.filter { event in
+        let people = item.events.filter { event in
             event.actor != nil && (!event.isAutomated || item.isParityStaging && Parity.isBot(event.actor))
         }
+        // A command ("/ci run") is named in the summary, but isn't conversation: it makes nothing
+        // unread and changes no Turn, the viewer's own included.
+        let human = people.filter { $0.kind != .command }
         isMine = isMe(item.author)
         isApprovedByMe = viewer.flatMap(item.review(by:))?.state == "APPROVED"
         reviewMark = ReviewMark(item: item, viewer: viewer)
@@ -129,7 +132,7 @@ struct ItemInsight: Hashable, Sendable {
         directAsk = Self.directAsk(item: item, human: human, myLast: myLast, myTalkLast: myTalkLast, isMe: isMe)
 
         // Merging also closes; on a merged PR the merge is the event worth naming.
-        let latest = human.last { event in
+        let latest = people.last { event in
             if event.kind == .reviewRequested { return isMe(event.target) }
             return !(item.state == .merged && event.kind == .closed)
         }
@@ -270,6 +273,7 @@ struct ItemInsight: Hashable, Sendable {
         // Only requests to the viewer are named, and Turn already says `review`.
         case .reviewRequested: "\(subject)requested"
         case .mentioned: "you were mentioned"
+        case .command: "\(subject)\(event.command?.phrase ?? "ran a command")"
         }
     }
 }

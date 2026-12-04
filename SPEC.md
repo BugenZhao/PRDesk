@@ -637,10 +637,18 @@ the iPad to read rather than work out again (§9, Badges).
   - "Show automated" is off by default; when off, automated content is hidden:
     - events by bot and agent accounts (`[bot]` accounts, mergify, github-actions, vllm-agent and
       so on)
-    - command-only comments: `[AUTOMATED] …`, or every line a command such as `@codex review`,
-      `@claude review` or `/ci …` (3 lines at most)
-  - The list's summary, Turn and unread ignore these accounts' actions (the list doesn't fetch
-    comment bodies, so command comments still count as taking part there)
+    - a script's notes under a person's account (`[AUTOMATED] …`)
+  - The list's summary, Turn and unread ignore these accounts' actions (the list doesn't read
+    `[AUTOMATED]`, so such notes still count as taking part there)
+  - A person's comment of nothing but commands to tooling (every line one, 3 lines at most) is
+    named by what its first does, in the timeline as a line of its own (consecutive alike ones by
+    one person in one, "retried CI 4 times"; the commands as written on hover) and in the list's
+    summary: `ran CI` (`/ci run`, `/intel-ci run --allow-stale`: any `/…ci run`), `retried CI`
+    (`/…ci retry`), `asked Claude` (an agent or bot summoned: `@claude review`, `@codex …`,
+    `/gemini review`, `@mergify rebase`), `ran /assign` (any other slash command, by its name; a
+    CI one with its subcommand). It isn't conversation: it makes nothing unread and changes no
+    Turn, the viewer's own included. The list reads each comment's Markdown (`body`) for it, and
+    keeps only what it found
   - Clicking a name or avatar opens their GitHub profile (the author name in the detail header
     too); right-clicking a name offers affiliations, opening the profile and copying the login
   - Everything can be expanded / collapsed at once; comments and reviews without a body (mostly
