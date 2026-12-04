@@ -366,9 +366,8 @@ struct ItemTableView: NSViewRepresentable {
                 case "a": .addToDesk
                 case "o", "\r": .openInBrowser
                 case "u": .openAuthorProfile
-                case "e": .sendToBot(.investigate)
-                case "f": .sendToBot(.track)
-                case "d": .sendToBot(.adopt)
+                // 👀 / 🔥 / 🫴 go only with ⌥, by the send panel: a message sent can't be taken
+                // back, which a stray key shouldn't do. 🚀 always asks first.
                 case "r": .sendToBot(.merge)
                 case "t": .openSession
                 case "l": .openLinked
@@ -517,7 +516,7 @@ struct ItemTableView: NSViewRepresentable {
             var action: ItemAction
             /// An SF Symbol; Grok Bot requests have their emoji in the title instead.
             var symbol: String?
-            /// The list's single-key shortcut, shown beside the item.
+            /// The list's single-key shortcut, shown beside the item, or none.
             var key: String
             /// Shown instead of the item before it while ⌥ is held, with the shortcut ⌥`key`.
             var isAlternate = false
@@ -540,12 +539,12 @@ struct ItemTableView: NSViewRepresentable {
             MenuAction(title: "Clear Priority", action: .priority(nil), symbol: "xmark", key: "0"),
             MenuAction(title: "Go to Linked PR", action: .openLinked, symbol: "arrow.left.arrow.right", key: "l"),
             MenuAction(title: "Open Author's Profile", action: .openAuthorProfile, symbol: "person.crop.circle", key: "u"),
-            MenuAction(title: "👀 Investigate", action: .sendToBot(.investigate), key: "e"),
-            MenuAction(title: "👀 Investigate…", action: .sendToBot(.investigate, withNote: true), key: "e", isAlternate: true),
-            MenuAction(title: "🔥 Track", action: .sendToBot(.track), key: "f"),
-            MenuAction(title: "🔥 Track…", action: .sendToBot(.track, withNote: true), key: "f", isAlternate: true),
-            MenuAction(title: "🫴 Adopt", action: .sendToBot(.adopt), key: "d"),
-            MenuAction(title: "🫴 Adopt…", action: .sendToBot(.adopt, withNote: true), key: "d", isAlternate: true),
+            MenuAction(title: "👀 Investigate", action: .sendToBot(.investigate), key: ""),
+            MenuAction(title: "👀 Investigate…", action: .sendToBot(.investigate, withNote: true), key: "", isAlternate: true),
+            MenuAction(title: "🔥 Track", action: .sendToBot(.track), key: ""),
+            MenuAction(title: "🔥 Track…", action: .sendToBot(.track, withNote: true), key: "", isAlternate: true),
+            MenuAction(title: "🫴 Adopt", action: .sendToBot(.adopt), key: ""),
+            MenuAction(title: "🫴 Adopt…", action: .sendToBot(.adopt, withNote: true), key: "", isAlternate: true),
             MenuAction(title: "🚀 Merge…", action: .sendToBot(.merge), key: "r"),
         ]
         /// Indices of `menuActions` after which a separator goes.

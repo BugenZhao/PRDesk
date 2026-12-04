@@ -476,7 +476,7 @@ well
 | `o` / `↩`, `⌘O` | Open on GitHub, in the browser (`⌘O` works with any focus, on the current selection) |
 | `u`, `⇧⌘O` | Open the author's GitHub profile (also in the row's context menu; `⇧⌘O` works with any focus) |
 | `⇧⌘C`, `⌘C` | Copy GitHub links, one per line (`⇧⌘C` works with any focus: all selected items when the list is focused, otherwise the item in the detail; `⌘C` only in the list). Rows can also be dragged out sideways, as links with titles |
-| `e` / `f` / `d` / `r` | Send to a Grok Bot: 👀 Investigate / 🔥 Track / 🫴 Adopt / 🚀 Merge (§3.3; 🚀 and re-sends open the send panel first); with `⌥`, open the panel first to write a note |
+| `⌥E` / `⌥F` / `⌥D`, `r` | Send to a Grok Bot: 👀 Investigate / 🔥 Track / 🫴 Adopt by the send panel, with room for a note; 🚀 Merge, which always opens the panel first (§3.3; `⌥R` too). No single key sends at once: a message can't be taken back, and a stray key mustn't send one |
 | `t` | Open the agent session (the board's Session field, the newest one; in the desktop app when there is one; §3.3) |
 | `l` | Go to the linked PR: the other end of a parity pair (§3.2), whichever tab it is in: a staging PR's adopted or promoted upstream PR, or an upstream PR's staging PR (also Go to Linked PR in the row's context menu) |
 | `a` | Add to Desk: keep an item opened from a link (§6), in Triage |
@@ -1046,7 +1046,7 @@ GitHub.
 
 **Keys.** With a keyboard attached the Mac's keys work (§4.5), and the iPad's menu bar lists them:
 `j` / `k` and `esc`, `w` / `b` / `s` / `m`, `1` / `2` / `3` / `0`, `p`, `n`, `o`, `u`, `c`, `l`,
-`t`, `e` / `f` / `d` / `r` (each asks first, with room for a note), `/`, ⌘B, ⌘R, ⌘1–3, ⌥⌘1–3,
+`t`, `r` (🚀, asking first, with room for a note; 👀 / 🔥 / 🫴 are in the menu without a key), `/`, ⌘B, ⌘R, ⌘1–3, ⌥⌘1–3,
 ⌘[ / ⌘], ⇧⌘C. They act on the selected item and give way to typing in a text field.
 
 **Badges.** The iPad doesn't work out affiliations (§5) or merged counts itself: that takes many

@@ -98,8 +98,10 @@ struct DeskCommands: Commands {
             item("Low Priority", "3", .priority(.low))
             item("No Priority", "0", .priority(nil))
             Divider()
+            // 👀 / 🔥 / 🫴 have no key: a message sent can't be taken back, and a stray key
+            // shouldn't come near one. 🚀 keeps its own (SPEC §4.5).
             ForEach(BotRequest.allCases, id: \.self) { request in
-                item("\(request.emoji) \(request.title)…", request.key, .sendToBot(request, withNote: true))
+                item("\(request.emoji) \(request.title)…", request == .merge ? "r" : nil, .sendToBot(request, withNote: true))
             }
         }
     }
@@ -115,10 +117,10 @@ struct DeskCommands: Commands {
         }
     }
 
-    /// A command on the open item or the chosen ones, under a single key.
-    private func item(_ title: String, _ key: KeyEquivalent, _ action: ItemAction) -> some View {
+    /// A command on the open item or the chosen ones, under a single key if it has one.
+    private func item(_ title: String, _ key: KeyEquivalent?, _ action: ItemAction) -> some View {
         Button(title) { perform(action) }
-            .keyboardShortcut(key, modifiers: [])
+            .keyboardShortcut(key.map { KeyboardShortcut($0, modifiers: []) })
             .disabled(Self.takesOne(action) ? !model.hasSelection : !hasTargets)
     }
 
@@ -136,18 +138,6 @@ struct DeskCommands: Commands {
             }
         } else {
             model.perform(action, on: id)
-        }
-    }
-}
-
-extension BotRequest {
-    /// The Mac's key for the request.
-    var key: KeyEquivalent {
-        switch self {
-        case .investigate: "e"
-        case .track: "f"
-        case .adopt: "d"
-        case .merge: "r"
         }
     }
 }
