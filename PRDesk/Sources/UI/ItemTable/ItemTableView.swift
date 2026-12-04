@@ -18,6 +18,8 @@ struct ItemTableView: NSViewRepresentable {
     var hasLinkedPR: (Item) -> Bool
     /// Whether a request to a Grok Bot applies to an item.
     var canSendToBot: (BotRequest, Item) -> Bool
+    /// The people offered under Request Review (`AppModel.reviewers`), read as the menu opens.
+    var reviewers: () -> [String]
     /// Changes when badge data or avatars change, which the rows themselves don't reflect.
     var badgeVersion: Int
     /// An action on the selected items (or the right-clicked one, if it is outside the selection).
@@ -593,6 +595,36 @@ struct ItemTableView: NSViewRepresentable {
             return item
         }()
 
+        /// The people the viewer hands PRs to, each checked where already asked, then Other…;
+        /// hidden when no right-clicked row is an open PR. Made when the menu opens.
+        private let reviewItem: NSMenuItem = {
+            let item = NSMenuItem(title: "Request Review", action: nil, keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: "person.badge.plus", accessibilityDescription: nil)
+            item.submenu = NSMenu()
+            return item
+        }()
+
+        private func makeReviewMenu(for targets: [ItemRow]) -> NSMenu {
+            let menu = NSMenu()
+            menu.autoenablesItems = false
+            for login in parent.reviewers() {
+                let item = NSMenuItem(title: login, action: #selector(requestReviewOfLogin(_:)), keyEquivalent: "")
+                item.representedObject = login
+                item.target = self
+                let open = targets.filter { $0.item.kind == .pullRequest && $0.item.isOpen }
+                let applies = open.filter { !sameLogin($0.item.author, login) }
+                let asked = applies.count(where: { row in row.item.reviewRequests.contains { sameLogin($0, login) } })
+                item.state = asked == 0 ? .off : asked == applies.count ? .on : .mixed
+                item.isEnabled = !applies.isEmpty
+                menu.addItem(item)
+            }
+            if !menu.items.isEmpty { menu.addItem(.separator()) }
+            let other = NSMenuItem(title: "Other…", action: #selector(requestReviewOfOther), keyEquivalent: "")
+            other.target = self
+            menu.addItem(other)
+            return menu
+        }
+
         func makeContextMenu() -> NSMenu {
             let menu = NSMenu()
             for (index, entry) in Self.menuActions.enumerated() {
@@ -614,6 +646,7 @@ struct ItemTableView: NSViewRepresentable {
                 if index == Self.affiliationAfter {
                     menu.addItem(affiliationItem)
                     menu.addItem(draftItem)
+                    menu.addItem(reviewItem)
                 }
                 if Self.menuSeparatorsAfter.contains(index) { menu.addItem(.separator()) }
             }
@@ -641,6 +674,9 @@ struct ItemTableView: NSViewRepresentable {
             let authors = targets.compactMap(\.item.author)
             affiliationItem.isHidden = authors.isEmpty
             if !authors.isEmpty { affiliationItem.submenu = parent.affiliationMenu(authors) }
+            let openPRs = targets.filter { $0.item.kind == .pullRequest && $0.item.isOpen }
+            reviewItem.isHidden = openPRs.isEmpty
+            if !openPRs.isEmpty { reviewItem.submenu = makeReviewMenu(for: targets) }
             let toggle = targets.lazy.compactMap(\.item.draftToggle).first
             draftItem.isHidden = toggle == nil
             if let toggle {
@@ -691,6 +727,34 @@ struct ItemTableView: NSViewRepresentable {
             let ids = menuTargets.map(\.item.id)
             guard !ids.isEmpty else { return }
             parent.onAction(.area(Self.area(tagged: sender.tag)), ids)
+        }
+
+        @objc private func requestReviewOfLogin(_ sender: NSMenuItem) {
+            guard let login = sender.representedObject as? String else { return }
+            let ids = menuTargets.map(\.item.id)
+            guard !ids.isEmpty else { return }
+            parent.onAction(.requestReview(login), ids)
+        }
+
+        /// Asks for a login, who then joins the people offered.
+        @objc private func requestReviewOfOther() {
+            let ids = menuTargets.map(\.item.id)
+            guard !ids.isEmpty else { return }
+            let alert = NSAlert()
+            alert.messageText = "Request Review"
+            alert.informativeText = ids.count == 1
+                ? "Whom to ask to review this pull request: a GitHub login."
+                : "Whom to ask to review these \(ids.count) pull requests: a GitHub login."
+            let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
+            field.placeholderString = "login"
+            alert.accessoryView = field
+            alert.window.initialFirstResponder = field
+            alert.addButton(withTitle: "Request")
+            alert.addButton(withTitle: "Cancel")
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+            let login = String(field.stringValue.trimmingCharacters(in: .whitespaces).trimmingPrefix("@"))
+            guard !login.isEmpty else { return }
+            parent.onAction(.requestReview(login), ids)
         }
 
         @objc private func toggleClickedDrafts() {

@@ -247,6 +247,14 @@ extension SyncEngine {
         )
     }
 
+    /// Asks someone to review a PR, or takes the request back. GitHub takes anyone who can read the
+    /// repository as its collaborator (triage is enough), but never the PR's author.
+    func setReviewRequest(_ requested: Bool, login: String, repo: String, number: Int) async throws {
+        if isDryRun("\(requested ? "request" : "withdraw the request for") a review by \(login) on \(repo)#\(number)") { return }
+        struct Body: Encodable, Sendable { let reviewers: [String] }
+        try await client.rest(requested ? "POST" : "DELETE", "/repos/\(repo)/pulls/\(number)/requested_reviewers", json: Body(reviewers: [login]))
+    }
+
     /// Ticks or clears the viewer's "Viewed" checkbox on a file of a PR.
     func setFileViewed(_ viewed: Bool, path: String, pullRequestID: String) async throws {
         if isDryRun("mark \(path) of \(pullRequestID) \(viewed ? "viewed" : "not viewed")") { return }

@@ -30,6 +30,11 @@ extension ItemRow {
         }
     }
 
+    /// A review handed to someone and not given yet, as the Review column's tooltip names it.
+    var awaitedReviewLine: String? {
+        awaitedReviewers.isEmpty ? nil : "Review asked of \(awaitedReviewers.formatted(.list(type: .and))), not given yet"
+    }
+
     /// Unread activity, or an unread notification in the Inbox.
     var showsUnread: Bool { insight.isUnread || (note.map { !$0.isRead } ?? false) }
 
@@ -71,6 +76,7 @@ extension ReviewMark {
     var symbol: (name: String, tint: StateTint)? {
         switch self {
         case .none: nil
+        case .awaited: ("hourglass", .gray)
         case .colleagueApproved: ("hand.thumbsup", .gray)
         case .colleagueRequestedChanges: ("hand.thumbsdown", .gray)
         case .colleagueRequestedChangesOfMine: ("hand.thumbsdown", .red)

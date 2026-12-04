@@ -80,6 +80,8 @@ private struct TokenSettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            ReviewersSection()
+
             Section {
                 Toggle("Show in menu bar", isOn: $showsMenuBarExtra)
             } header: {

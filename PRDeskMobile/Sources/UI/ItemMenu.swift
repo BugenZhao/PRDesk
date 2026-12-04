@@ -5,7 +5,8 @@ import SwiftUI
 ///
 /// In this order: where else the item is (a row of buttons at the menu's head: GitHub, its agent
 /// session, its link to copy), what I make of it (read, and the board's pin, Status and
-/// Priority), the item itself (its linked PR, its author, draft or ready, its title), then the bots,
+/// Priority), the item itself (its linked PR, its author, draft or ready, who's asked to review, its
+/// title), then the bots,
 /// again as a row of buttons. What doesn't apply to the item isn't there: a menu under a finger
 /// has no room for what can't be chosen (the Mac's shows it dimmed, where its key is learned).
 struct ItemMenu: View {
@@ -104,6 +105,18 @@ struct ItemMenu: View {
                     Task { await model.toggleDraft(item) }
                 } label: {
                     Label { Text(toggle.title) } icon: { toggle.icon.image }
+                }
+            }
+            let reviewers = model.reviewers.filter { model.canRequestReview(of: $0, on: item) }
+            if !reviewers.isEmpty {
+                // Someone new is added in Settings.
+                Menu("Request Review", systemImage: "person.badge.plus") {
+                    ForEach(reviewers, id: \.self) { login in
+                        Toggle(login, isOn: Binding(
+                            get: { model.isReviewRequested(of: login, on: item) },
+                            set: { _ in model.perform(.requestReview(login), on: item.id) }
+                        ))
+                    }
                 }
             }
             if let rename {

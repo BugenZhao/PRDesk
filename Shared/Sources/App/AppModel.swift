@@ -33,6 +33,9 @@ enum ItemAction {
     /// Flips open PRs between draft and ready for review (`Item.draftToggle`) the way the first
     /// one goes; the others already that way are left as they are.
     case toggleDraft
+    /// Asks someone to review open PRs (not their own); if all have asked them already, takes the
+    /// requests back. They join `AppModel.reviewers`.
+    case requestReview(String)
 }
 
 /// A send to a Grok Bot waiting in the send sheet: every merge, any request the items were
@@ -678,12 +681,17 @@ final class AppModel {
         if insight.reviewMark == .none, !colleagueReviews.isEmpty {
             insight.reviewMark = ReviewMark(colleagueReviews: colleagueReviews, isMine: sameLogin(item.author, viewer))
         }
+        let awaitedReviewers = item.isOpen ? item.reviewRequests.filter { login in reviewers.contains { sameLogin($0, login) } } : []
+        if insight.reviewMark == .none, !awaitedReviewers.isEmpty {
+            insight.reviewMark = .awaited
+        }
         return ItemRow(
             item: item, state: state,
             insight: insight,
             board: board,
             adoption: adoptions.byUpstream[item.id].flatMap { $0.isActive ? $0 : nil },
-            colleagueReviews: colleagueReviews
+            colleagueReviews: colleagueReviews,
+            awaitedReviewers: awaitedReviewers
         )
     }
 
@@ -1191,6 +1199,52 @@ final class AppModel {
         loadDetail(force: true)
     }
 
+    // MARK: Review requests
+
+    /// The people offered under Request Review (the row menus), in the order added: those the
+    /// viewer hands PRs to, who get them in their inbox and whose approval shows as a 👍 even
+    /// where it doesn't count. Kept on this device, set in Settings or by asking someone new.
+    var reviewers: [String] = Defaults.get(.reviewers) ?? [] {
+        didSet { Defaults.set(reviewers, for: .reviewers) }
+    }
+
+    func addReviewer(_ login: String) {
+        let login = String(login.trimmingCharacters(in: .whitespaces).trimmingPrefix("@"))
+        guard !login.isEmpty, !reviewers.contains(where: { sameLogin($0, login) }) else { return }
+        reviewers.append(login)
+    }
+
+    func canRequestReview(of login: String, on item: Item) -> Bool {
+        item.kind == .pullRequest && item.isOpen && !sameLogin(item.author, login)
+    }
+
+    func isReviewRequested(of login: String, on item: Item) -> Bool {
+        item.reviewRequests.contains { sameLogin($0, login) }
+    }
+
+    /// One request a PR, each in the activity line; a failure shows in the write alert, and the
+    /// rest still go.
+    private func setReviewRequest(_ request: Bool, login: String, on items: [Item]) async {
+        guard !items.isEmpty else { return }
+        var failures: [String] = []
+        for item in items {
+            do {
+                try await withActivity("#\(item.number) \(request ? "→" : "↛") \(login)") {
+                    try await engine.setReviewRequest(request, login: login, repo: item.repo, number: item.number)
+                }
+            } catch {
+                failures.append("#\(item.number): \(error.localizedDescription)")
+            }
+        }
+        if !failures.isEmpty {
+            writeError = "Couldn't \(request ? "ask" : "stop asking") \(login) to review " + failures.joined(separator: "; ")
+        }
+        let ids = items.map(\.id)
+        hint([.item, .timeline], ids)
+        _ = try? await engine.refresh(ids: ids)
+        if let selected = selectedItem, ids.contains(selected.id) { loadDetail(force: true) }
+    }
+
     /// Flips an open PR between draft and ready for review (`Item.draftToggle`); a failure shows
     /// in the write alert.
     func toggleDraft(_ item: Item) async {
@@ -1598,6 +1652,8 @@ final class AppModel {
         case .toggleDraft:
             let makesDraft = items.lazy.compactMap(\.draftToggle).first?.makesDraft
             items = items.filter { $0.draftToggle?.makesDraft == makesDraft }
+        case let .requestReview(login):
+            items = items.filter { canRequestReview(of: login, on: $0) }
         default:
             break
         }
@@ -1650,6 +1706,11 @@ final class AppModel {
             Task {
                 for item in items { await toggleDraft(item) }
             }
+        case let .requestReview(login):
+            addReviewer(login)
+            let request = !items.allSatisfy { isReviewRequested(of: login, on: $0) }
+            let changes = items.filter { isReviewRequested(of: login, on: $0) != request }
+            Task { await setReviewRequest(request, login: login, on: changes) }
         case .openLinked:
             if let linked = items.lazy.compactMap(linkedPR).first {
                 openItem(repo: linked.repo, number: linked.number)
@@ -2507,6 +2568,8 @@ enum Defaults {
         case itemDrafts
         /// List sections as of the last launch, so new ones can start collapsed by default.
         case knownSections
+        /// `AppModel.reviewers`.
+        case reviewers
     }
 
     static func get<T: Decodable>(_ key: Key) -> T? {

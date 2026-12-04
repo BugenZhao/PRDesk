@@ -430,7 +430,7 @@ well
 | Area | The board's Area (§3.1) by a short name (`gRPC`, `SO`, `MM`, `Obs`, `Token`), in full in a tooltip; a dash for Outside, empty for none. Not in the Parity tab. Always there: it never gives way to the title, which keeps all its tags |
 | Title | State icon + title (leading `[..]` / `xx:` tags faded), a reason tag on woken items (purple, e.g. `mentioned you`, `@xx replied`; left out when the latest event at the cell's end is the very thing that woke the item, which is then a purple as faint as its gray, so one thing isn't said twice); the matching emoji on items sent to Grok Bots, a mark in the state icon's bottom-trailing corner (as on the iPad and iPhone; it reaches into the space before the title, which stays where it is on every row): `link` on PRs the parity agent is adopting (§3.2), else `terminal` on items with a board Session (§3.3); then the board Comment, if any; a gray summary of the latest event (e.g. `@xx commented 2h`, `you reviewed 2d`) always right-aligned; truncated text (title, comment, summary) shows in full in a tooltip on hover |
 | Author | Avatar + login (italic for first-time contributors); trust marks (seal, org badges, see §5, §5.1) right-aligned |
-| Review | A bare ✓ + total approvals (including mine): on others' PRs, green when I've approved, gray when only others have; on my own PRs (which I can't approve), green when reviewDecision = APPROVED (approvals meet the merge requirement, the same condition as the Good group), gray otherwise; a red ✗ follows when I've requested changes. Built like the CI column: a small mark + a number, in fixed positions. Where no review GitHub counts is there, a colleague's that it doesn't shows as an outlined 👍 / 👎 (gray; 👎 red on my own PR): someone who can't push to the repository (GitHub leaves their reviews out of `latestOpinionatedReviews` and the review decision) with Inferact's full badge — an Inferact engineer who isn't a committer. The tooltip and the item's card name them |
+| Review | A bare ✓ + total approvals (including mine): on others' PRs, green when I've approved, gray when only others have; on my own PRs (which I can't approve), green when reviewDecision = APPROVED (approvals meet the merge requirement, the same condition as the Good group), gray otherwise; a red ✗ follows when I've requested changes. Built like the CI column: a small mark + a number, in fixed positions. Where no review is at all, a gray ⏳ says someone the viewer handed the PR to (Request Review, §4) is asked and hasn't reviewed yet. Where no review GitHub counts is there, a colleague's that it doesn't shows as an outlined 👍 / 👎 (gray; 👎 red on my own PR): someone who can't push to the repository (GitHub leaves their reviews out of `latestOpinionatedReviews` and the review decision) with Inferact's full badge — an Inferact engineer who isn't a committer. The tooltip and the item's card name them |
 | Turn | `review` (my review requested and not done) / `me` / `them` / empty (closed) |
 | CI | A colored dot: green passed / red failed / yellow running / gray cancelled; solid with the `ready` label, hollow without; failed / running counts in the tooltip |
 | Size | `+add` on the left, `−del` on the right, in colors a shade darker than the system green / red (GitHub's diff colors), distinct from Review / CI (empty for issues); fits at least `+8888 −8888` |
@@ -493,9 +493,18 @@ A row's context menu has the commands that take an item, each with its key besid
 where else the item is (Open on GitHub, Open Agent Session, Copy Link); what I make of it (read,
 pin, then the four Statuses, then the Priorities and an Area submenu, with No Area last); the item itself (Go to Linked PR, the author's
 profile and affiliation, §5, then Ready for Review or Convert to Draft for an open PR, Resume or Park
-for a staging PR, as the first PR right-clicked has it, which the others that way follow); the Grok Bot requests (§3.3). Status, Priority, Area and the requests
+for a staging PR, as the first PR right-clicked has it, which the others that way follow, then Request
+Review); the Grok Bot requests (§3.3). Status, Priority, Area and the requests
 already sent are checked (a dash when only some of the selection has them), and what doesn't
 apply is dimmed. The iPad's menu has the same groups (§9).
+
+**Request Review** offers the people the viewer hands PRs to (Settings, kept on each device, in the
+order added), each checked where already asked; picking one asks them on every open PR selected
+that isn't theirs (GitHub's review request: their inbox), or, if all have asked them already, takes
+the requests back. On the Mac, Other… asks for a login, who joins the list; on the iPad and iPhone
+someone new is added in Settings. Anyone who can read the repository can be asked, triage included.
+Until they review, the Review column shows a gray hourglass where no other review mark is (the
+tooltip names them); an Inferact colleague's review then shows as a 👍 / 👎 as usual.
 
 ## 5. Org badges
 

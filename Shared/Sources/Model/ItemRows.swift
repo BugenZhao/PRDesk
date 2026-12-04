@@ -20,6 +20,8 @@ struct ItemRow: Hashable, Sendable {
     var rail: StackRail?
     /// Reviews by colleagues who can't push, which GitHub doesn't count.
     var colleagueReviews: [ColleagueReview] = []
+    /// People the viewer hands PRs to (`AppModel.reviewers`) asked to review this open PR.
+    var awaitedReviewers: [String] = []
     /// For a selected row held where it was, the section it belongs in by now (a Status or pin
     /// set here or elsewhere), which it goes to once the selection moves on.
     var heading: Heading?

@@ -46,6 +46,7 @@ struct MainView: View {
                 affiliationMenu: { AffiliationMenu.make(for: $0, model: model) },
                 hasLinkedPR: { model.linkedPR(of: $0) != nil },
                 canSendToBot: { model.canSend($0, for: $1) },
+                reviewers: { model.reviewers },
                 badgeVersion: model.affiliationsVersion + AvatarCache.shared.version,
                 onAction: { model.perform($0, on: $1) },
                 onSort: { model.sort = $0 },

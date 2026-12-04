@@ -35,6 +35,8 @@ struct SettingsView: View {
                     Text("The quota is GitHub's hourly budget, shared with the Mac. What you change here, your Mac and other devices fetch within seconds, told through iCloud, and the Mac follows it up: notifications for Shelf and Attic items, approved PRs on the board.")
                 }
 
+                ReviewersSection()
+
                 Section {
                     TextField("owner/name", text: $badgesRepository)
                         .textInputAutocapitalization(.never)

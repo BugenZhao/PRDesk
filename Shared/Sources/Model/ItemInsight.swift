@@ -7,9 +7,12 @@ enum Turn: String, Sendable {
 
 /// The one review mark a PR shows, in the order they rank: what concerns the viewer is colored,
 /// what only others think is gray. Reviews GitHub counts come first; a colleague's that it doesn't
-/// (`ColleagueReview`) shows only where there is none of those.
+/// (`ColleagueReview`) shows only where there is none of those, and a review the viewer handed to
+/// someone (`AppModel.reviewers`) and not yet given only where there is no review at all.
 enum ReviewMark: Int, Comparable, Sendable {
     case none
+    /// Someone the viewer hands PRs to is asked to review, and hasn't yet.
+    case awaited
     /// A colleague who can't push approved.
     case colleagueApproved
     /// A colleague who can't push asked for changes on someone else's PR.

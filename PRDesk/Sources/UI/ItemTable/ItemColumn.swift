@@ -326,7 +326,7 @@ enum ItemColumn: String, CaseIterable {
         let lines = [("APPROVED", "Approved by"), ("CHANGES_REQUESTED", "Changes requested by")].compactMap { state, label in
             let logins = row.item.reviews.filter { $0.state == state }.map(\.login)
             return logins.isEmpty ? nil : "\(label) \(logins.joined(separator: ", "))"
-        } + row.colleagueReviewLines.map(\.text)
+        } + row.colleagueReviewLines.map(\.text) + [row.awaitedReviewLine].compactMap(\.self)
         return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 
