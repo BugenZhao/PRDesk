@@ -31,6 +31,24 @@ final class AvatarCache {
         return nil
     }
 
+    @ObservationIgnored private var menuAvatars: [String: UIImage] = [:]
+
+    /// The avatar as a menu item's image: a circle at the size of a menu's symbols, drawn in its
+    /// own colors (a menu draws other images as templates). Nil until loaded, as `image(for:)`.
+    func menuAvatar(for login: String) -> UIImage? {
+        let key = login.lowercased()
+        if let image = menuAvatars[key] { return image }
+        guard let source = image(for: key) else { return nil }
+        let side: CGFloat = 22
+        let rect = CGRect(x: 0, y: 0, width: side, height: side)
+        let image = UIGraphicsImageRenderer(size: rect.size).image { _ in
+            UIBezierPath(ovalIn: rect).addClip()
+            source.draw(in: rect)
+        }.withRenderingMode(.alwaysOriginal)
+        menuAvatars[key] = image
+        return image
+    }
+
     /// A list's worth of avatars arrives at once; redraw once per batch.
     private func scheduleVersionBump() {
         guard !isBumpScheduled else { return }

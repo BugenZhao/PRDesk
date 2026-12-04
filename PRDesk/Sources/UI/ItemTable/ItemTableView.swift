@@ -625,6 +625,15 @@ struct ItemTableView: NSViewRepresentable {
                 let item = NSMenuItem(title: login, action: #selector(requestReviewOfLogin(_:)), keyEquivalent: "")
                 item.representedObject = login
                 item.target = self
+                if let avatar = AvatarCache.shared.cachedMenuAvatar(for: login) {
+                    item.image = avatar
+                } else {
+                    item.image = NSImage(systemSymbolName: "person.crop.circle", accessibilityDescription: nil)
+                    // Filled in once loaded, even while the menu is open.
+                    Task { @MainActor [weak item] in
+                        if let avatar = await AvatarCache.shared.menuAvatar(for: login) { item?.image = avatar }
+                    }
+                }
                 let open = targets.filter { $0.item.kind == .pullRequest && $0.item.isOpen }
                 let applies = open.filter { !sameLogin($0.item.author, login) }
                 let asked = applies.count(where: { row in row.item.reviewRequests.contains { sameLogin($0, login) } })

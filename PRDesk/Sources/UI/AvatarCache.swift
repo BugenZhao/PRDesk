@@ -26,6 +26,32 @@ final class AvatarCache {
         return nil
     }
 
+    @ObservationIgnored private var menuAvatars: [String: NSImage] = [:]
+
+    /// The avatar as a menu item's image: a circle 16 pt across. Waits for it if it isn't loaded
+    /// yet (a menu made before it was keeps a placeholder until then); nil if it can't be had.
+    func menuAvatar(for login: String) async -> NSImage? {
+        let key = login.lowercased()
+        if let image = menuAvatars[key] { return image }
+        var source = images[key]
+        if source == nil, let data = await AvatarStore.data(for: key), let image = NSImage(data: data) {
+            images[key] = image
+            source = image
+        }
+        guard let source else { return nil }
+        let side: CGFloat = 16
+        let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+            NSBezierPath(ovalIn: rect).addClip()
+            source.draw(in: rect)
+            return true
+        }
+        menuAvatars[key] = image
+        return image
+    }
+
+    /// The menu avatar if made already.
+    func cachedMenuAvatar(for login: String) -> NSImage? { menuAvatars[login.lowercased()] }
+
     @ObservationIgnored private var brandTiles: [String: NSImage] = [:]
 
     /// `text` in white on a rounded square of the color `hex`, shrunk to fit; one image per tile,

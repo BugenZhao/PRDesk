@@ -104,11 +104,22 @@ struct ItemMenu: View {
             }
             if item.kind == .pullRequest, item.isOpen {
                 Menu("Request Review", systemImage: "person.badge.plus") {
+                    let _ = AvatarCache.shared.version
                     ForEach(model.reviewers.filter { model.canRequestReview(of: $0, on: item) }, id: \.self) { login in
-                        Toggle(login, isOn: Binding(
+                        Toggle(isOn: Binding(
                             get: { model.isReviewRequested(of: login, on: item) },
                             set: { _ in model.perform(.requestReview(login), on: item.id) }
-                        ))
+                        )) {
+                            Label {
+                                Text(login)
+                            } icon: {
+                                if let avatar = AvatarCache.shared.menuAvatar(for: login) {
+                                    Image(uiImage: avatar).renderingMode(.original)
+                                } else {
+                                    Image(systemName: "person.crop.circle")
+                                }
+                            }
+                        }
                     }
                     Section {
                         Button("Other…") { model.perform(.askReviewer, on: item.id) }
