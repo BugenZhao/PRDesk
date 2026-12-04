@@ -30,6 +30,9 @@ enum ItemAction {
     case openSession
     /// Goes to the PR at the other end of the first item's parity pair (`AppModel.linkedPR`).
     case openLinked
+    /// Flips open PRs between draft and ready for review (`Item.draftToggle`) the way the first
+    /// one goes; the others already that way are left as they are.
+    case toggleDraft
 }
 
 /// A send to a Grok Bot waiting in the send sheet: every merge, any request the items were
@@ -1592,6 +1595,9 @@ final class AppModel {
             addToDesk(items.filter(canAddToDesk))
         case let .sendToBot(request, _):
             items = items.filter { canSend(request, for: $0) }
+        case .toggleDraft:
+            let makesDraft = items.lazy.compactMap(\.draftToggle).first?.makesDraft
+            items = items.filter { $0.draftToggle?.makesDraft == makesDraft }
         default:
             break
         }
@@ -1639,6 +1645,10 @@ final class AppModel {
             // Opening dozens of tabs is never what a stray keypress meant.
             for item in items.prefix(Self.maxTabsAtOnce) {
                 if let url = URL(string: item.url) { Platform.open(url) }
+            }
+        case .toggleDraft:
+            Task {
+                for item in items { await toggleDraft(item) }
             }
         case .openLinked:
             if let linked = items.lazy.compactMap(linkedPR).first {

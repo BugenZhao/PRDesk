@@ -214,7 +214,7 @@ private struct DetailHeader: View {
         HStack(spacing: 8) {
             // Staging PRs aren't on the board (SPEC §3.2).
             if !item.isParityStaging { boardControls }
-            draftButton
+            parkButton
             Spacer()
             if model.detailState == .loading || isSettingDraft {
                 ProgressView().controlSize(.small)
@@ -230,10 +230,10 @@ private struct DetailHeader: View {
         .controlSize(.small)
     }
 
-    /// Draft ⇄ ready for review; Park / Resume on a staging PR, which the parity agent reads as
-    /// "not now" (SPEC §3.2).
-    @ViewBuilder private var draftButton: some View {
-        if let toggle = item.draftToggle {
+    /// Park / Resume on a staging PR, which the parity agent reads as "not now" (SPEC §3.2). Other
+    /// PRs' Ready for Review and Convert to Draft are in the row's context menu.
+    @ViewBuilder private var parkButton: some View {
+        if item.isParityStaging, let toggle = item.draftToggle {
             // Icon only, like Pin; the tooltip names it.
             iconButton(toggle.title, icon: toggle.icon) {
                 let item = item

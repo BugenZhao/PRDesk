@@ -585,6 +585,14 @@ struct ItemTableView: NSViewRepresentable {
             return item
         }()
 
+        /// Ready for Review or Convert to Draft (Resume or Park on a staging PR), as the first
+        /// right-clicked PR has it; hidden when none is an open PR. Set when the menu opens.
+        private lazy var draftItem: NSMenuItem = {
+            let item = NSMenuItem(title: "", action: #selector(toggleClickedDrafts), keyEquivalent: "")
+            item.target = self
+            return item
+        }()
+
         func makeContextMenu() -> NSMenu {
             let menu = NSMenu()
             for (index, entry) in Self.menuActions.enumerated() {
@@ -603,7 +611,10 @@ struct ItemTableView: NSViewRepresentable {
                     menu.addItem(copy)
                 }
                 if index == Self.areaAfter { menu.addItem(areaItem) }
-                if index == Self.affiliationAfter { menu.addItem(affiliationItem) }
+                if index == Self.affiliationAfter {
+                    menu.addItem(affiliationItem)
+                    menu.addItem(draftItem)
+                }
                 if Self.menuSeparatorsAfter.contains(index) { menu.addItem(.separator()) }
             }
             menu.delegate = self
@@ -630,6 +641,16 @@ struct ItemTableView: NSViewRepresentable {
             let authors = targets.compactMap(\.item.author)
             affiliationItem.isHidden = authors.isEmpty
             if !authors.isEmpty { affiliationItem.submenu = parent.affiliationMenu(authors) }
+            let toggle = targets.lazy.compactMap(\.item.draftToggle).first
+            draftItem.isHidden = toggle == nil
+            if let toggle {
+                draftItem.title = toggle.title
+                draftItem.toolTip = toggle.help
+                draftItem.image = switch toggle.icon {
+                case let .asset(name): NSImage(named: name)
+                case let .symbol(name): NSImage(systemSymbolName: name, accessibilityDescription: nil)
+                }
+            }
             // Check what all targets share; a dash when only some do.
             func state(_ matches: (ItemRow) -> Bool) -> NSControl.StateValue {
                 let count = targets.count(where: matches)
@@ -670,6 +691,12 @@ struct ItemTableView: NSViewRepresentable {
             let ids = menuTargets.map(\.item.id)
             guard !ids.isEmpty else { return }
             parent.onAction(.area(Self.area(tagged: sender.tag)), ids)
+        }
+
+        @objc private func toggleClickedDrafts() {
+            let ids = menuTargets.map(\.item.id)
+            guard !ids.isEmpty else { return }
+            parent.onAction(.toggleDraft, ids)
         }
 
         @objc private func copyClickedLinks() {

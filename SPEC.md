@@ -492,7 +492,8 @@ well
 A row's context menu has the commands that take an item, each with its key beside it, in groups:
 where else the item is (Open on GitHub, Open Agent Session, Copy Link); what I make of it (read,
 pin, then the four Statuses, then the Priorities and an Area submenu, with No Area last); the item itself (Go to Linked PR, the author's
-profile and affiliation, §5); the Grok Bot requests (§3.3). Status, Priority, Area and the requests
+profile and affiliation, §5, then Ready for Review or Convert to Draft for an open PR, Resume or Park
+for a staging PR, as the first PR right-clicked has it, which the others that way follow); the Grok Bot requests (§3.3). Status, Priority, Area and the requests
 already sent are checked (a dash when only some of the selection has them), and what doesn't
 apply is dimmed. The iPad's menu has the same groups (§9).
 
@@ -627,8 +628,8 @@ the iPad to read rather than work out again (§9, Badges).
   move along the stack toward the base / the top. The timeline shows stack join / leave events
 - **Actions**: Status (Triage / Desk / Tray / Shelf / Attic), Priority (High / Medium / Low /
   none) and Area (by its short name) as menu buttons, each as wide as what is set (a pop-up is as
-  wide as its longest option, and the areas' full names took the row's room), Add to Desk on an item opened from a link, Pin; open PRs also get Ready
-  for Review (a draft) or Convert to Draft. At the trailing end: the agent session where the board
+  wide as its longest option, and the areas' full names took the row's room), Add to Desk on an item opened from a link, Pin (Ready for Review and
+  Convert to Draft are in the row's context menu). At the trailing end: the agent session where the board
   has one (§3.3), Refresh, and Open ↗. Parity staging PRs get
   only Park / Resume, the same switch under the agent's names (§3.2), and none of the board's controls
 - **Conversation**:
