@@ -4,9 +4,9 @@ import SwiftUI
 /// The same actions as the Mac's keys and row menu, through `AppModel.perform`.
 ///
 /// In this order: where else the item is (a row of buttons at the menu's head: GitHub, its agent
-/// session, its link to copy), what I make of it (read, and the board's pin, Status and
-/// Priority), the item itself (its linked PR, its author, draft or ready, who's asked to review, its
-/// title), then the bots,
+/// session, its link to copy), what I make of it (read, and the board's pin, Status, Priority and
+/// Area), the PR on GitHub (draft or ready, who's asked to review, its title), what it is tied to
+/// (its linked PR, its author), then the bots,
 /// again as a row of buttons. What doesn't apply to the item isn't there: a menu under a finger
 /// has no room for what can't be chosen (the Mac's shows it dimmed, where its key is learned).
 struct ItemMenu: View {
@@ -93,13 +93,8 @@ struct ItemMenu: View {
             }
         }
 
+        // The PR on GitHub: draft or ready, who's asked to review, its title.
         Section {
-            if model.linkedPR(of: item) != nil {
-                Button("Go to Linked PR", systemImage: "arrow.left.arrow.right") { model.perform(.openLinked, on: item.id) }
-            }
-            if item.author != nil {
-                Button("Author's Profile", systemImage: "person.crop.circle") { model.perform(.openAuthorProfile, on: item.id) }
-            }
             if let toggle = item.draftToggle {
                 Button {
                     Task { await model.toggleDraft(item) }
@@ -121,6 +116,16 @@ struct ItemMenu: View {
             }
             if let rename {
                 Button("Rename…", systemImage: "pencil", action: rename)
+            }
+        }
+
+        // What it is tied to.
+        Section {
+            if model.linkedPR(of: item) != nil {
+                Button("Go to Linked PR", systemImage: "arrow.left.arrow.right") { model.perform(.openLinked, on: item.id) }
+            }
+            if item.author != nil {
+                Button("Author's Profile", systemImage: "person.crop.circle") { model.perform(.openAuthorProfile, on: item.id) }
             }
         }
 

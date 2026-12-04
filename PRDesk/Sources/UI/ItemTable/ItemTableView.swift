@@ -522,8 +522,10 @@ struct ItemTableView: NSViewRepresentable {
             var isAlternate = false
         }
 
-        /// In the order of the iPad's menu (`ItemMenu`): where else the item is, what I make of
-        /// it, the item itself, the bots.
+        /// The menu's commands that take an item, tagged by their index. In groups as the iPad's menu
+        /// (`ItemMenu`), laid out in `makeContextMenu`: where else the item is; what I make of it
+        /// (read, pin, then Status, Priority and Area as submenus); the PR on GitHub (draft or ready,
+        /// Request Review); what it is tied to (its linked PR, its author); the bots.
         private static let menuActions: [MenuAction] = [
             MenuAction(title: "Open on GitHub", action: .openInBrowser, symbol: "arrow.up.right", key: "o"),
             MenuAction(title: "Open Agent Session", action: .openSession, symbol: "terminal", key: "t"),
@@ -533,10 +535,10 @@ struct ItemTableView: NSViewRepresentable {
             MenuAction(title: "Tray", action: .triage(.backlog), symbol: "tray", key: "b"),
             MenuAction(title: "Shelf", action: .triage(.skipped), symbol: "books.vertical", key: "s"),
             MenuAction(title: "Attic", action: .triage(.muted), symbol: "shippingbox", key: "m"),
-            MenuAction(title: "High Priority", action: .priority(.high), symbol: Priority.high.symbol, key: "1"),
-            MenuAction(title: "Medium Priority", action: .priority(.medium), symbol: Priority.medium.symbol, key: "2"),
-            MenuAction(title: "Low Priority", action: .priority(.low), symbol: Priority.low.symbol, key: "3"),
-            MenuAction(title: "Clear Priority", action: .priority(nil), symbol: "xmark", key: "0"),
+            MenuAction(title: Priority.high.optionName, action: .priority(.high), symbol: Priority.high.symbol, key: "1"),
+            MenuAction(title: Priority.medium.optionName, action: .priority(.medium), symbol: Priority.medium.symbol, key: "2"),
+            MenuAction(title: Priority.low.optionName, action: .priority(.low), symbol: Priority.low.symbol, key: "3"),
+            MenuAction(title: "No Priority", action: .priority(nil), symbol: "xmark", key: "0"),
             MenuAction(title: "Go to Linked PR", action: .openLinked, symbol: "arrow.left.arrow.right", key: "l"),
             MenuAction(title: "Open Author's Profile", action: .openAuthorProfile, symbol: "person.crop.circle", key: "u"),
             MenuAction(title: "👀 Investigate", action: .sendToBot(.investigate), key: ""),
@@ -547,15 +549,28 @@ struct ItemTableView: NSViewRepresentable {
             MenuAction(title: "🫴 Adopt…", action: .sendToBot(.adopt, withNote: true), key: "", isAlternate: true),
             MenuAction(title: "🚀 Merge…", action: .sendToBot(.merge), key: "r"),
         ]
-        /// Indices of `menuActions` after which a separator goes.
-        private static let menuSeparatorsAfter: Set = [1, 3, 7, 11, 13]
-        /// Index of `menuActions` after which Copy Link goes (an item of its own: its key has
-        /// modifiers, and it goes through the table's Copy).
-        private static let copyLinkAfter = 1
-        /// Index of `menuActions` after which the author's affiliation submenu goes.
-        private static let affiliationAfter = 13
-        /// Index of `menuActions` after which the Area submenu goes, with the priorities.
-        private static let areaAfter = 11
+        /// `menuActions` by group.
+        private static let placeActions = 0 ..< 2
+        private static let markActions = 2 ..< 4
+        private static let statusActions = 4 ..< 8
+        private static let priorityActions = 8 ..< 12
+        private static let relatedActions = 12 ..< 14
+        private static let botActions = 14 ..< menuActions.count
+
+        private lazy var statusItem = Self.submenuItem("Status", symbol: "square.stack")
+        private lazy var priorityItem = Self.submenuItem("Priority", symbol: "exclamationmark")
+
+        private static func submenuItem(_ title: String, symbol: String) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            let menu = NSMenu()
+            menu.autoenablesItems = false
+            item.submenu = menu
+            return item
+        }
+
+        /// Hidden with the draft toggle and Request Review, when no right-clicked row is an open PR.
+        private let pullRequestSeparator = NSMenuItem.separator()
         /// The board's areas, then none; each item's tag is its index in `Area.allCases`, or -1.
         private lazy var areaItem: NSMenuItem = {
             let item = NSMenuItem(title: "Area", action: nil, keyEquivalent: "")
@@ -624,31 +639,50 @@ struct ItemTableView: NSViewRepresentable {
             return menu
         }
 
+        private func actionItem(_ index: Int) -> NSMenuItem {
+            let entry = Self.menuActions[index]
+            let item = NSMenuItem(title: entry.title, action: #selector(performMenuAction(_:)), keyEquivalent: entry.key)
+            item.keyEquivalentModifierMask = entry.isAlternate ? [.option] : []
+            item.isAlternate = entry.isAlternate
+            item.image = entry.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
+            item.tag = index
+            item.target = self
+            return item
+        }
+
         func makeContextMenu() -> NSMenu {
             let menu = NSMenu()
-            for (index, entry) in Self.menuActions.enumerated() {
-                let item = NSMenuItem(title: entry.title, action: #selector(performMenuAction(_:)), keyEquivalent: entry.key)
-                item.keyEquivalentModifierMask = entry.isAlternate ? [.option] : []
-                item.isAlternate = entry.isAlternate
-                item.image = entry.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
-                item.tag = index
-                item.target = self
-                menu.addItem(item)
-                if index == Self.copyLinkAfter {
-                    let copy = NSMenuItem(title: "Copy Link", action: #selector(copyClickedLinks), keyEquivalent: "c")
-                    copy.keyEquivalentModifierMask = [.command, .shift]
-                    copy.image = NSImage(systemSymbolName: "link", accessibilityDescription: nil)
-                    copy.target = self
-                    menu.addItem(copy)
-                }
-                if index == Self.areaAfter { menu.addItem(areaItem) }
-                if index == Self.affiliationAfter {
-                    menu.addItem(affiliationItem)
-                    menu.addItem(draftItem)
-                    menu.addItem(reviewItem)
-                }
-                if Self.menuSeparatorsAfter.contains(index) { menu.addItem(.separator()) }
+            func add(_ indices: Range<Int>, to menu: NSMenu) {
+                for index in indices { menu.addItem(actionItem(index)) }
             }
+            add(Self.placeActions, to: menu)
+            // An item of its own: its key has modifiers, and it goes through the table's Copy.
+            let copy = NSMenuItem(title: "Copy Link", action: #selector(copyClickedLinks), keyEquivalent: "c")
+            copy.keyEquivalentModifierMask = [.command, .shift]
+            copy.image = NSImage(systemSymbolName: "link", accessibilityDescription: nil)
+            copy.target = self
+            menu.addItem(copy)
+            menu.addItem(.separator())
+
+            add(Self.markActions, to: menu)
+            add(Self.statusActions, to: statusItem.submenu!)
+            menu.addItem(statusItem)
+            add(Self.priorityActions.dropLast(), to: priorityItem.submenu!)
+            priorityItem.submenu!.addItem(.separator())
+            add(Self.priorityActions.suffix(1), to: priorityItem.submenu!)
+            menu.addItem(priorityItem)
+            menu.addItem(areaItem)
+            menu.addItem(.separator())
+
+            menu.addItem(draftItem)
+            menu.addItem(reviewItem)
+            menu.addItem(pullRequestSeparator)
+
+            add(Self.relatedActions, to: menu)
+            menu.addItem(affiliationItem)
+            menu.addItem(.separator())
+
+            add(Self.botActions, to: menu)
             menu.delegate = self
             // Merge is disabled for rows it doesn't apply to; see `menuNeedsUpdate`.
             menu.autoenablesItems = false
@@ -678,6 +712,7 @@ struct ItemTableView: NSViewRepresentable {
             if !openPRs.isEmpty { reviewItem.submenu = makeReviewMenu(for: targets) }
             let toggle = targets.lazy.compactMap(\.item.draftToggle).first
             draftItem.isHidden = toggle == nil
+            pullRequestSeparator.isHidden = draftItem.isHidden && reviewItem.isHidden
             if let toggle {
                 draftItem.title = toggle.title
                 draftItem.toolTip = toggle.help
@@ -695,7 +730,8 @@ struct ItemTableView: NSViewRepresentable {
                 let area = Self.area(tagged: item.tag)
                 item.state = state { $0.area == area }
             }
-            for item in menu.items where item.action == #selector(performMenuAction(_:)) {
+            let actionItems = menu.items + (statusItem.submenu?.items ?? []) + (priorityItem.submenu?.items ?? [])
+            for item in actionItems where item.action == #selector(performMenuAction(_:)) {
                 item.state = switch Self.menuActions[item.tag].action {
                 case let .triage(status): state { $0.listedTriage == status }
                 case let .priority(priority?): state { $0.priority == priority }

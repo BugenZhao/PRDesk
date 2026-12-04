@@ -491,10 +491,11 @@ well
 
 A row's context menu has the commands that take an item, each with its key beside it, in groups:
 where else the item is (Open on GitHub, Open Agent Session, Copy Link); what I make of it (read,
-pin, then the four Statuses, then the Priorities and an Area submenu, with No Area last); the item itself (Go to Linked PR, the author's
-profile and affiliation, §5, then Ready for Review or Convert to Draft for an open PR, Resume or Park
-for a staging PR, as the first PR right-clicked has it, which the others that way follow, then Request
-Review); the Grok Bot requests (§3.3). Status, Priority, Area and the requests
+pin, then Status, Priority and Area as submenus, No Priority and No Area last); the PR on GitHub
+(Ready for Review or Convert to Draft for an open PR, Resume or Park for a staging PR, as the first PR
+right-clicked has it, which the others that way follow; Request Review), a group left out for issues
+and closed PRs; what it is tied to (Go to Linked PR, the author's profile and affiliation, §5); the
+Grok Bot requests (§3.3). Status, Priority, Area and the requests
 already sent are checked (a dash when only some of the selection has them), and what doesn't
 apply is dimmed. The iPad's menu has the same groups (§9).
 
