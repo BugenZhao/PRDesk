@@ -306,8 +306,9 @@ enum ItemColumn: String, CaseIterable {
     /// `ReviewMark`: crosses for change requests, checks for approvals; colored when it concerns
     /// the viewer, gray when only others think so.
     private func reviewRuns(_ row: ItemRow) -> [CellRun] {
-        let mark = row.insight.reviewMark.symbol
-        return mark.map { [.symbol($0.name, color: $0.tint.nsColor, pointSize: Self.markPointSize)] } ?? []
+        let review = row.insight.reviewMark
+        let pointSize = Self.markPointSize * review.symbolScale
+        return review.symbol.map { [.symbol($0.name, color: $0.tint.nsColor, pointSize: pointSize)] } ?? []
     }
 
     /// A dot for the CI state (green passed, red failed, yellow running, gray cancelled), filled

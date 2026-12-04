@@ -70,6 +70,10 @@ enum CornerMark: Sendable {
 }
 
 extension ReviewMark {
+    /// How much larger than the others its symbol is drawn, to look as large: the hourglass's
+    /// ink is 6 × 10 pt where the thumb's is 11 × 12.5 at 10 pt; at 1.2 they stand as tall.
+    var symbolScale: Double { self == .awaited ? 1.2 : 1 }
+
     /// Crosses for change requests, checks for approvals, thumbs for a colleague's review that
     /// GitHub doesn't count; colored when it concerns the viewer, gray when only others think so.
     /// A colleague's approval doesn't make the viewer's own PR mergeable: gray there too.

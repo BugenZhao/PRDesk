@@ -428,7 +428,7 @@ struct ItemRowView: View {
         ZStack {
             if let mark = row.insight.reviewMark.symbol {
                 Image(systemName: mark.name)
-                    .font(.system(size: 11 * scale, weight: .bold))
+                    .font(.system(size: 11 * scale * row.insight.reviewMark.symbolScale, weight: .bold))
                     .foregroundStyle(mark.tint.color)
             }
         }
