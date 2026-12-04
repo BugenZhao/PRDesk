@@ -102,15 +102,16 @@ struct ItemMenu: View {
                     Label { Text(toggle.title) } icon: { toggle.icon.image }
                 }
             }
-            let reviewers = model.reviewers.filter { model.canRequestReview(of: $0, on: item) }
-            if !reviewers.isEmpty {
-                // Someone new is added in Settings.
+            if item.kind == .pullRequest, item.isOpen {
                 Menu("Request Review", systemImage: "person.badge.plus") {
-                    ForEach(reviewers, id: \.self) { login in
+                    ForEach(model.reviewers.filter { model.canRequestReview(of: $0, on: item) }, id: \.self) { login in
                         Toggle(login, isOn: Binding(
                             get: { model.isReviewRequested(of: login, on: item) },
                             set: { _ in model.perform(.requestReview(login), on: item.id) }
                         ))
+                    }
+                    Section {
+                        Button("Other…") { model.perform(.askReviewer, on: item.id) }
                     }
                 }
             }

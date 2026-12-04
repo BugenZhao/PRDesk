@@ -771,25 +771,11 @@ struct ItemTableView: NSViewRepresentable {
             parent.onAction(.requestReview(login), ids)
         }
 
-        /// Asks for a login, who then joins the people offered.
+        /// Asks for a login (`AppModel.reviewerPrompt`), who then joins the people offered.
         @objc private func requestReviewOfOther() {
             let ids = menuTargets.map(\.item.id)
             guard !ids.isEmpty else { return }
-            let alert = NSAlert()
-            alert.messageText = "Request Review"
-            alert.informativeText = ids.count == 1
-                ? "Whom to ask to review this pull request: a GitHub login."
-                : "Whom to ask to review these \(ids.count) pull requests: a GitHub login."
-            let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 240, height: 24))
-            field.placeholderString = "login"
-            alert.accessoryView = field
-            alert.window.initialFirstResponder = field
-            alert.addButton(withTitle: "Request")
-            alert.addButton(withTitle: "Cancel")
-            guard alert.runModal() == .alertFirstButtonReturn else { return }
-            let login = String(field.stringValue.trimmingCharacters(in: .whitespaces).trimmingPrefix("@"))
-            guard !login.isEmpty else { return }
-            parent.onAction(.requestReview(login), ids)
+            parent.onAction(.askReviewer, ids)
         }
 
         @objc private func toggleClickedDrafts() {

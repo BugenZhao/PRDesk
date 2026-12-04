@@ -3,6 +3,8 @@ import SwiftUI
 /// The model's errors as alerts, and the send sheet for Grok Bot requests that wait on the viewer.
 struct ModelAlerts: ViewModifier {
     @Environment(AppModel.self) private var model
+    /// Request Review › Other…'s field.
+    @State private var reviewerLogin = ""
 
     func body(content: Content) -> some View {
         content
@@ -37,6 +39,26 @@ struct ModelAlerts: ViewModifier {
                     }
                 },
                 message: { trip in Text(trip.message) }
+            )
+            .alert(
+                "Request Review",
+                isPresented: Binding(get: { model.reviewerPrompt != nil }, set: { if !$0 { model.reviewerPrompt = nil } }),
+                presenting: model.reviewerPrompt,
+                actions: { ids in
+                    TextField("GitHub login", text: $reviewerLogin)
+                    #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    #endif
+                    Button("Request") {
+                        model.askForReview(by: reviewerLogin, on: ids)
+                        reviewerLogin = ""
+                    }
+                    Button("Cancel", role: .cancel) { reviewerLogin = "" }
+                },
+                message: { ids in
+                    Text("Whom to ask to review \(ids.count == 1 ? "this pull request" : "these \(ids.count) pull requests"), in their GitHub inbox. They join the people Request Review offers.")
+                }
             )
             .sheet(item: Binding(get: { model.pendingBotSend }, set: { model.pendingBotSend = $0 })) { pending in
                 BotSendSheet(pending: pending)

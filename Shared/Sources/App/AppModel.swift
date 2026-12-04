@@ -36,6 +36,9 @@ enum ItemAction {
     /// Asks someone to review open PRs (not their own); if all have asked them already, takes the
     /// requests back. They join `AppModel.reviewers`.
     case requestReview(String)
+    /// Request Review › Other…: asks for a login (`reviewerPrompt`, an alert of `ModelAlerts`), who
+    /// is then asked to review the open PRs.
+    case askReviewer
 }
 
 /// A send to a Grok Bot waiting in the send sheet: every merge, any request the items were
@@ -1208,10 +1211,28 @@ final class AppModel {
         didSet { Defaults.set(reviewers, for: .reviewers) }
     }
 
+    /// The open PRs waiting on Request Review › Other… for a login.
+    var reviewerPrompt: [Item.ID]?
+
+    /// A login as typed: without spaces or a leading @.
+    static func login(typed text: String) -> String {
+        String(text.trimmingCharacters(in: .whitespaces).trimmingPrefix("@"))
+    }
+
     func addReviewer(_ login: String) {
-        let login = String(login.trimmingCharacters(in: .whitespaces).trimmingPrefix("@"))
+        let login = Self.login(typed: login)
         guard !login.isEmpty, !reviewers.contains(where: { sameLogin($0, login) }) else { return }
         reviewers.append(login)
+    }
+
+    /// Other…'s answer: asks them on the PRs that haven't yet, never takes a request back.
+    func askForReview(by typed: String, on itemIDs: [Item.ID]) {
+        let login = Self.login(typed: typed)
+        guard !login.isEmpty else { return }
+        addReviewer(login)
+        let items = itemIDs.compactMap { itemsByID[$0] }
+            .filter { canRequestReview(of: login, on: $0) && !isReviewRequested(of: login, on: $0) }
+        Task { await setReviewRequest(true, login: login, on: items) }
     }
 
     func canRequestReview(of login: String, on item: Item) -> Bool {
@@ -1654,6 +1675,8 @@ final class AppModel {
             items = items.filter { $0.draftToggle?.makesDraft == makesDraft }
         case let .requestReview(login):
             items = items.filter { canRequestReview(of: login, on: $0) }
+        case .askReviewer:
+            items = items.filter { $0.kind == .pullRequest && $0.isOpen }
         default:
             break
         }
@@ -1706,6 +1729,8 @@ final class AppModel {
             Task {
                 for item in items { await toggleDraft(item) }
             }
+        case .askReviewer:
+            reviewerPrompt = items.map(\.id)
         case let .requestReview(login):
             addReviewer(login)
             let request = !items.allSatisfy { isReviewRequested(of: login, on: $0) }

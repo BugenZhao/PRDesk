@@ -502,8 +502,8 @@ apply is dimmed. The iPad's menu has the same groups (§9).
 **Request Review** offers the people the viewer hands PRs to (Settings, kept on each device, in the
 order added), each checked where already asked; picking one asks them on every open PR selected
 that isn't theirs (GitHub's review request: their inbox), or, if all have asked them already, takes
-the requests back. On the Mac, Other… asks for a login, who joins the list; on the iPad and iPhone
-someone new is added in Settings. Anyone who can read the repository can be asked, triage included.
+the requests back. Other… asks for a login, who is asked (never a request taken back) and joins the
+list; people are also added and removed in Settings. Anyone who can read the repository can be asked, triage included.
 Until they review, the Review column shows a gray hourglass where no other review mark is (the
 tooltip names them); an Inferact colleague's review then shows as a 👍 / 👎 as usual.
 
