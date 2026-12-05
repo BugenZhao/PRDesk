@@ -506,8 +506,8 @@ Grok Bot requests (§3.3). Status, Priority, Area and the requests
 already sent are checked (a dash when only some of the selection has them), and what doesn't
 apply is dimmed. The iPad's menu has the same groups (§9).
 
-**Request Review** offers the people the viewer hands PRs to (Settings, kept on each device, in the
-order added), each checked where already asked; picking one asks them on every open PR selected
+**Request Review** offers the people the viewer hands PRs to (Settings, shared by the devices
+(§9), in the order added), each checked where already asked; picking one asks them on every open PR selected
 that isn't theirs (GitHub's review request: their inbox), or, if all have asked them already, takes
 the requests back. Other… asks for a login, who is asked (never a request taken back) and joins the
 list; people are also added and removed in Settings. Anyone who can read the repository can be asked, triage included.
@@ -1070,6 +1070,13 @@ would show two answers. The Mac publishes what its badges come from instead, and
 - The iPad looks at each sync (at most every ten minutes) and puts a new file in place of all it
   had, so both show the same badges by the same rules. While it reads the Mac's it sets none by
   hand; without a repository it shows only those it sets by hand, as before
+
+**Request Review list.** The people of Request Review (§4) are one list for every device, in
+`pr-desk/reviewers.json` beside the badges' file. Unlike that one, any device changes it: an add
+or a removal is made to the file as GitHub has it (written over the version read, made again on
+a newer one), so two devices' changes both stay, and each device reads it back at its syncs (at
+most every ten minutes). The first time with a repository, a device's own people join the file's.
+Without a repository the list stays on the device. The Mac's rule (§3.1) goes by this list.
 
 Not there yet: more than one window, find in a page,
 notifications and syncing in the background, and anything of Yab's.

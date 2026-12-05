@@ -568,6 +568,7 @@ final class AppModel {
     @ObservationIgnored let engine: SyncEngine
     @ObservationIgnored let affiliationEngine: AffiliationEngine
     @ObservationIgnored private let badgeShare: BadgeShare
+    @ObservationIgnored private let reviewerShare: ReviewerShare
     @ObservationIgnored let linkPreviews = LinkPreviews()
     @ObservationIgnored private let client: GitHubClient
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
@@ -591,6 +592,7 @@ final class AppModel {
         engine = SyncEngine(client: client, db: db)
         affiliationEngine = AffiliationEngine(client: client, db: db)
         badgeShare = BadgeShare(client: client, db: db)
+        reviewerShare = ReviewerShare(client: client, db: db)
         sort = Defaults.get(.sort) ?? ItemSort()
         collapsed = Self.loadCollapsed()
         hints = CloudHints.make(directory: AppDatabase.directory) { [weak self] hints in
@@ -833,7 +835,10 @@ final class AppModel {
             #if DEBUG
                 if UserDefaults.standard.bool(forKey: "PRDeskNoSync") {
                     // A test's badges file is local: sharing it is no request.
-                    if BadgeShare.isLocal { await self?.shareBadges(soon: true) }
+                    if BadgeShare.isLocal {
+                        await self?.shareBadges(soon: true)
+                        await self?.readReviewers(force: true)
+                    }
                     return
                 }
             #endif
@@ -890,6 +895,7 @@ final class AppModel {
             syncFailures = 0
             if let inboxNotes { await settleInbox(inboxNotes) }
             Task { await refreshAffiliations() }
+            Task { await readReviewers() }
             prefetchDetails()
         } catch let GraphQLClientError.rateLimited(until) {
             logger.error("Sync rate limited until \(until, privacy: .public)")
@@ -1206,8 +1212,10 @@ final class AppModel {
 
     /// The people offered under Request Review (the row menus), in the order added: those the
     /// viewer hands PRs to, who get them in their inbox and whose approval shows as a 👍 even
-    /// where it doesn't count. Kept on this device, set in Settings or by asking someone new.
-    var reviewers: [String] = Defaults.get(.reviewers) ?? [] {
+    /// where it doesn't count. Set in Settings or by asking someone new, and shared with the other
+    /// devices through the badges repository (`ReviewerShare`); changed with `addReviewer` and
+    /// `removeReviewer`, which send the change there.
+    private(set) var reviewers: [String] = Defaults.get(.reviewers) ?? [] {
         didSet { Defaults.set(reviewers, for: .reviewers) }
     }
 
@@ -1223,6 +1231,45 @@ final class AppModel {
         let login = Self.login(typed: login)
         guard !login.isEmpty, !reviewers.contains(where: { sameLogin($0, login) }) else { return }
         reviewers.append(login)
+        shareReviewers(.add(login))
+    }
+
+    func removeReviewer(_ login: String) {
+        guard reviewers.contains(where: { sameLogin($0, login) }) else { return }
+        reviewers.removeAll { sameLogin($0, login) }
+        shareReviewers(.remove(login))
+    }
+
+    /// Sends a change of the list to the shared file, and takes the list it then holds (with the
+    /// other devices' changes). Changes go one at a time, in order.
+    private func shareReviewers(_ change: ReviewerShare.Change) {
+        let previous = reviewersSending
+        reviewersSending = Task { [reviewerShare] in
+            await previous?.value
+            do {
+                if let list = try await reviewerShare.send(change) { takeReviewers(list) }
+            } catch {
+                logger.error("Sharing reviewers failed: \(String(describing: error), privacy: .public)")
+            }
+        }
+    }
+
+    @ObservationIgnored private var reviewersSending: Task<Void, Never>?
+
+    /// Takes the list from the shared file, where another device changed it.
+    func readReviewers(force: Bool = false) async {
+        await reviewersSending?.value
+        do {
+            if let list = try await reviewerShare.read(local: reviewers, force: force) { takeReviewers(list) }
+        } catch {
+            logger.error("Reading reviewers failed: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    private func takeReviewers(_ list: [String]) {
+        guard list != reviewers else { return }
+        reviewers = list
+        rebuild()
     }
 
     /// Other…'s answer: asks them on the PRs that haven't yet, never takes a request back.

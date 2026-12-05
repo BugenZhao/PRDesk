@@ -12,7 +12,7 @@ struct ReviewersSection: View {
                     Text(login)
                     Spacer()
                     Button("Remove \(login)", systemImage: "minus.circle") {
-                        model.reviewers.removeAll { $0 == login }
+                        model.removeReviewer(login)
                     }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
@@ -30,7 +30,7 @@ struct ReviewersSection: View {
         } header: {
             Text("Request Review")
         } footer: {
-            Text("The people a row's menu offers to ask for a review, in their GitHub inbox; anyone who can read the repository, triage included. Until they review, the Review column shows an hourglass where no review is; an Inferact colleague who can't push then shows as a 👍 or 👎. Their approval puts a PR from Triage or Tray on Desk (the Mac does it). Kept on this device.")
+            Text("The people a row's menu offers to ask for a review, in their GitHub inbox; anyone who can read the repository, triage included. Until they review, the Review column shows an hourglass where no review is; an Inferact colleague who can't push then shows as a 👍 or 👎. Their approval puts a PR from Triage or Tray on Desk (the Mac does it). With a badges repository, the list is kept there too (\(BadgeShare.directory)/\(ReviewerShare.fileName)), one for all your devices.")
                 .foregroundStyle(.secondaryText)
         }
     }

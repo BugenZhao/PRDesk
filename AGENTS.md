@@ -152,7 +152,8 @@ Both apps compile `Shared/`; each adds its own views and platform parts. Put new
 - `Shared/Sources/GitHub` — `GitHubClient` (GraphQL + REST, retries), queries and mutations
 - `Shared/Sources/Sync` — `SyncEngine` (tracked items, details, inbox, the triage board),
   `AffiliationEngine` (badges), `BadgeShare` (the Mac publishes what its badges come from to a
-  private repository, the iPad imports it, SPEC §9), `CloudHints` (what the other devices should
+  private repository, the iPad imports it, SPEC §9), `ReviewerShare` (the Request Review list,
+  beside it, which every device changes), `CloudHints` (what the other devices should
   fetch again after a write here, through iCloud, SPEC §9)
 - `Shared/Sources/Store` — GRDB records and migrations (`AppDatabase`); migrations are append-only
 - `Shared/Sources/Model` — pure logic: `ItemInsight` (Turn, unread, review-request classification),
