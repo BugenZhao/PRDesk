@@ -4,9 +4,10 @@
     import UIKit
 #endif
 
-/// The app's delegate, for the one thing SwiftUI doesn't hand on: silent pushes, CloudKit's
+/// The app's delegate, for what SwiftUI doesn't hand on: silent pushes, CloudKit's
 /// saying another device wrote a hint (`CloudHints`). `CKSyncEngine` notices them too, but only
-/// schedules its fetch, which the system may leave waiting; the app fetches at once.
+/// schedules its fetch, which the system may leave waiting; the app fetches at once. On the Mac it
+/// also keeps the app running with its window closed (`PRDeskApp.swift`).
 @MainActor
 final class PushDelegate: NSObject {
     enum Event: Sendable {

@@ -40,6 +40,14 @@ struct PRDeskApp: App {
     }
 }
 
+extension PushDelegate {
+    /// The desk keeps syncing with its window closed, as a mail app does. Left to SwiftUI, an app
+    /// whose one main scene is a `Window` quits with it unless the menu bar extra is shown, so
+    /// closing the window with the extra turned off quit the app. The Dock icon or the extra
+    /// brings the window back.
+    func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { false }
+}
+
 /// The menu bar extra's icon and unread count. A view of its own, so a new count redraws just
 /// the label rather than re-evaluating every scene.
 private struct MenuBarLabel: View {
