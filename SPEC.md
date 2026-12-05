@@ -1066,7 +1066,8 @@ would show two answers. The Mac publishes what its badges come from instead, and
   regular contributor's threshold, with nothing that changes when no badge could
 - The Mac writes it after a refresh that changed it, at most every three hours, and at once after
   a manual entry or Publish Now. It refuses a repository that isn't private: the file names
-  members of private organizations
+  members of private organizations. Settings says when it last published (or, on the iPad,
+  read), kept across launches, and "changes waiting" while a change waits its turn
 - The iPad looks at each sync (at most every ten minutes) and puts a new file in place of all it
   had, so both show the same badges by the same rules. While it reads the Mac's it sets none by
   hand; without a repository it shows only those it sets by hand, as before

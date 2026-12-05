@@ -223,7 +223,7 @@ private struct AffiliationSettingsView: View {
             } header: {
                 Text("On the iPad and iPhone")
             } footer: {
-                Text("A private repository of yours. Everything on this page is written to \(BadgeShare.directory)/\(BadgeShare.fileName) there when it changes, and PR Desk on an iPad or iPhone set to the same repository shows these badges instead of working out its own. The file names members of private organizations, so a public repository is refused.")
+                Text("A private repository of yours. Everything on this page is written to \(BadgeShare.directory)/\(BadgeShare.fileName) there when it changes (at most every three hours; at once for a badge set by hand or Publish Now), and PR Desk on an iPad or iPhone set to the same repository shows these badges instead of working out its own. The file names members of private organizations, so a public repository is refused.")
                     .foregroundStyle(.secondary)
             }
 

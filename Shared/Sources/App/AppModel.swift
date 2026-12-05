@@ -825,6 +825,7 @@ final class AppModel {
             }
         })
         tasks.append(Task { [weak self] in
+            await self?.loadBadgeShareState()
             if let viewer = try? await self?.engine.viewer() {
                 self?.viewer = viewer
                 self?.rebuild()
@@ -2033,6 +2034,8 @@ final class AppModel {
     enum BadgeShareState: Equatable {
         case none
         case done(Date)
+        /// Changes held back until the wait since the last publish is over (the Mac).
+        case pending(lastDone: Date?)
         case failed(String)
     }
 
@@ -2051,8 +2054,10 @@ final class AppModel {
                 try await badgeShare.read(force: soon)
             }
             switch outcome {
-            case .published:
-                badgeShareState = .done(Date())
+            case let .published(date):
+                badgeShareState = .done(date)
+            case let .pending(last):
+                badgeShareState = .pending(lastDone: last)
             case let .read(threshold):
                 if let threshold, threshold != mergedThreshold { mergedThreshold = threshold }
                 badgeShareState = .done(Date())
@@ -2063,6 +2068,13 @@ final class AppModel {
             logger.error("Sharing badges failed: \(String(describing: error), privacy: .public)")
             badgeShareState = .failed(error.localizedDescription)
         }
+    }
+
+    /// What Settings says before this launch has shared anything: when it last did, from the
+    /// database.
+    private func loadBadgeShareState() async {
+        let date = try? await badgeShare.lastShared(publishing: DeviceRole.current.computesAffiliations)
+        if let date, badgeShareState == .none { badgeShareState = .done(date) }
     }
 
     /// Updates affiliation data for everyone who appears in the list.

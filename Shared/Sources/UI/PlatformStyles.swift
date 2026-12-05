@@ -88,12 +88,20 @@ struct BadgeShareStatus: View {
             Text("Not yet").foregroundStyle(.secondaryText)
         case let .done(date):
             TimelineView(.periodic(from: .now, by: 30)) { _ in
-                let age = date.compactAge()
-                Text(age == "now" ? "\(verb) just now" : "\(verb) \(age) ago").foregroundStyle(.secondaryText)
+                Text(done(date)).foregroundStyle(.secondaryText)
+            }
+        case let .pending(last):
+            TimelineView(.periodic(from: .now, by: 30)) { _ in
+                Text(last.map { "\(done($0)), changes waiting" } ?? "Changes waiting").foregroundStyle(.secondaryText)
             }
         case let .failed(message):
             Text(message).foregroundStyle(.red).lineLimit(2)
         }
+    }
+
+    private func done(_ date: Date) -> String {
+        let age = date.compactAge()
+        return age == "now" ? "\(verb) just now" : "\(verb) \(age) ago"
     }
 }
 

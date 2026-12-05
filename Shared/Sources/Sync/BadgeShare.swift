@@ -81,11 +81,13 @@ actor BadgeShare {
     }
 
     enum Outcome: Sendable, Equatable {
-        /// The file was written, or already held this.
-        case published
+        /// The file holds what is here, as written then.
+        case published(Date)
+        /// What is here changed, and goes out once the wait since the last publish is over.
+        case pending(lastPublished: Date?)
         /// The file was imported, with the threshold it carries; nil when it held nothing new.
         case read(mergedThreshold: Int?)
-        /// Nothing to do yet: no badges worked out, or too soon after the last time.
+        /// Nothing to do yet: no badges worked out, or too soon after the last look.
         case waiting
     }
 
@@ -113,6 +115,8 @@ actor BadgeShare {
     private static let publishedKey = "badgesPublished"
     private static let publishedAtKey = "badgesPublishedAt"
     private static let importedKey = "badgesImported"
+    /// When a companion last read the file, new or not.
+    private static let readAtKey = "badgesReadAt"
 
     static var place: Place? {
         #if DEBUG
@@ -152,32 +156,40 @@ actor BadgeShare {
         let data = try AffiliationSnapshot(affiliations, mergedThreshold: mergedThreshold).encoded()
         let sha = Self.blobSHA(data)
         let mark = "\(place) \(sha)"
-        if try await db.meta(Self.publishedKey) == mark { return .published }
-        if !soon, let last = try await db.meta(Self.publishedAtKey).flatMap(SyncEngine.parse),
-           Date().timeIntervalSince(last) < Self.publishInterval {
-            return .waiting
+        let last = try await db.meta(Self.publishedAtKey).flatMap(SyncEngine.parse)
+        if try await db.meta(Self.publishedKey) == mark { return .published(last ?? Date()) }
+        if !soon, let last, Date().timeIntervalSince(last) < Self.publishInterval {
+            return .pending(lastPublished: last)
         }
         switch place {
         case let .file(url):
             // A test's, in a database it may share with the installed app: nothing is noted.
             try data.write(to: url, options: .atomic)
-            return .published
+            return .published(Date())
         case let .repository(owner, name):
             // Members of private organizations are in the file: never to a public repository.
             let repository: Repository = try await client.rest("GET", "/repos/\(owner)/\(name)")
             guard repository.private else { throw Failure.notPrivate("\(owner)/\(name)") }
             let current = try await remoteSHA(owner: owner, name: name)
             if current != sha {
-                if isDryRun("publish badges to \(place) (\(data.count) bytes)") { return .waiting }
+                if isDryRun("publish badges to \(place) (\(data.count) bytes)") { return .pending(lastPublished: last) }
                 try await client.rest(
                     "PUT", Self.contentsPath(owner: owner, name: name, file: true),
                     json: Put(message: "Update affiliations", content: data.base64EncodedString(), sha: current)
                 )
             }
         }
+        let now = Date()
         try await db.setMeta(Self.publishedKey, mark)
-        try await db.setMeta(Self.publishedAtKey, SyncEngine.format(Date()))
-        return .published
+        try await db.setMeta(Self.publishedAtKey, SyncEngine.format(now))
+        return .published(now)
+    }
+
+    /// When this device last published the file (the Mac) or read it (the iPad), as the database
+    /// has it: what Settings says before this launch has shared anything.
+    func lastShared(publishing: Bool) async throws -> Date? {
+        guard Self.place != nil else { return nil }
+        return try await db.meta(publishing ? Self.publishedAtKey : Self.readAtKey).flatMap(SyncEngine.parse)
     }
 
     // MARK: Reading
@@ -193,11 +205,11 @@ actor BadgeShare {
         case let .file(url):
             data = try Data(contentsOf: url)
             mark = "\(place) \(Self.blobSHA(data))"
-            if mark == imported { return done(nil) }
+            if mark == imported { return try await done(nil) }
         case let .repository(owner, name):
-            guard let sha = try await remoteSHA(owner: owner, name: name) else { return done(nil) }
+            guard let sha = try await remoteSHA(owner: owner, name: name) else { return try await done(nil) }
             mark = "\(place) \(sha)"
-            if mark == imported { return done(nil) }
+            if mark == imported { return try await done(nil) }
             let blob: Blob = try await client.rest("GET", "/repos/\(owner)/\(name)/git/blobs/\(sha)")
             guard let content = Data(base64Encoded: blob.content, options: .ignoreUnknownCharacters) else {
                 throw Failure.unreadable
@@ -207,11 +219,13 @@ actor BadgeShare {
         let snapshot = try JSONDecoder().decode(AffiliationSnapshot.self, from: data)
         try await db.replaceAffiliations(with: snapshot)
         try await db.setMeta(Self.importedKey, mark)
-        return done(snapshot.mergedThreshold)
+        return try await done(snapshot.mergedThreshold)
     }
 
-    private func done(_ mergedThreshold: Int?) -> Outcome {
+    private func done(_ mergedThreshold: Int?) async throws -> Outcome {
         lastReadAt = Date()
+        // A test's file is read into a database it may share with the installed app: no note.
+        if case .repository = Self.place { try await db.setMeta(Self.readAtKey, SyncEngine.format(lastReadAt!)) }
         return .read(mergedThreshold: mergedThreshold)
     }
 
