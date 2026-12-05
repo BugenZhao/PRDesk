@@ -520,7 +520,7 @@ are used off the main actor); no glass on content (cards, chips, rows).
   `yab exec` rather than AppleScript: a copy signed ad hoc (any test copy, and the installed one on
   a Mac without a development certificate) gets the Automation prompt again after each build.
 - The triage board (GitHub Project `vllm-project` #56) is the source of truth for Status, Priority,
-  Comment and pins (its Pinned field) (SPEC §3.1). The app writes them only on an explicit user action, never from a rule (an off-board PR the user approves is added as Good, standing in for the board's own approval workflow, and 🚀 sets Merging once the board's automation has had its say);
+  Comment and pins (its Pinned field) (SPEC §3.1). The app writes them only on an explicit user action, never from a rule (an off-board PR the user approves is added as Good, standing in for the board's own approval workflow; a PR approved by someone the user hands PRs to goes from Triage or Tray to Desk, on the Mac; and 🚀 sets Merging once the board's automation has had its say);
   it also shares the board with another tracker (`Python Parity Backlog`), whose items it must
   leave alone.
 - Menu commands live in `AppCommands`, apart from the scenes, and read only observed flags that

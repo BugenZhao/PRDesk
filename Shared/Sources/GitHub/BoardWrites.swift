@@ -219,6 +219,24 @@ extension SyncEngine {
         if let error = outcome.failed.first?.error { throw error }
     }
 
+    /// Sets a PR's Status to Desk for an approval by someone the viewer handed it to (SPEC §3.1),
+    /// unless it already counts as Desk or the viewer put it on the Shelf or in the Attic, or it is
+    /// the other tracker's. The subscription is the same for Triage, Tray and Desk.
+    /// Returns whether it wrote.
+    func moveToDesk(_ item: Item, viewer: String) async throws -> Bool {
+        let entry = try await db.boardEntry(number: item.number)
+        if entry?.isForeign == true { return false }
+        switch entry?.triage {
+        case .backlog: break
+        // Untriaged; the viewer's own count as Desk already.
+        case nil: if sameLogin(item.author, viewer) { return false }
+        default: return false
+        }
+        let outcome = await send(try await apply([BoardChange(number: item.number, contentID: item.id, field: .status(.working))]))
+        if let error = outcome.failed.first?.error { throw error }
+        return true
+    }
+
     // MARK: Steps
 
     /// A change whose item is on the board.

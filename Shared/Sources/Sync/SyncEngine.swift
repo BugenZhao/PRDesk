@@ -65,6 +65,8 @@ actor SyncEngine {
     /// PRs put on the board as Good for the viewer's approval this session, so one taken off the
     /// board again isn't put back by a later look at the same approval.
     var approvalsAdded: Set<Int> = []
+    /// PRs put on Desk for a reviewer's approval this session, for the same reason.
+    var reviewerApprovalsMoved: Set<Int> = []
 
     init(client: GitHubClient, db: AppDatabase) {
         self.client = client
@@ -115,7 +117,10 @@ actor SyncEngine {
             fetched += try await refreshBoardItems(contentIDs)
             boardSyncedAt = startedAt
             try await db.setMeta(Self.boardSyncedKey, Self.format(startedAt))
-            if DeviceRole.current.runsRules { await followApprovals(viewer: viewer, readAt: startedAt) }
+            if DeviceRole.current.runsRules {
+                await followApprovals(viewer: viewer, readAt: startedAt)
+                await followReviewerApprovals(viewer: viewer, readAt: startedAt)
+            }
         }
 
         await fetchCommits()
@@ -210,6 +215,41 @@ actor SyncEngine {
             try await db.setMeta(Self.approvalsKey, Self.format(readAt))
         } catch {
             logger.error("Failed to follow approvals: \(String(describing: error), privacy: .public)")
+        }
+    }
+
+    private static let reviewerApprovalsKey = "reviewerApprovalsFollowedAt"
+
+    /// Puts on Desk the open PRs that someone the viewer hands PRs to (Request Review's people,
+    /// `AppModel.reviewers`) approved since the previous look, minus the search's index slack, from
+    /// Triage or Tray (`moveToDesk`). Their approvals are in the list's data, counted or not, so it
+    /// costs no request but the write. Runs after a board read, as `followApprovals`; the first run
+    /// only marks where to start.
+    func followReviewerApprovals(viewer: String, readAt: Date) async {
+        do {
+            let reviewers: [String] = Defaults.get(.reviewers) ?? []
+            if !reviewers.isEmpty, let previous = try await db.meta(Self.reviewerApprovalsKey).flatMap(Self.parse) {
+                let since = previous.addingTimeInterval(-Self.indexSlack)
+                for item in try await db.openPullRequests(repo: Self.repo, updatedSince: since) where !item.isParity {
+                    guard !reviewerApprovalsMoved.contains(item.number),
+                          let approval = (item.reviews + item.advisoryReviews).first(where: { review in
+                              review.state == "APPROVED" && (review.submittedAt ?? .distantPast) > since
+                                  && reviewers.contains { sameLogin($0, review.login) }
+                          })
+                    else { continue }
+                    do {
+                        if try await moveToDesk(item, viewer: viewer) {
+                            reviewerApprovalsMoved.insert(item.number)
+                            logger.info("Put #\(item.number) on Desk: approved by \(approval.login, privacy: .public)")
+                        }
+                    } catch {
+                        logger.error("Failed to put #\(item.number) on Desk: \(String(describing: error), privacy: .public)")
+                    }
+                }
+            }
+            try await db.setMeta(Self.reviewerApprovalsKey, Self.format(readAt))
+        } catch {
+            logger.error("Failed to follow reviewers' approvals: \(String(describing: error), privacy: .public)")
         }
     }
 

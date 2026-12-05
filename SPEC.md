@@ -119,6 +119,13 @@ covers the app's side of it, and where the two disagree, that note wins and this
   approvals since the last check (minus the search's index slack) count, and the first check only
   records a starting point, so approvals from before this rule aren't backfilled. A PR that was
   added and then taken off the board isn't added back for the same approval
+- **PRs a reviewer I handed them to approves**: when someone on my Request Review list (§4)
+  approves an open PR, counted or not, the Mac sets it to `Desk` if it was untriaged or in Tray, so
+  their 👍 brings it back to me. My own PRs without a Status count as Desk already and are left;
+  Shelf, Attic, Desk, Good, Merging and the other tracker's items too. As for my approvals, only
+  approvals since the last check count, the first check only records a starting point, and a PR
+  moved away again isn't moved back for the same approval. Desk, Tray and untriaged share one
+  subscription, so nothing else changes
 - **Priority**: a single-select field on the board: High / Medium / Low
 - **Comment**: a text field on the board, the item's note (usually the next step); read-only in the
   app, shown after the title in the list
@@ -808,7 +815,7 @@ only what differs.
 **Authority.** GitHub is the only source of truth: the board and notifications. There is no
 server and no state syncs between the devices; they only tell each other what to fetch again
 (Other devices, below). The Mac alone follows the board with rules
-(subscriptions for Shelf and Attic, approved PRs added as Good) and prefetches details; the iPad
+(subscriptions for Shelf and Attic, approved PRs added as Good, PRs a reviewer approved to Desk) and prefetches details; the iPad
 writes what I do on it, and the Mac follows up as it would after an edit on the web. It keeps its
 own database and its own token (a PAT in Settings, in the Keychain; there is no `gh`).
 
