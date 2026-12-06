@@ -389,6 +389,9 @@ private struct DetailPager<Conversation: View>: View {
     /// The tabs shown for this item, or begun to be swiped to: the others load nothing yet.
     @State private var opened: Set<AppModel.DetailTab> = []
     @State private var position = ScrollPosition(idType: AppModel.DetailTab.self)
+    /// Whether a finger moves the pages, or they are still going after one: only then is the page
+    /// showing taken for the tab.
+    @State private var isTouched = false
 
     var body: some View {
         ScrollView(.horizontal) {
@@ -418,9 +421,15 @@ private struct DetailPager<Conversation: View>: View {
                 withAnimation(.snappy(duration: 0.3)) { position.scrollTo(id: tab) }
             }
         }
-        // A page swiped to: that is the tab now.
+        // A page swiped to: that is the tab now. Only under a finger: turned, or with the list
+        // shown or put away, the pages change width and the pager lands on another page (or,
+        // made anew, on its first), which took the tab back to the conversation.
         .onChange(of: position.viewID(type: AppModel.DetailTab.self)) { _, tab in
-            if let tab, tab != model.detailTab { model.detailTab = tab }
+            if isTouched, let tab, tab != model.detailTab { model.detailTab = tab }
+        }
+        // A new width: back to the tab's page.
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in
+            position.scrollTo(id: model.detailTab)
         }
         // Come to rest after a touch, the page showing is the tab, whatever was asked for: a
         // touch that stops a slide half way leaves the position naming the page it was sliding
@@ -428,6 +437,7 @@ private struct DetailPager<Conversation: View>: View {
         // before it goes to the tab asked for, which this then took back (a link to a PR's
         // files opened its conversation on a phone).
         .onScrollPhaseChange { old, phase, context in
+            isTouched = phase == .interacting || phase == .decelerating
             let width = context.geometry.containerSize.width
             guard phase == .idle, old != .idle, old != .animating, width > 0 else { return }
             let tabs: [AppModel.DetailTab] = [.conversation, .commits]
