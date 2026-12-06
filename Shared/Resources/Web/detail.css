@@ -201,7 +201,9 @@ html[data-platform="phone"] .card.new .head { margin-top: -9px; padding-top: 9px
   overflow: clip; overflow-clip-margin: 0;
 }
 .fhead {
-  position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 6px;
+  /* Held at the top while its diff scrolls by: below the bars on iOS, where the page scrolls
+     beneath them (`--bars`, set with the insets). */
+  position: sticky; top: var(--bars, 0px); z-index: 2; display: flex; align-items: center; gap: 6px;
   padding: 5px 8px; font-size: 11px; background: var(--text-bg); white-space: nowrap;
   -webkit-user-select: none; user-select: none; cursor: default;
 }

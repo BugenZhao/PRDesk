@@ -163,6 +163,8 @@ const PRDesk = (() => {
     const zoom = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
     document.body.style.paddingTop = `${insets.total / zoom}px`;
     document.body.style.paddingBottom = `${insets.bottom / zoom}px`;
+    // Where what sticks to the page's top (a file's header) stops: below the bars, not under them.
+    document.documentElement.style.setProperty("--bars", `${topInset / zoom}px`);
   }
 
   function scrollToElement(element) {
