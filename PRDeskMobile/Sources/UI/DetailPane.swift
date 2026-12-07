@@ -389,29 +389,48 @@ private struct DetailPager<Conversation: View>: View {
     /// The tabs shown for this item, or begun to be swiped to: the others load nothing yet.
     @State private var opened: Set<AppModel.DetailTab> = []
     @State private var position = ScrollPosition(idType: AppModel.DetailTab.self)
-    /// Whether a finger moves the pages, or they are still going after one: only then is the page
-    /// showing taken for the tab.
-    @State private var isTouched = false
 
     var body: some View {
+        // What lies over the pane's sides: on an iPad on its side, the list (the detail's
+        // column runs under it).
+        GeometryReader { proxy in
+            let insets = proxy.safeAreaInsets
+            pager(width: proxy.size.width + insets.leading + insets.trailing, sides: insets.leading + insets.trailing, leading: insets.leading)
+        }
+    }
+
+    /// The pages, each the scroll view's width (the window's) with its content clear of what
+    /// lies over the sides, and overlapping by that much, so one page's content runs on from the
+    /// other's; a swipe turns them by the pane's width (`PageSteps`). Left to itself a scroll
+    /// view reaches under the sides and insets its content: pages as wide as the pane were
+    /// then paged by the window's width, and on an iPad on its side a swipe settled back on the
+    /// conversation, and so did a turn.
+    private func pager(width: CGFloat, sides: CGFloat, leading: CGFloat) -> some View {
         ScrollView(.horizontal) {
-            HStack(spacing: 0) {
-                page(.conversation) { conversation }
+            HStack(spacing: -sides) {
+                page(.conversation, sides: sides, leading: leading) { conversation }
                 // Its own per item, so the selection and the chosen range don't carry over.
-                page(.commits) { CommitsView(item: item, detail: detail, page: pages.commits).id(item.id) }
+                page(.commits, sides: sides, leading: leading) { CommitsView(item: item, detail: detail, page: pages.commits).id(item.id) }
             }
             .scrollTargetLayout()
             .background(FirstPageEdgeYield())
         }
-        .scrollTargetBehavior(.paging)
+        .scrollTargetBehavior(PageSteps(step: max(0, width - sides), count: 2))
         .scrollPosition($position)
         .scrollIndicators(.hidden)
+        .ignoresSafeArea(.container, edges: .horizontal)
         // A scroll view keeps its content clear of the bars; the pages reach under them
         // (`page`), so nothing is clipped there, only at the pane's sides.
         .scrollClipDisabled()
         .clipShape(SideClip())
         .onChange(of: item.id, initial: true) {
             opened = [model.detailTab]
+            position.scrollTo(id: model.detailTab)
+        }
+        // Turned, or the list shown or put away: the pages change width, and the offset, kept
+        // in points, no longer lies on a page. The pager holds the tab's page.
+        .onChange(of: sides) { position.scrollTo(id: model.detailTab) }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in
             position.scrollTo(id: model.detailTab)
         }
         // A tab picked (a segment, a key): slide to its page.
@@ -421,15 +440,9 @@ private struct DetailPager<Conversation: View>: View {
                 withAnimation(.snappy(duration: 0.3)) { position.scrollTo(id: tab) }
             }
         }
-        // A page swiped to: that is the tab now. Only under a finger: turned, or with the list
-        // shown or put away, the pages change width and the pager lands on another page (or,
-        // made anew, on its first), which took the tab back to the conversation.
+        // A page swiped to: that is the tab now.
         .onChange(of: position.viewID(type: AppModel.DetailTab.self)) { _, tab in
-            if isTouched, let tab, tab != model.detailTab { model.detailTab = tab }
-        }
-        // A new width: back to the tab's page.
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { _ in
-            position.scrollTo(id: model.detailTab)
+            if let tab, tab != model.detailTab { model.detailTab = tab }
         }
         // Come to rest after a touch, the page showing is the tab, whatever was asked for: a
         // touch that stops a slide half way leaves the position naming the page it was sliding
@@ -437,17 +450,17 @@ private struct DetailPager<Conversation: View>: View {
         // before it goes to the tab asked for, which this then took back (a link to a PR's
         // files opened its conversation on a phone).
         .onScrollPhaseChange { old, phase, context in
-            isTouched = phase == .interacting || phase == .decelerating
-            let width = context.geometry.containerSize.width
-            guard phase == .idle, old != .idle, old != .animating, width > 0 else { return }
+            // A page's step: its width less the overlap.
+            let step = context.geometry.containerSize.width - sides
+            guard phase == .idle, old != .idle, old != .animating, step > 0 else { return }
             let tabs: [AppModel.DetailTab] = [.conversation, .commits]
-            let index = Int((context.geometry.contentOffset.x / width).rounded())
+            let index = Int((context.geometry.contentOffset.x / step).rounded())
             let tab = tabs[min(max(index, 0), tabs.count - 1)]
             if tab != model.detailTab { model.detailTab = tab }
         }
     }
 
-    private func page(_ tab: AppModel.DetailTab, @ViewBuilder _ content: () -> some View) -> some View {
+    private func page(_ tab: AppModel.DetailTab, sides: CGFloat, leading: CGFloat, @ViewBuilder _ content: () -> some View) -> some View {
         ZStack {
             if opened.contains(tab) { content() }
         }
@@ -459,10 +472,30 @@ private struct DetailPager<Conversation: View>: View {
         .frame(maxHeight: .infinity)
         .padding(.top, -bars.top)
         .padding(.bottom, -bars.bottom)
+        // The content, not the page: pages overlap by the sides.
+        .onScrollVisibilityChange(threshold: 0.02) { if $0 { opened.insert(tab) } }
+        .padding(.leading, leading)
+        .padding(.trailing, sides - leading)
         .containerRelativeFrame(.horizontal)
         .environment(scrolls[tab])
-        .onScrollVisibilityChange(threshold: 0.02) { if $0 { opened.insert(tab) } }
         .id(tab)
+    }
+}
+
+/// Snaps to the pages, which step by the pane's width: less than the scroll view's where it
+/// reaches under the list (`DetailPager.pager`). `.paging` steps by the scroll view's width, so
+/// there a drag back of a third of the way turned the page, and one forward needed three
+/// quarters. A swipe turns at most one page.
+private struct PageSteps: ScrollTargetBehavior {
+    let step: CGFloat
+    let count: Int
+
+    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
+        guard step > 0, count > 1 else { return }
+        let start = (context.originalTarget.rect.minX / step).rounded()
+        let page = (target.rect.minX / step).rounded()
+        let turned = min(max(page, start - 1, 0), start + 1, CGFloat(count - 1))
+        target.rect.origin.x = turned * step
     }
 }
 

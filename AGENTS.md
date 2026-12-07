@@ -465,6 +465,18 @@ are used off the main actor); no glass on content (cards, chips, rows).
   gives each page negative padding to the window's edges and `safeAreaPadding` back, and the
   header is an overlay. `scrollPosition(id:)` with a hand-made `Binding` scrolled one way only;
   it uses a `ScrollPosition` and two `onChange`s.
+- On an iPad on its side the split view runs the detail's column under the list, its width a
+  leading safe area, and a horizontal `ScrollView` there reaches under it too: the window wide,
+  that width a content inset, while `containerRelativeFrame` pages are the pane wide. `.paging`
+  steps by the scroll view's width (swipes settled back on the first page, turns lost the tab)
+  and `.viewAligned` didn't move at all. The detail's pager ignores the sides, overlaps its pages
+  by them and snaps by the pane's width (`PageSteps`). Measure such things in UIKit's numbers
+  (the `UIScrollView`'s frame, `adjustedContentInset`), not SwiftUI's frames.
+- Swipes and turns can be tried without the simulator panel: an XCUITest in a scratch Tuist
+  project drives the installed app by bundle id (`XCUIApplication(bundleIdentifier:)`,
+  `XCUIDevice.shared.orientation`), launched with the debug flags, and writes screenshots to a
+  host path. Give gestures in points from elements' frames: on a phone on its side the header
+  takes most of the height, and a swipe there is the system's back gesture.
 - The split view's edge swipe (the list out over the detail, iPad upright) gives way to any
   horizontal scroll view's pan under the finger once that pan begins, even one at its start with
   bounces off, or made to wait on an edge recognizer of our own. The detail's pager turns its pan
