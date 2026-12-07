@@ -469,8 +469,10 @@ are used off the main actor); no glass on content (cards, chips, rows).
   leading safe area, and a horizontal `ScrollView` there reaches under it too: the window wide,
   that width a content inset, while `containerRelativeFrame` pages are the pane wide. `.paging`
   steps by the scroll view's width (swipes settled back on the first page, turns lost the tab)
-  and `.viewAligned` didn't move at all. The detail's pager ignores the sides, overlaps its pages
-  by them and snaps by the pane's width (`PageSteps`). Measure such things in UIKit's numbers
+  and `.viewAligned` didn't move at all. The detail's pager ignores the sides and overlaps its
+  pages by them, and keeps the system's `.paging`: a `ScrollTargetBehavior` of our own snapping by
+  the pane's width was right but lost the system's feel (`.paging` sets up the scroll view through
+  inputs a custom behavior doesn't get), which the user rejected. Measure such things in UIKit's numbers
   (the `UIScrollView`'s frame, `adjustedContentInset`), not SwiftUI's frames.
 - Swipes and turns can be tried without the simulator panel: an XCUITest in a scratch Tuist
   project drives the installed app by bundle id (`XCUIApplication(bundleIdentifier:)`,

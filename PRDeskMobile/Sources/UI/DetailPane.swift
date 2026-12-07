@@ -395,17 +395,19 @@ private struct DetailPager<Conversation: View>: View {
         // column runs under it).
         GeometryReader { proxy in
             let insets = proxy.safeAreaInsets
-            pager(width: proxy.size.width + insets.leading + insets.trailing, sides: insets.leading + insets.trailing, leading: insets.leading)
+            pager(sides: insets.leading + insets.trailing, leading: insets.leading)
         }
     }
 
     /// The pages, each the scroll view's width (the window's) with its content clear of what
     /// lies over the sides, and overlapping by that much, so one page's content runs on from the
-    /// other's; a swipe turns them by the pane's width (`PageSteps`). Left to itself a scroll
-    /// view reaches under the sides and insets its content: pages as wide as the pane were
-    /// then paged by the window's width, and on an iPad on its side a swipe settled back on the
-    /// conversation, and so did a turn.
-    private func pager(width: CGFloat, sides: CGFloat, leading: CGFloat) -> some View {
+    /// other's. Left to itself a scroll view reaches under the sides and insets its content:
+    /// pages as wide as the pane were then paged by the window's width, and on an iPad on its
+    /// side a swipe settled back on the conversation, and so did a turn. The system's paging
+    /// still steps by the window's width: with two pages the second is the furthest the pages
+    /// go, so a swipe lands on it, but where the list is beside them a slow drag back turns
+    /// the page from a third of the way (a snapping of our own lost the system's feel).
+    private func pager(sides: CGFloat, leading: CGFloat) -> some View {
         ScrollView(.horizontal) {
             HStack(spacing: -sides) {
                 page(.conversation, sides: sides, leading: leading) { conversation }
@@ -415,7 +417,7 @@ private struct DetailPager<Conversation: View>: View {
             .scrollTargetLayout()
             .background(FirstPageEdgeYield())
         }
-        .scrollTargetBehavior(PageSteps(step: max(0, width - sides), count: 2))
+        .scrollTargetBehavior(.paging)
         .scrollPosition($position)
         .scrollIndicators(.hidden)
         .ignoresSafeArea(.container, edges: .horizontal)
@@ -479,23 +481,6 @@ private struct DetailPager<Conversation: View>: View {
         .containerRelativeFrame(.horizontal)
         .environment(scrolls[tab])
         .id(tab)
-    }
-}
-
-/// Snaps to the pages, which step by the pane's width: less than the scroll view's where it
-/// reaches under the list (`DetailPager.pager`). `.paging` steps by the scroll view's width, so
-/// there a drag back of a third of the way turned the page, and one forward needed three
-/// quarters. A swipe turns at most one page.
-private struct PageSteps: ScrollTargetBehavior {
-    let step: CGFloat
-    let count: Int
-
-    func updateTarget(_ target: inout ScrollTarget, context: TargetContext) {
-        guard step > 0, count > 1 else { return }
-        let start = (context.originalTarget.rect.minX / step).rounded()
-        let page = (target.rect.minX / step).rounded()
-        let turned = min(max(page, start - 1, 0), start + 1, CGFloat(count - 1))
-        target.rect.origin.x = turned * step
     }
 }
 
