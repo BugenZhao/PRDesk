@@ -558,18 +558,23 @@ const PRDesk = (() => {
   }
 
   /**
-   * The file's size: a test file's in gray, as is its name; one with tests inside it, without
-   * them (as the list's sizes), all of it in the tooltip.
+   * The file's size, all of it, each side in a color between the diff's red or green and gray by
+   * the share of production lines in it (`TestCode`): a test file's in gray, one without tests in
+   * full color. One with tests inside it says its production lines in the tooltip.
    */
   function fileStat(file) {
-    if (file.test) {
-      return `<span class="fstat test" title="A test file">+${file.additions} −${file.deletions}</span>`;
-    }
-    if (file.testLines) {
-      const title = `+${file.additions} −${file.deletions} with tests`;
-      return `<span class="fstat code" title="${title}"><span class="c-added">+${file.additions - file.testAdditions}</span><span class="c-removed">−${file.deletions - file.testDeletions}</span></span>`;
-    }
-    return `<span class="fstat c-added">+${file.additions}</span><span class="fstat c-removed">−${file.deletions}</span>`;
+    const testAdditions = file.test ? file.additions : file.testAdditions || 0;
+    const testDeletions = file.test ? file.deletions : file.testDeletions || 0;
+    // A side with no lines takes the file's share as a whole (a test file's "−0" is gray too).
+    const lines = file.additions + file.deletions, testLines = testAdditions + testDeletions;
+    const whole = lines ? ((lines - testLines) / lines) * 100 : 100;
+    const share = (all, tests) => Math.round(all ? ((all - tests) / all) * 100 : whole);
+    const tint = (color, percent) => `color: color-mix(in srgb, var(${color}) ${percent}%, var(--diff-gray))`;
+    const title = file.test ? "A test file"
+      : testAdditions + testDeletions ? `+${file.additions - testAdditions} −${file.deletions - testDeletions} without tests` : "";
+    return `<span class="fstat"${title ? ` title="${title}"` : ""}>`
+      + `<span style="${tint("--diff-added", share(file.additions, testAdditions))}">+${file.additions}</span>`
+      + `<span style="${tint("--diff-removed", share(file.deletions, testDeletions))}">−${file.deletions}</span></span>`;
   }
 
   function fileHead(file) {

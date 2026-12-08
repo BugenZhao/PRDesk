@@ -682,7 +682,7 @@ the iPad to read rather than work out again (§9, Badges).
     (shown on hover) offers all 8. Clicks take effect locally first and revert if the write fails
   - New content since the last view is highlighted, and the page scrolls to the first new item
 - **Commits**: the PR's changes, as one `WKWebView` page of files and their diffs, under a bar
-  saying what they are (the range, files, +/− without tests, all of it in the tooltip,
+  saying what they are (the range, files, +/− without tests, all of it in the tooltip; each file's header has all of its +/−, each side in a color between the red or green and gray by its share of production lines, a test file's gray, and its test lines are marked at the edge of their numbers;
   how many are viewed; the diff's options behind
   a button at its end), and the PR's latest 100 commits, newest first, folded away under the bar
   (a chevron with the commit count at its start shows or hides them, remembered). Each row: the commit's CI as a dot, the author's avatar, the short
