@@ -559,14 +559,14 @@ const PRDesk = (() => {
 
   /**
    * The file's size: a test file's in gray, as is its name; one with tests inside it, without
-   * them and in italic (as the list's sizes), all of it in the tooltip.
+   * them (as the list's sizes), all of it in the tooltip.
    */
   function fileStat(file) {
     if (file.test) {
       return `<span class="fstat test" title="A test file">+${file.additions} −${file.deletions}</span>`;
     }
     if (file.testLines) {
-      const title = `Without tests (marked at the edge of their lines). +${file.additions} −${file.deletions} in all.`;
+      const title = `+${file.additions} −${file.deletions} with tests`;
       return `<span class="fstat code" title="${title}"><span class="c-green">+${file.additions - file.testAdditions}</span><span class="c-red">−${file.deletions - file.testDeletions}</span></span>`;
     }
     return `<span class="fstat c-green">+${file.additions}</span><span class="fstat c-red">−${file.deletions}</span>`;

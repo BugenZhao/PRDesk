@@ -308,15 +308,10 @@ struct CommitsView: View {
                     .padding(.leading, 4)
                 let additions = loaded.files.reduce(0) { $0 + $1.additions }
                 let deletions = loaded.files.reduce(0) { $0 + $1.deletions }
-                // Without tests, in italic, as the list's sizes, and all of it after.
-                let excludesTests = loaded.testAdditions + loaded.testDeletions > 0
-                Group {
-                    Text("+\(additions - loaded.testAdditions)").foregroundStyle(.green)
-                    Text("−\(deletions - loaded.testDeletions)").foregroundStyle(.red)
-                }
-                .italic(excludesTests)
-                .help(excludesTests ? "Without tests: test files, and in Rust the code under #[cfg(test)] or #[test]" : "")
-                if excludesTests {
+                // Without tests, as the list's sizes, and all of it after.
+                Text("+\(additions - loaded.testAdditions)").foregroundStyle(.green)
+                Text("−\(deletions - loaded.testDeletions)").foregroundStyle(.red)
+                if loaded.testAdditions + loaded.testDeletions > 0 {
                     Text("of +\(additions) −\(deletions)").foregroundStyle(.secondaryText)
                 }
                 if range == .all, let viewed = model.viewedFiles[item.id] {

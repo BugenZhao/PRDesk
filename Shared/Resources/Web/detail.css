@@ -257,7 +257,7 @@ html[data-platform="phone"] .fhead > :is(.vbox, .file-more)::after { content: ""
 /* Tests (`TestCode`). A test file is gray in its header; in another file, its test lines are
    marked at the edge of their numbers, which stay put when unwrapped lines scroll. */
 .file.test .fname, .file.test .fname > .dir, .fstat.test { color: var(--tertiary); }
-.fstat.code { font-style: italic; display: inline-flex; gap: 6px; }
+.fstat.code { display: inline-flex; gap: 6px; }
 .l.t > .n:nth-child(2) { box-shadow: inset -2px 0 var(--tertiary); }
 .l.h { display: block; color: var(--secondary); background: rgba(56, 139, 253, .09); padding: 2px 8px; -webkit-user-select: none; user-select: none; white-space: pre-wrap; }
 

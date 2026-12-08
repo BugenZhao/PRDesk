@@ -187,13 +187,12 @@ enum ItemColumn: String, CaseIterable {
             // Deletions right-aligned in a slot as wide as "−888", additions just before them, so
             // the minus signs of sizes up to three digits line up down the list (the iPad's and
             // iPhone's rows do the same). In deeper shades than the green and red of Review and CI.
-            // Italic once the tests are taken off (all of it in the tooltip).
-            let font = size.excludesTests ? CellFont.digitsItalic : CellFont.digits
+            // Without tests once they are counted (all of it in the tooltip).
             let removed = "−\(size.deletions)"
-            let slot = size.deletions < 1000 ? Self.deletionSlot : ceil(removed.size(withAttributes: [.font: font]).width)
+            let slot = size.deletions < 1000 ? Self.deletionSlot : ceil(removed.size(withAttributes: [.font: CellFont.digits]).width)
             return [
-                .text("+\(size.additions)", color: .diffAdded, font: font),
-                .slot(.text(removed, color: .diffRemoved, font: font), width: slot, trailing: true),
+                .text("+\(size.additions)", color: .diffAdded, font: CellFont.digits),
+                .slot(.text(removed, color: .diffRemoved, font: CellFont.digits), width: slot, trailing: true),
             ]
 
         case .age:

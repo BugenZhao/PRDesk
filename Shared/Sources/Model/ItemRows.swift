@@ -55,11 +55,10 @@ struct ItemRow: Hashable, Sendable {
         /// All the lines, when tests were taken off.
         var total: (additions: Int, deletions: Int)?
 
-        var excludesTests: Bool { total != nil }
         var lines: Int { additions + deletions }
-        /// "+345 −13 in all, 246 of them tests": the cell's tooltip.
+        /// "+345 −13 with tests": the cell's tooltip.
         var help: String? {
-            total.map { "Without tests. +\($0.additions) −\($0.deletions) in all, with \($0.additions - additions + $0.deletions - deletions) lines of tests." }
+            total.map { "+\($0.additions) −\($0.deletions) with tests" }
         }
     }
 

@@ -462,8 +462,8 @@ struct ItemRowView: View {
     }
 
     /// Deletions right-aligned in a slot as wide as "−888", additions just before them, so the
-    /// minus signs of sizes up to three digits line up down the list, as on the Mac. Italic once the
-    /// tests are taken off.
+    /// minus signs of sizes up to three digits line up down the list, as on the Mac. Without tests
+    /// once they are counted.
     @ViewBuilder private var size: some View {
         if let size = row.size {
             HStack(spacing: 5) {
@@ -474,7 +474,6 @@ struct ItemRowView: View {
                 }
             }
             .font(.caption.monospacedDigit())
-            .italic(size.excludesTests)
             .lineLimit(1)
         }
     }
