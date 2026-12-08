@@ -225,8 +225,15 @@ struct ItemCard: View {
         if item.isOpen, item.mergeable == "CONFLICTING" {
             parts.append(Text("conflicts").foregroundStyle(.orange))
         }
-        if let additions = item.additions, let deletions = item.deletions {
-            parts.append(Text("\(Text(verbatim: "+\(additions)").foregroundStyle(Color.diffAdded)) \(Text(verbatim: "−\(deletions)").foregroundStyle(Color.diffRemoved))"))
+        // As the list's size, with all of it after where tests were taken off (the Mac's list has
+        // that in its tooltip; a held row's card is where a touch finds it).
+        if let size = row.size {
+            let lines = Text("\(Text(verbatim: "+\(size.additions)").foregroundStyle(Color.diffAdded)) \(Text(verbatim: "−\(size.deletions)").foregroundStyle(Color.diffRemoved))")
+            if let total = size.total {
+                parts.append(Text("\(lines) \(Text(verbatim: "(+\(total.additions) −\(total.deletions) with tests)").foregroundStyle(.secondaryText))"))
+            } else {
+                parts.append(lines)
+            }
         }
         guard let first = parts.first else { return nil }
         let text = parts.dropFirst().reduce(first) { Text("\($0) · \($1)") }
