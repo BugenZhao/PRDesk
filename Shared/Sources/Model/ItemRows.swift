@@ -40,9 +40,8 @@ struct ItemRow: Hashable, Sendable {
     /// What the Size column shows: the production lines once the tests are counted, else all.
     var size: Size? {
         guard let additions = item.additions, let deletions = item.deletions else { return nil }
-        guard let tests = testLines, tests.additions + tests.deletions > 0 else {
-            return Size(additions: additions, deletions: deletions)
-        }
+        guard let tests = testLines else { return Size(additions: additions, deletions: deletions, isCounted: false) }
+        guard tests.additions + tests.deletions > 0 else { return Size(additions: additions, deletions: deletions) }
         return Size(
             additions: max(0, additions - tests.additions), deletions: max(0, deletions - tests.deletions),
             total: (additions, deletions)
@@ -54,11 +53,15 @@ struct ItemRow: Hashable, Sendable {
         var deletions: Int
         /// All the lines, when tests were taken off.
         var total: (additions: Int, deletions: Int)?
+        /// The tests are counted (none, or taken off): the lines are production's. Otherwise they
+        /// are all of them, shown in grays (`Color.rawAdded`, `rawRemoved`).
+        var isCounted = true
 
         var lines: Int { additions + deletions }
         /// "+345 −13 with tests": the cell's tooltip.
         var help: String? {
-            total.map { "+\($0.additions) −\($0.deletions) with tests" }
+            if !isCounted { return "Tests not counted" }
+            return total.map { "+\($0.additions) −\($0.deletions) with tests" }
         }
     }
 

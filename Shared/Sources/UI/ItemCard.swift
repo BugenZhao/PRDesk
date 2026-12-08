@@ -228,7 +228,7 @@ struct ItemCard: View {
         // As the list's size, with all of it after where tests were taken off (the Mac's list has
         // that in its tooltip; a held row's card is where a touch finds it).
         if let size = row.size {
-            let lines = Text("\(Text(verbatim: "+\(size.additions)").foregroundStyle(Color.diffAdded)) \(Text(verbatim: "−\(size.deletions)").foregroundStyle(Color.diffRemoved))")
+            let lines = Text("\(Text(verbatim: "+\(size.additions)").foregroundStyle(size.isCounted ? Color.diffAdded : .rawAdded)) \(Text(verbatim: "−\(size.deletions)").foregroundStyle(size.isCounted ? Color.diffRemoved : .rawRemoved))")
             if let total = size.total {
                 parts.append(Text("\(lines) \(Text(verbatim: "(+\(total.additions) −\(total.deletions) with tests)").foregroundStyle(.secondaryText))"))
             } else {

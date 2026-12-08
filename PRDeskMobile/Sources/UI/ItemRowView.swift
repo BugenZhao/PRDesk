@@ -463,13 +463,13 @@ struct ItemRowView: View {
 
     /// Deletions right-aligned in a slot as wide as "−888", additions just before them, so the
     /// minus signs of sizes up to three digits line up down the list, as on the Mac. Without tests
-    /// once they are counted.
+    /// once they are counted; in grays touched with red and green until then.
     @ViewBuilder private var size: some View {
         if let size = row.size {
             HStack(spacing: 5) {
-                Text(verbatim: "+\(size.additions)").foregroundStyle(Color.diffAdded)
+                Text(verbatim: "+\(size.additions)").foregroundStyle(size.isCounted ? Color.diffAdded : .rawAdded)
                 AtLeastAsWide {
-                    Text(verbatim: "−\(size.deletions)").foregroundStyle(Color.diffRemoved)
+                    Text(verbatim: "−\(size.deletions)").foregroundStyle(size.isCounted ? Color.diffRemoved : .rawRemoved)
                     Text("−888").hidden()
                 }
             }

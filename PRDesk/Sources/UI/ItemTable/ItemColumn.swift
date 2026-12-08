@@ -190,9 +190,10 @@ enum ItemColumn: String, CaseIterable {
             // Without tests once they are counted (all of it in the tooltip).
             let removed = "−\(size.deletions)"
             let slot = size.deletions < 1000 ? Self.deletionSlot : ceil(removed.size(withAttributes: [.font: CellFont.digits]).width)
+            // Grays touched with red and green where the tests aren't counted.
             return [
-                .text("+\(size.additions)", color: .diffAdded, font: CellFont.digits),
-                .slot(.text(removed, color: .diffRemoved, font: CellFont.digits), width: slot, trailing: true),
+                .text("+\(size.additions)", color: size.isCounted ? .diffAdded : .rawAdded, font: CellFont.digits),
+                .slot(.text(removed, color: size.isCounted ? .diffRemoved : .rawRemoved, font: CellFont.digits), width: slot, trailing: true),
             ]
 
         case .age:

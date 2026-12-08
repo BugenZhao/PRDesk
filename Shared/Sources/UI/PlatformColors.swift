@@ -86,6 +86,10 @@ extension ShapeStyle where Self == AnyShapeStyle {
 extension PlatformColor {
     static let diffAdded = adaptive(light: (0.10, 0.50, 0.22), dark: (0.18, 0.63, 0.26))
     static let diffRemoved = adaptive(light: (0.81, 0.13, 0.18), dark: (0.85, 0.21, 0.20))
+    /// A size whose tests aren't counted (all of its lines): the secondary gray, made opaque (50%
+    /// black on white, 60% white on black) and mixed with a fifth of the diff colors.
+    static let rawAdded = adaptive(light: (0.42, 0.50, 0.444), dark: (0.516, 0.606, 0.532))
+    static let rawRemoved = adaptive(light: (0.562, 0.426, 0.436), dark: (0.65, 0.522, 0.52))
 
     private static func adaptive(light: (CGFloat, CGFloat, CGFloat), dark: (CGFloat, CGFloat, CGFloat)) -> PlatformColor {
         #if os(macOS)
@@ -105,4 +109,6 @@ extension PlatformColor {
 extension Color {
     static let diffAdded = Color(PlatformColor.diffAdded)
     static let diffRemoved = Color(PlatformColor.diffRemoved)
+    static let rawAdded = Color(PlatformColor.rawAdded)
+    static let rawRemoved = Color(PlatformColor.rawRemoved)
 }
