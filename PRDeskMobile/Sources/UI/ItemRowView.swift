@@ -463,19 +463,29 @@ struct ItemRowView: View {
 
     /// Deletions right-aligned in a slot as wide as "−888", additions just before them, so the
     /// minus signs of sizes up to three digits line up down the list, as on the Mac. Without tests
-    /// once they are counted; in grays touched with red and green until then.
+    /// once they are counted; in grays touched with red and green until then. A size that changes in
+    /// place (its tests just counted, a push) rolls to its new numbers.
     @ViewBuilder private var size: some View {
         if let size = row.size {
             HStack(spacing: 5) {
                 Text(verbatim: "+\(size.additions)").foregroundStyle(size.isCounted ? Color.diffAdded : .rawAdded)
+                    .contentTransition(.numericText(value: Double(size.additions)))
                 AtLeastAsWide {
                     Text(verbatim: "−\(size.deletions)").foregroundStyle(size.isCounted ? Color.diffRemoved : .rawRemoved)
+                        .contentTransition(.numericText(value: Double(size.deletions)))
                     Text("−888").hidden()
                 }
             }
             .font(.caption.monospacedDigit())
             .lineLimit(1)
+            .animation(.snappy, value: SizeKey(size))
         }
+    }
+
+    /// What of a size changes its look: its numbers and whether its tests are counted.
+    private struct SizeKey: Equatable {
+        let additions: Int, deletions: Int, isCounted: Bool
+        init(_ size: ItemRow.Size) { (additions, deletions, isCounted) = (size.additions, size.deletions, size.isCounted) }
     }
 
     /// The row's one time: when the item was last updated, or how long ago it was opened while
