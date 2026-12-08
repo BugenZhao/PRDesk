@@ -140,7 +140,9 @@ html[data-platform="phone"] .reactions > .icon-link::after { content: ""; positi
   background: var(--card); border: 0.5px solid var(--separator); border-radius: 8px; padding: 10px;
 }
 .card.new { border: 1.5px solid var(--accent); padding: 9px; }
+/* Held at the top while a long comment scrolls by, as a file's header is (below the bars on iOS). */
 .card .head {
+  position: sticky; top: var(--bars, 0px); z-index: 2; background: var(--card);
   display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap;
   -webkit-user-select: none; user-select: none; cursor: default;
 }
