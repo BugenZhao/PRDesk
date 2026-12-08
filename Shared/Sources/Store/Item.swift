@@ -95,7 +95,7 @@ struct Item: Codable, Hashable, Identifiable, Sendable {
     var commitOids: [String]? = nil
     var commitsHead: String? = nil
     /// The authors' logins of the same commits, for a PR adopted by the parity agent, whose
-    /// promote pushes commits by the viewer onto it (`Parity.Adoption.isPromoted`).
+    /// promote pushes commits by the viewer onto it (`Parity.Adoption.isPushed`).
     var commitAuthors: [String]? = nil
     var kind: Kind
     var title: String

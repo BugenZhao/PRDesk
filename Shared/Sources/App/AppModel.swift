@@ -717,7 +717,7 @@ final class AppModel {
         var state: ItemState
         var viewer: String?
         var baseline: Date?
-        var adoptedSince: Date?
+        var adopted: ItemInsight.Adopted?
     }
 
     /// Insights by item, reused while what they are worked out from stays the same: every
@@ -725,11 +725,12 @@ final class AppModel {
     @ObservationIgnored private var insights: [Item.ID: (inputs: InsightInputs, insight: ItemInsight)] = [:]
 
     private func insight(for item: Item, state: ItemState) -> ItemInsight {
-        let adoption = adoptions.byUpstream[item.id]
-        let adoptedSince = adoption?.isPromoted == true ? adoption?.since : nil
-        let inputs = InsightInputs(item: item, state: state, viewer: viewer, baseline: snapshot.baseline, adoptedSince: adoptedSince)
+        let adopted = adoptions.byUpstream[item.id].flatMap { adoption in
+            adoption.isPromoted ? ItemInsight.Adopted(since: adoption.since, isPushed: adoption.isPushed) : nil
+        }
+        let inputs = InsightInputs(item: item, state: state, viewer: viewer, baseline: snapshot.baseline, adopted: adopted)
         if let cached = insights[item.id], cached.inputs == inputs { return cached.insight }
-        let insight = ItemInsight(item: item, state: state, viewer: viewer, baseline: snapshot.baseline, adoptedSince: adoptedSince)
+        let insight = ItemInsight(item: item, state: state, viewer: viewer, baseline: snapshot.baseline, adopted: adopted)
         insights[item.id] = (inputs, insight)
         return insight
     }

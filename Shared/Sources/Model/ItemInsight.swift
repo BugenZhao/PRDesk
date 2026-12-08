@@ -90,15 +90,25 @@ struct ItemInsight: Hashable, Sendable {
     /// The viewer's latest opinionated review approves the PR.
     var isApprovedByMe: Bool
     var reviewMark: ReviewMark
-    /// Someone else's PR the parity agent adopted and promoted: the viewer's commits are on it, so
-    /// Turn is the author's (SPEC §3.2), and a review request is no longer the point.
+    /// Someone else's PR the parity agent adopted and promoted by pushing its fixes: the viewer's
+    /// commits are on it, so Turn is the author's (SPEC §3.2), and a review request is no longer the
+    /// point.
     var isCoAuthor: Bool
-    /// On such a PR, the viewer has yet to post the comment the agent drafted.
+    /// On a PR the parity agent adopted and promoted, the viewer has yet to post the comment the
+    /// agent drafted.
     var awaitsDraftedComment: Bool
 
-    /// `adoptedSince`: for an upstream PR the parity agent adopted and promoted, the time from which
-    /// the viewer's comments count as posting the drafted one (`Parity.Adoption.since`).
-    init(item: Item, state: ItemState?, viewer: String?, baseline: Date?, adoptedSince: Date? = nil) {
+    /// An upstream PR the parity agent adopted and promoted (`Parity.Adoption`).
+    struct Adopted: Equatable, Sendable {
+        /// From when the viewer's comments count as posting the drafted one (`Parity.Adoption.since`).
+        var since: Date
+        /// The promote pushed the viewer's commits onto it; otherwise it had nothing to push and
+        /// left the PR for the viewer to approve (`Parity.Adoption.isHandedOver`).
+        var isPushed: Bool
+    }
+
+    /// `adopted`: for an upstream PR the parity agent adopted and promoted, how.
+    init(item: Item, state: ItemState?, viewer: String?, baseline: Date?, adopted: Adopted? = nil) {
         let isMe = { (login: String?) in sameLogin(login, viewer) }
         // On a staging PR the parity agent is the other side of the conversation, not noise.
         let people = item.events.filter { event in
@@ -149,8 +159,8 @@ struct ItemInsight: Hashable, Sendable {
             !isMe(event.actor) && isAuthor(event.actor) && event.kind != .mentioned ? Self.describe(event, who: nil) : nil
         }
 
-        isCoAuthor = adoptedSince != nil
-        awaitsDraftedComment = adoptedSince.map { since in
+        isCoAuthor = adopted?.isPushed == true
+        awaitsDraftedComment = adopted.map(\.since).map { since in
             let talk: Set<Item.Event.Kind> = [.comment, .approved, .changesRequested, .reviewed]
             let posted = human.contains { isMe($0.actor) && talk.contains($0.kind) && $0.at > since }
                 || (myReview?.submittedAt).map { $0 > since } == true
@@ -164,6 +174,9 @@ struct ItemInsight: Hashable, Sendable {
         } else if item.isParityStaging {
             Self.parityTurn(item: item, human: human, myLast: myLast, isMe: isMe, approved: isApprovedByMe)
         } else if awaitsDraftedComment {
+            .me
+        } else if let adopted, !adopted.isPushed, (myReview?.submittedAt).map({ $0 > adopted.since }) != true {
+            // Handed over for the viewer to approve: theirs until they review it.
             .me
         } else {
             Self.turn(item: item, human: human, myLast: myLast, isMe: isMe, requested: isReviewRequestedFromMe, isCoAuthor: isCoAuthor)

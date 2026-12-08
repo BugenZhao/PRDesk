@@ -140,7 +140,7 @@ enum ItemQuery {
     """
 
     /// The commits of PRs that may be stacked by commits (`Stacks.commitParents`), or that the
-    /// parity agent adopted (`Parity.Adoption.isPromoted`).
+    /// parity agent adopted (`Parity.Adoption.isPushed`).
     static let commits = """
     query($ids: [ID!]!) {
       nodes(ids: $ids) {

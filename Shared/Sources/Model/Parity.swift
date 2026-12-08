@@ -157,27 +157,41 @@ enum Parity {
 
     /// A staging PR that adopts someone else's upstream PR (the runbook's §8b): built from that PR's
     /// head, reviewed on the fork, and promoted by pushing the fixes onto the author's branch under
-    /// the viewer's name, rather than by opening a PR of the viewer's own.
+    /// the viewer's name, rather than by opening a PR of the viewer's own; or, with no fixes to push,
+    /// by leaving the PR to the viewer's approval.
     struct Adoption: Hashable, Sendable {
         var staging: Item
         /// The adopted PR, when it is stored (`label:rust` brings in all of them).
         var upstream: Item?
         /// The fixes are on the upstream PR: it carries a commit by the viewer (who never commits to
         /// someone else's PR otherwise) and isn't closed unmerged.
-        var isPromoted: Bool
+        var isPushed: Bool
         /// The viewer approved the staging PR (it waits to be promoted).
         var isApproved: Bool
         /// The viewer's comments on the upstream PR from this on count as posting the comment the
         /// agent drafted: since the staging PR was opened, or the viewer approved it.
         var since: Date
 
-        /// Under way: the staging PR is open, or the fixes are already on the PR. A staging PR
-        /// closed before the promote leaves the PR to its author.
+        /// Promoted with nothing to push (the runbook's §8b step 9): the agent's only commit was a
+        /// clean merge of `main`, so the promote closed the approved staging PR and left the PR as
+        /// it is, for the viewer to approve upstream. Every promote closes the staging PR, and the
+        /// viewer closes only one not yet approved, so an approved, closed staging PR has been
+        /// promoted; it counts while the adopted PR isn't closed unmerged.
+        var isHandedOver: Bool {
+            !isPushed && isApproved && !staging.isOpen && upstream.map { $0.state != .closed } == true
+        }
+
+        /// The promote is done, pushed or not: the work is on the upstream PR now.
+        var isPromoted: Bool { isPushed || isHandedOver }
+
+        /// Under way: the staging PR is open, or the adoption was promoted. A staging PR closed
+        /// before the promote leaves the PR to its author.
         var isActive: Bool { isPromoted || staging.isOpen }
 
         /// Where the adoption stands, for a tooltip.
         var stage: String {
-            if isPromoted { return "promoted" }
+            if isPushed { return "promoted" }
+            if isHandedOver { return "promoted with nothing to push, for you to approve" }
             if !staging.isOpen { return "closed" }
             if staging.isDraft { return "parked" }
             return isApproved ? "approved, waiting to be promoted" : "in review"
@@ -232,12 +246,12 @@ enum Parity {
         var result = Adoptions()
         for staging in staged {
             let upstream = adoptedNumber(staging.headRef).flatMap { upstreamByNumber[$0] }
-            let promoted = upstream.map { upstream in
+            let pushed = upstream.map { upstream in
                 upstream.state != .closed && (upstream.commitAuthors ?? []).contains { sameLogin($0, viewer) }
             } ?? false
             let approval = viewer.flatMap(staging.review(by:)).flatMap { $0.state == "APPROVED" ? $0.submittedAt : nil }
             let adoption = Adoption(
-                staging: staging, upstream: upstream, isPromoted: promoted, isApproved: approval != nil,
+                staging: staging, upstream: upstream, isPushed: pushed, isApproved: approval != nil,
                 since: max(staging.createdAt, approval ?? .distantPast)
             )
             result.byStaging[staging.id] = adoption
