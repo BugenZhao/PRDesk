@@ -396,25 +396,30 @@ const PRDesk = (() => {
     return language && window.hljs && hljs.getLanguage(language) ? language : null;
   }
 
-  /** Unified-diff patch → lines with old/new numbers. */
-  function parsePatch(patch) {
+  /**
+   * Unified-diff patch → lines with old/new numbers; `tests` are the patch's lines that are test
+   * code, as `[start, end)` pairs of indexes into it.
+   */
+  function parsePatch(patch, tests) {
     const lines = [];
-    let old = 0, now = 0;
-    for (const raw of patch.split("\n")) {
+    let old = 0, now = 0, range = 0;
+    patch.split("\n").forEach((raw, index) => {
+      while (tests && range < tests.length && tests[range][1] <= index) range++;
+      const test = !!tests && range < tests.length && tests[range][0] <= index;
       if (raw.startsWith("@@")) {
         const match = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(raw);
         if (match) { old = Number(match[1]); now = Number(match[2]); }
         lines.push({ kind: "h", text: raw });
       } else if (raw.startsWith("+")) {
-        lines.push({ kind: "a", text: raw.slice(1), now: now++ });
+        lines.push({ kind: "a", text: raw.slice(1), now: now++, test });
       } else if (raw.startsWith("-")) {
-        lines.push({ kind: "d", text: raw.slice(1), old: old++ });
+        lines.push({ kind: "d", text: raw.slice(1), old: old++, test });
       } else if (raw.startsWith("\\")) {
         // "\ No newline at end of file"
       } else {
-        lines.push({ kind: "x", text: raw.slice(1), old: old++, now: now++ });
+        lines.push({ kind: "x", text: raw.slice(1), old: old++, now: now++, test });
       }
-    }
+    });
     return lines;
   }
 
@@ -503,7 +508,7 @@ const PRDesk = (() => {
       diff.innerHTML = '<div class="no-diff">No textual diff (binary or too large).</div>';
       return;
     }
-    const lines = parsePatch(file.patch);
+    const lines = parsePatch(file.patch, file.testLines);
     const code = highlightLines(lines, languageFor(file.name));
     const width = String(lines.reduce((max, line) => Math.max(max, line.old || 0, line.now || 0), 0)).length;
     diff.style.setProperty("--nw", `${Math.max(2, width)}ch`);
@@ -519,7 +524,7 @@ const PRDesk = (() => {
         } else {
           const { html, indent } = hangingIndent(code[i], line.text);
           const style = indent ? ` style="--i: ${indent}ch"` : "";
-          parts.push(`<div class="l ${line.kind}"><span class="n" data-n="${line.old ?? ""}"></span><span class="n" data-n="${line.now ?? ""}"></span><span class="c"${style}>${html}</span></div>`);
+          parts.push(`<div class="l ${line.kind}${line.test ? " t" : ""}"><span class="n" data-n="${line.old ?? ""}"></span><span class="n" data-n="${line.now ?? ""}"></span><span class="c"${style}>${html}</span></div>`);
         }
       }
       parts.push("</div>");
@@ -559,7 +564,9 @@ const PRDesk = (() => {
     const from = file.previous ? `<span class="dir">${escapeHTML(file.previous)} → </span>` : "";
     return `<i class="sym chev s-chevron-right"></i><i class="sym ${file.symbol}"></i>`
       + `<span class="fname" title="${escapeHTML(file.previous ? `${file.previous} → ${file.name}` : file.name)}">${from}<span class="dir">${escapeHTML(dir)}</span><span class="base">${escapeHTML(base)}</span></span>`
+      + (file.test ? `<span class="chip ftest" title="A test file">Test</span>` : "")
       + `<span class="spacer"></span>`
+      + (file.testLines ? `<span class="chip ftest" title="Lines of tests in this file (marked at their edge)">Tests +${file.testAdditions} −${file.testDeletions}</span>` : "")
       + `<span class="fstat c-green">+${file.additions}</span><span class="fstat c-red">−${file.deletions}</span>`
       + `<span class="vbox"><i class="sym s-square"></i><i class="sym s-checkmark-square-fill"></i></span>`
       + (file.url ? `<a class="icon-link head-act" href="${escapeHTML(file.url)}" title="Open on GitHub"><i class="sym s-arrow-up-right"></i></a>` : "")

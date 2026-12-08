@@ -27,6 +27,9 @@ struct CommitsView: View {
         var range: CommitRange
         var files: [PullFile]
         var payload: String
+        /// The lines of tests among them (`TestCode`).
+        var testAdditions: Int
+        var testDeletions: Int
     }
 
     /// Small diffs (a commit or two) start with their files expanded.
@@ -305,6 +308,11 @@ struct CommitsView: View {
                     .padding(.leading, 4)
                 Text("+\(loaded.files.reduce(0) { $0 + $1.additions })").foregroundStyle(.green)
                 Text("−\(loaded.files.reduce(0) { $0 + $1.deletions })").foregroundStyle(.red)
+                if loaded.testAdditions + loaded.testDeletions > 0 {
+                    Text("(tests +\(loaded.testAdditions) −\(loaded.testDeletions))")
+                        .foregroundStyle(.secondaryText)
+                        .help("Lines of tests among these: test files, and in Rust the code under #[cfg(test)] or #[test]")
+                }
                 if range == .all, let viewed = model.viewedFiles[item.id] {
                     let count = loaded.files.count { viewed[$0.filename] == .viewed }
                     Text("\(count) / \(loaded.files.count) viewed")
@@ -373,12 +381,15 @@ struct CommitsView: View {
             case let .commit(sha): "\(item.url)/commits/\(sha)"
             case let .compare(base, head): "\(item.url)/files/\(base)..\(head)"
             }
-            let payload = await FilesDocument.payload(
+            let rendered = await FilesDocument.payload(
                 files, key: "\(item.id)#\(range.key)", pullURL: item.url, filesURL: filesURL,
                 expanded: range != .all && isSmall ? true : nil
             )
             guard !Task.isCancelled else { return }
-            loaded = Loaded(range: range, files: files, payload: payload)
+            loaded = Loaded(
+                range: range, files: files, payload: rendered.payload,
+                testAdditions: rendered.testAdditions, testDeletions: rendered.testDeletions
+            )
         } catch {
             guard !Task.isCancelled else { return }
             self.error = error.localizedDescription

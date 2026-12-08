@@ -21,6 +21,19 @@ enum FilesDocument {
         var deletions: Int
         var patch: String?
         var url: String
+        /// The whole file is a test (`TestCode`).
+        var test: Bool?
+        /// Otherwise, its test lines: counts, and the patch's lines as `[start, end)` pairs.
+        var testAdditions: Int?
+        var testDeletions: Int?
+        var testLines: [[Int]]?
+    }
+
+    /// The page's JSON, with what of the change is tests.
+    struct Rendered: Sendable {
+        var payload: String
+        var testAdditions = 0
+        var testDeletions = 0
     }
 
     /// JSON for `PRDesk.renderFiles`; built off the main thread, as patches can run to megabytes.
@@ -28,16 +41,25 @@ enum FilesDocument {
     ///   - filesURL: the GitHub page the files link to; the PR's Files changed by default.
     ///   - expanded: whether files start expanded.
     @concurrent
-    static func payload(_ files: [PullFile], key: String, pullURL: String, filesURL: String? = nil, expanded: Bool? = nil) async -> String {
+    static func payload(_ files: [PullFile], key: String, pullURL: String, filesURL: String? = nil, expanded: Bool? = nil) async -> Rendered {
         let filesURL = filesURL ?? "\(pullURL)/files"
+        var rendered = Rendered(payload: "{}")
         let document = Document(key: key, url: pullURL, files: files.map { file in
-            File(
+            let split = TestCode.split(file)
+            rendered.testAdditions += split.additions
+            rendered.testDeletions += split.deletions
+            let inline = !split.isTestFile && !split.lines.isEmpty
+            return File(
                 name: file.filename, previous: file.previousFilename, symbol: symbol(for: file.status),
                 additions: file.additions, deletions: file.deletions, patch: file.patch,
-                url: "\(filesURL)#diff-\(anchor(file.filename))"
+                url: "\(filesURL)#diff-\(anchor(file.filename))",
+                test: split.isTestFile ? true : nil,
+                testAdditions: inline ? split.additions : nil, testDeletions: inline ? split.deletions : nil,
+                testLines: inline ? split.lines.map { [$0.lowerBound, min($0.upperBound, Int(Int32.max))] } : nil
             )
         }, expanded: expanded)
-        return (try? String(decoding: JSONEncoder().encode(document), as: UTF8.self)) ?? "{}"
+        rendered.payload = (try? String(decoding: JSONEncoder().encode(document), as: UTF8.self)) ?? "{}"
+        return rendered
     }
 
     /// GitHub's anchor for a file in a PR's diff: the SHA-256 of its path.
