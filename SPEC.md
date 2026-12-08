@@ -43,8 +43,8 @@ implementation that doesn't consult the source of any existing tool. Two apps: t
   `(involves:@me OR review-requested:@me OR reviewed-by:@me OR label:rust) updated:>=<last sync>`,
   20 per page (the first sync uses 50 per page, split into time windows fetched in parallel); ⌘R
   syncs now
-- **Detail**: after each sync, details for items in Desk, Good, Triage, Inbox, Pinned and
-  Recently viewed are prefetched in the background, only where the cache is missing or older than
+- **Detail**: after each sync, details for items in Desk, Good, Inbox, Pinned and Recently
+  viewed (not Triage, which runs to hundreds) are prefetched in the background, only where the cache is missing or older than
   the item, 2 at a time. Selecting an item shows the cache first and fetches live when the cache is
   older than the item or more than 2 minutes old. One detail fetch is parallel GraphQL
   queries: one for the body and timeline, and for a PR one for its checks and one for its latest 100
@@ -446,7 +446,7 @@ well
 | Review | A bare ✓ + total approvals (including mine): on others' PRs, green when I've approved, gray when only others have; on my own PRs (which I can't approve), green when reviewDecision = APPROVED (approvals meet the merge requirement, the same condition as the Good group), gray otherwise; a red ✗ follows when I've requested changes. Built like the CI column: a small mark + a number, in fixed positions. Where no review is at all, a gray ⏳ says someone the viewer handed the PR to (Request Review, §4) is asked and hasn't reviewed yet. Where no review GitHub counts is there, a colleague's that it doesn't shows as an outlined 👍 / 👎 (gray; 👎 red on my own PR): someone who can't push to the repository (GitHub leaves their reviews out of `latestOpinionatedReviews` and the review decision) with Inferact's full badge — an Inferact engineer who isn't a committer. The tooltip and the item's card name them |
 | Turn | `review` (my review requested and not done) / `me` / `them` / empty (closed) |
 | CI | A colored dot: green passed / red failed / yellow running / gray cancelled; solid with the `ready` label, hollow without; failed / running counts in the tooltip |
-| Size | `+add` on the left, `−del` on the right, in colors a shade darker than the system green / red (GitHub's diff colors), distinct from Review / CI (empty for issues); fits at least `+8888 −8888` |
+| Size | `+add` on the left, `−del` on the right, in colors a shade darker than the system green / red (GitHub's diff colors), distinct from Review / CI (empty for issues); fits at least `+8888 −8888`. Once a PR's tests are counted at its head, its production lines, in italic, all of it in the tooltip. Tests are only what is surely one by vllm's layout (`TestCode`): `tests/`, `test_*.py`, `conftest.py`, `fixtures/`, under `rust/` `tests/` and `tests.rs`, `*_tests.rs`, `test_*.rs`, and in other Rust files the items under `#[cfg(test)]` or `#[test]`. They are counted from the files' patches when the Files tab loads them, and for the PRs whose details are prefetched (on every device, by REST, once per push) |
 | Age / Upd | Relative time |
 
 - Every column sorts on click, Upd descending by default; by Area, descending is the board's order
@@ -682,7 +682,8 @@ the iPad to read rather than work out again (§9, Badges).
     (shown on hover) offers all 8. Clicks take effect locally first and revert if the write fails
   - New content since the last view is highlighted, and the page scrolls to the first new item
 - **Commits**: the PR's changes, as one `WKWebView` page of files and their diffs, under a bar
-  saying what they are (the range, files, +/−, how many are viewed; the diff's options behind
+  saying what they are (the range, files, +/− without tests in italic followed by "of" all of it,
+  how many are viewed; the diff's options behind
   a button at its end), and the PR's latest 100 commits, newest first, folded away under the bar
   (a chevron with the commit count at its start shows or hides them, remembered). Each row: the commit's CI as a dot, the author's avatar, the short
   sha, the headline (tags dimmed, and shortened in every row once one doesn't fit, as in the
