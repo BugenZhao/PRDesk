@@ -310,8 +310,8 @@ struct CommitsView: View {
                 let deletions = loaded.files.reduce(0) { $0 + $1.deletions }
                 // Without tests, as the list's sizes, all of it in the tooltip.
                 Group {
-                    Text(verbatim: "+\(additions - loaded.testAdditions)").foregroundStyle(.green)
-                    Text(verbatim: "−\(deletions - loaded.testDeletions)").foregroundStyle(.red)
+                    Text(verbatim: "+\(additions - loaded.testAdditions)").foregroundStyle(Color.diffAdded)
+                    Text(verbatim: "−\(deletions - loaded.testDeletions)").foregroundStyle(Color.diffRemoved)
                 }
                 .help(loaded.testAdditions + loaded.testDeletions > 0 ? "+\(additions) −\(deletions) with tests" : "")
                 if range == .all, let viewed = model.viewedFiles[item.id] {
@@ -574,7 +574,7 @@ private struct PushButtons: View {
                         .truncationMode(.middle)
                         .layoutPriority(-1)
                     Text("·")
-                    Text("+\(commit.additions) −\(commit.deletions)")
+                    Text("\(Text(verbatim: "+\(commit.additions)").foregroundStyle(Color.diffAdded)) \(Text(verbatim: "−\(commit.deletions)").foregroundStyle(Color.diffRemoved))")
                     Spacer(minLength: 4)
                     Text(commit.committedAt.compactAge())
                 }

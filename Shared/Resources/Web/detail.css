@@ -70,6 +70,14 @@ a:hover { text-decoration: underline; }
 
 .c-green { color: -apple-system-green; }
 .c-red { color: -apple-system-red; }
+/* Lines added and removed: the app's diff colors (`Color.diffAdded`, `diffRemoved`), GitHub's,
+   a shade deeper than the system green and red. */
+.c-added { color: rgb(26, 128, 56); }
+.c-removed { color: rgb(207, 33, 46); }
+@media (prefers-color-scheme: dark) {
+  .c-added { color: rgb(46, 161, 66); }
+  .c-removed { color: rgb(217, 54, 51); }
+}
 .c-purple { color: -apple-system-purple; }
 .c-orange { color: -apple-system-orange; }
 .c-blue { color: -apple-system-blue; }

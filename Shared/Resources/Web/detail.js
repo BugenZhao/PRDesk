@@ -567,9 +567,9 @@ const PRDesk = (() => {
     }
     if (file.testLines) {
       const title = `+${file.additions} −${file.deletions} with tests`;
-      return `<span class="fstat code" title="${title}"><span class="c-green">+${file.additions - file.testAdditions}</span><span class="c-red">−${file.deletions - file.testDeletions}</span></span>`;
+      return `<span class="fstat code" title="${title}"><span class="c-added">+${file.additions - file.testAdditions}</span><span class="c-removed">−${file.deletions - file.testDeletions}</span></span>`;
     }
-    return `<span class="fstat c-green">+${file.additions}</span><span class="fstat c-red">−${file.deletions}</span>`;
+    return `<span class="fstat c-added">+${file.additions}</span><span class="fstat c-removed">−${file.deletions}</span>`;
   }
 
   function fileHead(file) {
