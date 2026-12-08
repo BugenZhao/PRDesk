@@ -53,6 +53,7 @@ enum CellFont {
     nonisolated(unsafe) static let regularBold = NSFont.systemFont(ofSize: 12, weight: .semibold)
     nonisolated(unsafe) static let regularItalic = NSFontManager.shared.convert(regular, toHaveTrait: .italicFontMask)
     nonisolated(unsafe) static let digits = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+    nonisolated(unsafe) static let digitsItalic = NSFontManager.shared.convert(digits, toHaveTrait: .italicFontMask)
     nonisolated(unsafe) static let small = NSFont.systemFont(ofSize: 11)
     nonisolated(unsafe) static let smallBold = NSFont.systemFont(ofSize: 11, weight: .semibold)
     nonisolated(unsafe) static let chip = NSFont.systemFont(ofSize: 10, weight: .medium)

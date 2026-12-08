@@ -10,10 +10,7 @@
   --card: -apple-system-control-background;
   --text-bg: -apple-system-text-background;
   --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-  /* Tests in a diff (`TestCode`): GitHub's purple. */
-  --test: #8250df;
 }
-@media (prefers-color-scheme: dark) { :root { --test: #a371f7; } }
 html { overflow-anchor: auto; }
 html, body { margin: 0; padding: 0; background: transparent; }
 body { font: 13px -apple-system, system-ui, sans-serif; color: var(--label); -webkit-font-smoothing: auto; }
@@ -257,10 +254,12 @@ html[data-platform="phone"] .fhead > :is(.vbox, .file-more)::after { content: ""
 .l.a > .n { background: rgba(46, 160, 67, .10); }
 .l.d { background: rgba(248, 81, 73, .14); }
 .l.d > .n { background: rgba(248, 81, 73, .10); }
-/* A file's test lines, where the file isn't a test as a whole: a bar at the edge of the numbers,
-   which stay put when unwrapped lines scroll. */
-.l.t > .n:nth-child(2) { box-shadow: inset -2px 0 var(--test); }
-.chip.ftest { color: var(--test); font-variant-numeric: tabular-nums; }
+/* Tests (`TestCode`). A test file is gray in its header; in another file, its test lines are
+   marked at the edge of their numbers, which stay put when unwrapped lines scroll. */
+.file.test .fname, .file.test .fname > .dir, .fstat.test { color: var(--tertiary); }
+.fstat.test > .sym { margin-right: 3px; }
+.fstat.code { font-style: italic; display: inline-flex; gap: 6px; }
+.l.t > .n:nth-child(2) { box-shadow: inset -2px 0 var(--tertiary); }
 .l.h { display: block; color: var(--secondary); background: rgba(56, 139, 253, .09); padding: 2px 8px; -webkit-user-select: none; user-select: none; white-space: pre-wrap; }
 
 /* Unwrapped lines scroll sideways per file, numbers pinned. */

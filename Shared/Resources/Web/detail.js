@@ -557,6 +557,21 @@ const PRDesk = (() => {
     }
   }
 
+  /**
+   * The file's size: a test file's in gray with a test tube; one with tests inside it, without
+   * them and in italic (as the list's sizes), all of it in the tooltip.
+   */
+  function fileStat(file) {
+    if (file.test) {
+      return `<span class="fstat test" title="A test file"><i class="sym s-testtube-2"></i>+${file.additions} −${file.deletions}</span>`;
+    }
+    if (file.testLines) {
+      const title = `Without tests (marked at the edge of their lines). +${file.additions} −${file.deletions} in all.`;
+      return `<span class="fstat code" title="${title}"><span class="c-green">+${file.additions - file.testAdditions}</span><span class="c-red">−${file.deletions - file.testDeletions}</span></span>`;
+    }
+    return `<span class="fstat c-green">+${file.additions}</span><span class="fstat c-red">−${file.deletions}</span>`;
+  }
+
   function fileHead(file) {
     const slash = file.name.lastIndexOf("/");
     const dir = slash >= 0 ? file.name.slice(0, slash + 1) : "";
@@ -564,10 +579,8 @@ const PRDesk = (() => {
     const from = file.previous ? `<span class="dir">${escapeHTML(file.previous)} → </span>` : "";
     return `<i class="sym chev s-chevron-right"></i><i class="sym ${file.symbol}"></i>`
       + `<span class="fname" title="${escapeHTML(file.previous ? `${file.previous} → ${file.name}` : file.name)}">${from}<span class="dir">${escapeHTML(dir)}</span><span class="base">${escapeHTML(base)}</span></span>`
-      + (file.test ? `<span class="chip ftest" title="A test file">Test</span>` : "")
       + `<span class="spacer"></span>`
-      + (file.testLines ? `<span class="chip ftest" title="Lines of tests in this file (marked at their edge)">Tests +${file.testAdditions} −${file.testDeletions}</span>` : "")
-      + `<span class="fstat c-green">+${file.additions}</span><span class="fstat c-red">−${file.deletions}</span>`
+      + fileStat(file)
       + `<span class="vbox"><i class="sym s-square"></i><i class="sym s-checkmark-square-fill"></i></span>`
       + (file.url ? `<a class="icon-link head-act" href="${escapeHTML(file.url)}" title="Open on GitHub"><i class="sym s-arrow-up-right"></i></a>` : "")
       // Under a finger, a menu (with the link) rather than the link beside the Viewed box.
@@ -604,6 +617,7 @@ const PRDesk = (() => {
       }
       if (!element._file || fileHead(element._file) !== fileHead(file)) element.children[0].innerHTML = fileHead(file);
       element._file = file;
+      element.classList.toggle("test", !!file.test);
       element.dataset.url = file.url || "";
       applyFileExpansion(element);
       applyViewed(element);

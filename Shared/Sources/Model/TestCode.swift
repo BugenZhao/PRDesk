@@ -134,3 +134,26 @@ enum TestCode {
         return testOnly.contains(condition)
     }
 }
+
+/// How many of a PR's changed lines are tests (`TestCode`), counted from its files at a head
+/// commit: what the list takes off the PR's size. Counted where the files are fetched anyway (the
+/// Files tab) and, on the Mac, with the details it prefetches; kept until the PR is pushed to.
+struct TestLines: Codable, Hashable, Sendable {
+    var itemID: String
+    var head: String
+    var additions: Int
+    var deletions: Int
+}
+
+extension TestCode {
+    /// The test lines of a PR's files at `head`.
+    static func lines(of files: [PullFile], itemID: String, head: String) -> TestLines {
+        var lines = TestLines(itemID: itemID, head: head, additions: 0, deletions: 0)
+        for file in files {
+            let split = split(file)
+            lines.additions += split.additions
+            lines.deletions += split.deletions
+        }
+        return lines
+    }
+}

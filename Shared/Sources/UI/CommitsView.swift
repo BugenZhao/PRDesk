@@ -306,12 +306,18 @@ struct CommitsView: View {
             if skippedMerge(history, range: range) == nil, let loaded, loaded.range == range {
                 Text("\(loaded.files.count) file\(loaded.files.count == 1 ? "" : "s")")
                     .padding(.leading, 4)
-                Text("+\(loaded.files.reduce(0) { $0 + $1.additions })").foregroundStyle(.green)
-                Text("−\(loaded.files.reduce(0) { $0 + $1.deletions })").foregroundStyle(.red)
-                if loaded.testAdditions + loaded.testDeletions > 0 {
-                    Text("(tests +\(loaded.testAdditions) −\(loaded.testDeletions))")
-                        .foregroundStyle(.secondaryText)
-                        .help("Lines of tests among these: test files, and in Rust the code under #[cfg(test)] or #[test]")
+                let additions = loaded.files.reduce(0) { $0 + $1.additions }
+                let deletions = loaded.files.reduce(0) { $0 + $1.deletions }
+                // Without tests, in italic, as the list's sizes, and all of it after.
+                let excludesTests = loaded.testAdditions + loaded.testDeletions > 0
+                Group {
+                    Text("+\(additions - loaded.testAdditions)").foregroundStyle(.green)
+                    Text("−\(deletions - loaded.testDeletions)").foregroundStyle(.red)
+                }
+                .italic(excludesTests)
+                .help(excludesTests ? "Without tests: test files, and in Rust the code under #[cfg(test)] or #[test]" : "")
+                if excludesTests {
+                    Text("of +\(additions) −\(deletions)").foregroundStyle(.secondaryText)
                 }
                 if range == .all, let viewed = model.viewedFiles[item.id] {
                     let count = loaded.files.count { viewed[$0.filename] == .viewed }

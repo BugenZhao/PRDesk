@@ -22,6 +22,8 @@ struct ItemRow: Hashable, Sendable {
     var colleagueReviews: [ColleagueReview] = []
     /// People the viewer hands PRs to (`AppModel.reviewers`) asked to review this open PR.
     var awaitedReviewers: [String] = []
+    /// The PR's test lines, counted at its present head.
+    var testLines: TestLines?
     /// For a selected row held where it was, the section it belongs in by now (a Status or pin
     /// set here or elsewhere), which it goes to once the selection moves on.
     var heading: Heading?
@@ -33,6 +35,32 @@ struct ItemRow: Hashable, Sendable {
 
         /// "→ Good", the marker's text.
         var label: String { "→ \(section.headingTitle)" }
+    }
+
+    /// What the Size column shows: the production lines once the tests are counted, else all.
+    var size: Size? {
+        guard let additions = item.additions, let deletions = item.deletions else { return nil }
+        guard let tests = testLines, tests.additions + tests.deletions > 0 else {
+            return Size(additions: additions, deletions: deletions)
+        }
+        return Size(
+            additions: max(0, additions - tests.additions), deletions: max(0, deletions - tests.deletions),
+            total: (additions, deletions)
+        )
+    }
+
+    struct Size {
+        var additions: Int
+        var deletions: Int
+        /// All the lines, when tests were taken off.
+        var total: (additions: Int, deletions: Int)?
+
+        var excludesTests: Bool { total != nil }
+        var lines: Int { additions + deletions }
+        /// "+345 −13 in all, 246 of them tests": the cell's tooltip.
+        var help: String? {
+            total.map { "Without tests. +\($0.additions) −\($0.deletions) in all, with \($0.additions - additions + $0.deletions - deletions) lines of tests." }
+        }
     }
 
     var triage: TriageStatus? { board?.triage }
@@ -221,7 +249,7 @@ struct ItemSort: Equatable, Codable {
         case .review: compare(a.insight.reviewMark, b.insight.reviewMark)
         case .turn: compare(a.insight.turn == .me ? 1 : 0, b.insight.turn == .me ? 1 : 0)
         case .ci: compare(a.item.ci?.failed ?? -1, b.item.ci?.failed ?? -1)
-        case .size: compare((a.item.additions ?? 0) + (a.item.deletions ?? 0), (b.item.additions ?? 0) + (b.item.deletions ?? 0))
+        case .size: compare(a.size?.lines ?? 0, b.size?.lines ?? 0)
         case .age: compare(a.item.createdAt, b.item.createdAt)
         case .updated: compare(a.item.updatedAt, b.item.updatedAt)
         }

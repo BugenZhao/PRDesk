@@ -372,6 +372,14 @@ final class AppDatabase: Sendable {
                 t.add(column: "advisoryReviews", .jsonText).notNull().defaults(to: "[]")
             }
         }
+        migrator.registerMigration("v37") { db in
+            try db.create(table: "testLines") { t in
+                t.primaryKey("itemID", .text)
+                t.column("head", .text).notNull()
+                t.column("additions", .integer).notNull()
+                t.column("deletions", .integer).notNull()
+            }
+        }
         return migrator
     }
 }
@@ -380,6 +388,26 @@ final class AppDatabase: Sendable {
 
 extension PRStack: FetchableRecord, PersistableRecord {
     static let databaseTableName = "stack"
+}
+
+// MARK: - Test lines
+
+extension TestLines: FetchableRecord, PersistableRecord {
+    static let databaseTableName = "testLines"
+}
+
+extension AppDatabase {
+    func saveTestLines(_ lines: TestLines) async throws {
+        try await writer.write { db in try lines.save(db) }
+    }
+
+    /// The head each PR's test lines were counted at, by item id.
+    func testLineHeads() async throws -> [Item.ID: String] {
+        try await reader.read { db in
+            let rows = try Row.fetchAll(db, sql: "SELECT itemID, head FROM testLines")
+            return Dictionary(rows.map { ($0["itemID"], $0["head"]) }, uniquingKeysWith: { a, _ in a })
+        }
+    }
 }
 
 // MARK: - Inbox
@@ -710,6 +738,8 @@ struct Snapshot: Equatable, Sendable {
     var board: [Int: BoardEntry] = [:]
     /// The GitHub stacks seen in details.
     var stacks: [PRStack] = []
+    /// PRs' test lines, as of the head each was counted at.
+    var testLines: [Item.ID: TestLines] = [:]
 }
 
 extension AppDatabase {
@@ -726,7 +756,8 @@ extension AppDatabase {
                     states: Dictionary(uniqueKeysWithValues: ItemState.fetchAll(db).map { ($0.itemID, $0) }),
                     baseline: baseline,
                     board: Dictionary(uniqueKeysWithValues: BoardEntry.fetchAll(db).map { ($0.number, $0) }),
-                    stacks: PRStack.fetchAll(db)
+                    stacks: PRStack.fetchAll(db),
+                    testLines: Dictionary(uniqueKeysWithValues: TestLines.fetchAll(db).map { ($0.itemID, $0) })
                 )
             }
             .removeDuplicates()

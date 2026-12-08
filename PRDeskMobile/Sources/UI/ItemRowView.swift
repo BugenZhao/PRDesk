@@ -462,17 +462,19 @@ struct ItemRowView: View {
     }
 
     /// Deletions right-aligned in a slot as wide as "−888", additions just before them, so the
-    /// minus signs of sizes up to three digits line up down the list, as on the Mac.
+    /// minus signs of sizes up to three digits line up down the list, as on the Mac. Italic once the
+    /// tests are taken off.
     @ViewBuilder private var size: some View {
-        if let additions = item.additions, let deletions = item.deletions {
+        if let size = row.size {
             HStack(spacing: 5) {
-                Text(verbatim: "+\(additions)").foregroundStyle(Color.diffAdded)
+                Text(verbatim: "+\(size.additions)").foregroundStyle(Color.diffAdded)
                 AtLeastAsWide {
-                    Text(verbatim: "−\(deletions)").foregroundStyle(Color.diffRemoved)
+                    Text(verbatim: "−\(size.deletions)").foregroundStyle(Color.diffRemoved)
                     Text("−888").hidden()
                 }
             }
             .font(.caption.monospacedDigit())
+            .italic(size.excludesTests)
             .lineLimit(1)
         }
     }

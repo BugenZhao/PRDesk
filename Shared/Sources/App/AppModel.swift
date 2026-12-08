@@ -696,7 +696,8 @@ final class AppModel {
             board: board,
             adoption: adoptions.byUpstream[item.id].flatMap { $0.isActive ? $0 : nil },
             colleagueReviews: colleagueReviews,
-            awaitedReviewers: awaitedReviewers
+            awaitedReviewers: awaitedReviewers,
+            testLines: snapshot.testLines[item.id].flatMap { $0.head == item.headCommit ? $0 : nil }
         )
     }
 
@@ -1385,6 +1386,14 @@ final class AppModel {
         if let cached = filesCache[item.id], cached.updatedAt == updatedAt { return cached.files }
         let files = try await engine.fetchFiles(repo: item.repo, number: item.number)
         filesCache[item.id] = (updatedAt, files)
+        if let head = itemsByID[item.id]?.headCommit ?? item.headCommit, snapshot.testLines[item.id]?.head != head {
+            let lines = TestCode.lines(of: files, itemID: item.id, head: head)
+            Task { [db, logger] in
+                do { try await db.saveTestLines(lines) } catch {
+                    logger.error("Saving the test lines of #\(item.number) failed: \(String(describing: error), privacy: .public)")
+                }
+            }
+        }
         return files
     }
 
@@ -2242,7 +2251,7 @@ final class AppModel {
         case failed(Item.ID, at: Date)
         case rateLimited
     }
-    private static let prefetchConcurrency = 2
+    private nonisolated static let prefetchConcurrency = 2
 
     /// Fetches ahead the details of items likely to be opened (Desk, Good, Triage, the Inbox,
     /// Pinned, Recently viewed and the open parity staging PRs) whose cache is missing or older than
@@ -2272,7 +2281,10 @@ final class AppModel {
             let stale = candidates.filter { item in
                 item.id != open && failed[item.id] != item.updatedAt && (cached[item.id].map { $0 < item.updatedAt } ?? true)
             }
-            guard !stale.isEmpty else { return }
+            guard !stale.isEmpty else {
+                await self?.countTestLines(of: candidates)
+                return
+            }
             logger.info("Prefetching \(stale.count) details")
             var actors: Set<String> = []
             // Refused by GitHub for its budget, the rest wait for the sync after the limit.
@@ -2304,6 +2316,55 @@ final class AppModel {
                 }
             }
             try? await self?.affiliationEngine.refresh(logins: actors)
+            await self?.countTestLines(of: candidates)
+        }
+    }
+
+    /// PRs whose files couldn't be counted, with the head they failed at: not tried again until
+    /// pushed to.
+    @ObservationIgnored private var testLinesFailed: [Item.ID: String] = [:]
+
+    /// The PRs prefetched whose test lines (`TestLines`) weren't counted at their present head:
+    /// their files, which the list's sizes need, fetched (REST, outside the GraphQL budget) and
+    /// counted, two at a time. Once per push; PRs of over 20,000 lines are left at their size.
+    private func countTestLines(of candidates: [Item]) async {
+        let counted = (try? await db.testLineHeads()) ?? [:]
+        let failed = testLinesFailed
+        let due = candidates.filter { item in
+            guard item.kind == .pullRequest, let head = item.headCommit, counted[item.id] != head, failed[item.id] != head
+            else { return false }
+            return (item.additions ?? 0) + (item.deletions ?? 0) <= 20000
+        }
+        guard !due.isEmpty else { return }
+        logger.info("Counting the test lines of \(due.count) PRs")
+        let failures = await Self.countTestLines(of: due, db: db, engine: engine, logger: logger)
+        testLinesFailed.merge(failures) { _, new in new }
+    }
+
+    /// Counts and stores the test lines of each PR; returns the heads of those that failed.
+    private nonisolated static func countTestLines(of items: [Item], db: AppDatabase, engine: SyncEngine, logger: Logger) async -> [Item.ID: String] {
+        await withTaskGroup(of: (Item.ID, String)?.self) { group in
+            var queue = items.makeIterator()
+            let count = { @Sendable (item: Item) async -> (Item.ID, String)? in
+                guard let head = item.headCommit else { return nil }
+                do {
+                    let files = try await engine.fetchFiles(repo: item.repo, number: item.number)
+                    try await db.saveTestLines(TestCode.lines(of: files, itemID: item.id, head: head))
+                    return nil
+                } catch {
+                    logger.error("Counting the test lines of #\(item.number) failed: \(String(describing: error), privacy: .public)")
+                    return (item.id, head)
+                }
+            }
+            for _ in 0 ..< prefetchConcurrency {
+                if let item = queue.next() { group.addTask { await count(item) } }
+            }
+            var failures: [Item.ID: String] = [:]
+            for await failure in group {
+                if let failure { failures[failure.0] = failure.1 }
+                if let item = queue.next() { group.addTask { await count(item) } }
+            }
+            return failures
         }
     }
 

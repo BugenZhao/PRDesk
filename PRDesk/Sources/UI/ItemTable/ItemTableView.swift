@@ -927,6 +927,7 @@ struct ItemTableView: NSViewRepresentable {
                 case .area: return itemRow.area?.name
                 case .review: return ItemColumn.reviewTooltip(itemRow)
                 case .ci: return ItemColumn.ciTooltip(itemRow.item)
+                case .size: return itemRow.size?.help
                 default: return nil
                 }
             }
