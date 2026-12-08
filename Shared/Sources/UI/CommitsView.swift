@@ -308,12 +308,12 @@ struct CommitsView: View {
                     .padding(.leading, 4)
                 let additions = loaded.files.reduce(0) { $0 + $1.additions }
                 let deletions = loaded.files.reduce(0) { $0 + $1.deletions }
-                // Without tests, as the list's sizes, and all of it after.
-                Text("+\(additions - loaded.testAdditions)").foregroundStyle(.green)
-                Text("−\(deletions - loaded.testDeletions)").foregroundStyle(.red)
-                if loaded.testAdditions + loaded.testDeletions > 0 {
-                    Text("of +\(additions) −\(deletions)").foregroundStyle(.secondaryText)
+                // Without tests, as the list's sizes, all of it in the tooltip.
+                Group {
+                    Text(verbatim: "+\(additions - loaded.testAdditions)").foregroundStyle(.green)
+                    Text(verbatim: "−\(deletions - loaded.testDeletions)").foregroundStyle(.red)
                 }
+                .help(loaded.testAdditions + loaded.testDeletions > 0 ? "+\(additions) −\(deletions) with tests" : "")
                 if range == .all, let viewed = model.viewedFiles[item.id] {
                     let count = loaded.files.count { viewed[$0.filename] == .viewed }
                     Text("\(count) / \(loaded.files.count) viewed")
