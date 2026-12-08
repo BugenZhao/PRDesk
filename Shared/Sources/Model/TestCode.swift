@@ -45,45 +45,65 @@ enum TestCode {
         return name.hasSuffix(".py") && (name.hasPrefix("test_") || name == "conftest.py")
     }
 
-    /// The lines of a Rust patch that are in test items.
+    /// The lines of a Rust patch that are in test items. Read as UTF-8 bytes, a line at a time:
+    /// only a line at column 0 that may be a test attribute or module is made a string to look at.
+    /// Patches run to megabytes (about 20 MB/s on a Mac as `Character`s; 10 times that as bytes).
     static func rustTests(inPatch patch: String) -> Split {
+        var patch = patch
+        patch.makeContiguousUTF8()
+        return patch.utf8.withContiguousStorageIfAvailable(rustTests(in:)) ?? Split()
+    }
+
+    private static func rustTests(in bytes: UnsafeBufferPointer<UInt8>) -> Split {
         var split = Split()
         /// In a test item, as of the last line at column 0.
         var inTest = false
         /// Under a test attribute, its item not yet begun.
         var pending = false
         var start: Int?
-        for (index, line) in patch.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
-            guard let mark = line.first else { continue }
-            if mark == "@" {
+        var index = -1
+        var lineStart = 0
+        let count = bytes.count
+        while lineStart <= count {
+            var lineEnd = lineStart
+            while lineEnd < count, bytes[lineEnd] != Byte.newline { lineEnd += 1 }
+            defer { lineStart = lineEnd + 1 }
+            index += 1
+            guard lineStart < lineEnd else { continue }
+            let mark = bytes[lineStart]
+            if mark == Byte.at {
                 close(&start, at: index, into: &split)
                 // "@@ -1,2 +3,4 @@ mod tests {"
-                let context = line.dropFirst(2).firstRange(of: "@@").map { line[$0.upperBound...] } ?? ""
+                let header = Substring(decoding: UnsafeBufferPointer(rebasing: bytes[lineStart ..< lineEnd]), as: UTF8.self)
+                let context = header.dropFirst(2).firstRange(of: "@@").map { header[$0.upperBound...] } ?? ""
                 inTest = isTestModule(context.drop { $0 == " " })
                 pending = false
                 continue
             }
-            guard mark == "+" || mark == "-" || mark == " " else { continue }
-            let code = line.dropFirst()
+            guard mark == Byte.plus || mark == Byte.minus || mark == Byte.space else { continue }
+            let code = lineStart + 1
             /// A closer at column 0 ends the item it is the last line of (`}`, `];`), or goes on with
             /// it (`) -> Foo {`).
             var ends = false
-            if let first = code.first, !first.isWhitespace, !code.hasPrefix("//"), !code.hasPrefix("/*") {
-                if first == "}" || first == "]" || first == ")" {
-                    ends = first == "}" || code.trimmingCharacters(in: .whitespaces).hasSuffix(";")
-                } else if isTestAttribute(code) {
-                    pending = true
-                } else if isTestModule(code) {
+            if code < lineEnd, !Byte.isWhitespace(bytes[code]), !Byte.startsComment(bytes, at: code, end: lineEnd) {
+                let first = bytes[code]
+                if first == Byte.closeBrace || first == Byte.closeBracket || first == Byte.closeParen {
+                    var last = lineEnd - 1
+                    while last > code, Byte.isWhitespace(bytes[last]) { last -= 1 }
+                    ends = first == Byte.closeBrace || bytes[last] == Byte.semicolon
+                } else if first == Byte.hash {
+                    if isTestAttribute(text(bytes, code ..< lineEnd)) { pending = true }
+                } else if (first == Byte.m || first == Byte.p), isTestModule(text(bytes, code ..< lineEnd)) {
                     inTest = true
                     pending = false
-                } else if first != "#" {
+                } else {
                     inTest = pending
                     pending = false
                 }
             }
             if inTest || pending {
                 if start == nil { start = index }
-                if mark == "+" { split.additions += 1 } else if mark == "-" { split.deletions += 1 }
+                if mark == Byte.plus { split.additions += 1 } else if mark == Byte.minus { split.deletions += 1 }
             } else {
                 close(&start, at: index, into: &split)
             }
@@ -91,6 +111,26 @@ enum TestCode {
         }
         close(&start, at: Int.max, into: &split)
         return split
+    }
+
+    private static func text(_ bytes: UnsafeBufferPointer<UInt8>, _ range: Range<Int>) -> Substring {
+        Substring(decoding: UnsafeBufferPointer(rebasing: bytes[range]), as: UTF8.self)
+    }
+
+    private enum Byte {
+        static let newline = UInt8(ascii: "\n"), at = UInt8(ascii: "@"), plus = UInt8(ascii: "+"), minus = UInt8(ascii: "-")
+        static let space = UInt8(ascii: " "), hash = UInt8(ascii: "#"), slash = UInt8(ascii: "/"), star = UInt8(ascii: "*")
+        static let closeBrace = UInt8(ascii: "}"), closeBracket = UInt8(ascii: "]"), closeParen = UInt8(ascii: ")")
+        static let semicolon = UInt8(ascii: ";"), m = UInt8(ascii: "m"), p = UInt8(ascii: "p")
+
+        static func isWhitespace(_ byte: UInt8) -> Bool {
+            byte == space || (byte >= 0x09 && byte <= 0x0D)
+        }
+
+        /// `//` or `/*` at `index`.
+        static func startsComment(_ bytes: UnsafeBufferPointer<UInt8>, at index: Int, end: Int) -> Bool {
+            bytes[index] == slash && index + 1 < end && (bytes[index + 1] == slash || bytes[index + 1] == star)
+        }
     }
 
     private static func close(_ start: inout Int?, at end: Int, into split: inout Split) {

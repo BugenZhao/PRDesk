@@ -33,7 +33,8 @@ enum DeviceRole: Sendable {
     var computesAffiliations: Bool { self == .primary }
 
     /// Fetches details ahead of opening (Desk, Good, Triage, the inbox, pins): hundreds of
-    /// queries after a first sync. The companion fetches a detail when it is opened.
+    /// queries after a first sync. The companion fetches a detail when it is opened, but counts the
+    /// tests of the same PRs (their files, by REST, once per push) for the list's sizes.
     var prefetchesDetails: Bool { self == .primary }
 
     /// How far back the first sync looks.

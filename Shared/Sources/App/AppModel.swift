@@ -1387,8 +1387,9 @@ final class AppModel {
         let files = try await engine.fetchFiles(repo: item.repo, number: item.number)
         filesCache[item.id] = (updatedAt, files)
         if let head = itemsByID[item.id]?.headCommit ?? item.headCommit, snapshot.testLines[item.id]?.head != head {
-            let lines = TestCode.lines(of: files, itemID: item.id, head: head)
-            Task { [db, logger] in
+            // Off the main actor: patches run to megabytes.
+            Task.detached(priority: .utility) { [db, logger] in
+                let lines = TestCode.lines(of: files, itemID: item.id, head: head)
                 do { try await db.saveTestLines(lines) } catch {
                     logger.error("Saving the test lines of #\(item.number) failed: \(String(describing: error), privacy: .public)")
                 }
@@ -2258,20 +2259,26 @@ final class AppModel {
     /// the item, so opening one shows its cache at once. A round still running skips the next; the
     /// sync after picks it up.
     private func prefetchDetails() {
-        guard DeviceRole.current.prefetchesDetails, prefetchTask == nil else { return }
-        let inboxItems = Set(inbox.filter { !isMuted($0) }.map(\.repoNumber))
-        let recent = Set(snapshot.items
-            .filter { state(for: $0).viewedAt != nil }
-            .sorted { state(for: $0).viewedAt! > state(for: $1).viewedAt! }
-            .prefix(ListSection.recentLimit)
-            .map(\.id))
-        let candidates = snapshot.items.filter { item in
-            let row = row(for: item)
-            if row.board?.isForeign == true { return false }
-            if item.isParity, item.isOpen, !item.isDraft { return true }
-            if let section = ListSection.triageSection(of: row), [.working, .good, .triage].contains(section) { return true }
-            return row.isPinned || inboxItems.contains(item.repoNumber) || recent.contains(item.id)
+        guard prefetchTask == nil else { return }
+        guard DeviceRole.current.prefetchesDetails else {
+            // The companion fetches details as they are opened, but counts the same PRs' tests for
+            // the list's sizes: only those not counted at their head are looked at.
+            let failed = testLinesFailed
+            let candidates = prefetchCandidates(sections: Self.testLineSections) { item in
+                guard item.kind == .pullRequest, let head = item.headCommit else { return false }
+                return snapshot.testLines[item.id]?.head != head && failed[item.id] != head
+            }
+            guard !candidates.isEmpty else { return }
+            prefetchTask = Task { [weak self] in
+                defer { self?.prefetchTask = nil }
+                await self?.countTestLines(of: candidates)
+            }
+            return
         }
+        let candidates = prefetchCandidates(sections: [.working, .good, .triage])
+        // Of those, the ones whose tests are counted: all but Triage's (unless pinned, and so on).
+        let ids = Set(candidates.map(\.id))
+        let forTests = prefetchCandidates(sections: Self.testLineSections) { ids.contains($0.id) }
         prefetchTask = Task { [weak self, db, engine, logger] in
             defer { self?.prefetchTask = nil }
             let cached = (try? await db.cachedDetailTimes()) ?? [:]
@@ -2282,7 +2289,7 @@ final class AppModel {
                 item.id != open && failed[item.id] != item.updatedAt && (cached[item.id].map { $0 < item.updatedAt } ?? true)
             }
             guard !stale.isEmpty else {
-                await self?.countTestLines(of: candidates)
+                await self?.countTestLines(of: forTests)
                 return
             }
             logger.info("Prefetching \(stale.count) details")
@@ -2316,7 +2323,7 @@ final class AppModel {
                 }
             }
             try? await self?.affiliationEngine.refresh(logins: actors)
-            await self?.countTestLines(of: candidates)
+            await self?.countTestLines(of: forTests)
         }
     }
 
@@ -2365,6 +2372,31 @@ final class AppModel {
                 if let item = queue.next() { group.addTask { await count(item) } }
             }
             return failures
+        }
+    }
+
+    /// The board's sections whose PRs have their tests counted for the list's sizes (with Pinned,
+    /// the Inbox, Recently viewed and the open parity staging PRs): not Triage, which is wide and
+    /// mostly glanced at.
+    private static let testLineSections: Set<ListSection> = [.working, .good]
+
+    /// The items likely to be opened (those of `sections`, the Inbox, Pinned, Recently viewed and
+    /// the open parity staging PRs), of those `including` lets through (looked at first, as working
+    /// out a row isn't free).
+    private func prefetchCandidates(sections: Set<ListSection>, including: (Item) -> Bool = { _ in true }) -> [Item] {
+        let inboxItems = Set(inbox.filter { !isMuted($0) }.map(\.repoNumber))
+        let recent = Set(snapshot.items
+            .filter { state(for: $0).viewedAt != nil }
+            .sorted { state(for: $0).viewedAt! > state(for: $1).viewedAt! }
+            .prefix(ListSection.recentLimit)
+            .map(\.id))
+        return snapshot.items.filter { item in
+            guard including(item) else { return false }
+            let row = row(for: item)
+            if row.board?.isForeign == true { return false }
+            if item.isParity, item.isOpen, !item.isDraft { return true }
+            if let section = ListSection.triageSection(of: row), sections.contains(section) { return true }
+            return row.isPinned || inboxItems.contains(item.repoNumber) || recent.contains(item.id)
         }
     }
 
