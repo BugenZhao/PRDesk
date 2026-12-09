@@ -498,6 +498,7 @@ well
 | `⌘1` / `⌘2` / `⌘3` | Switch to Dashboard / Parity / Inbox |
 | `⌥⌘1` / `⌥⌘2` | Switch a PR's detail to Conversation / Commits |
 | `⌘B` | Show / hide the detail pane (kept across relaunches) |
+| `⌥⌘B` | Widen Detail: the detail pane to the widest it may be now (the list keeps its minimum), showing it if hidden; again, Restore Detail Width puts it back. A double-click on the pane's divider does the same. Dragging the divider in between forgets the width to go back to |
 | `⌃⌥⌘D` | Global: open the issue / PR of Yab's current tab in the desk (§6, back to the desk from the browser) |
 | `⌘V` | Outside text fields (in the list or the detail pages, or with nothing focused), open the issue / PR the link on the clipboard points to |
 | `⌥↑` / `⌥↓` | Move along the selected PR's stack to the next level (toward the base / the top, §6) |

@@ -76,6 +76,8 @@ private struct AppCommands: Commands {
         CommandGroup(after: .toolbar) {
             Button(showsDetail ? "Hide Detail" : "Show Detail") { showsDetail.toggle() }
                 .keyboardShortcut("b")
+            Button(DetailWidth.shared.isWidened ? "Restore Detail Width" : "Widen Detail") { DetailWidth.shared.toggle() }
+                .keyboardShortcut("b", modifiers: [.command, .option])
             Divider()
             Button("Sync Now") {
                 Task { await model.sync() }

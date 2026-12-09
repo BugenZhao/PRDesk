@@ -499,6 +499,14 @@ are used off the main actor); no glass on content (cards, chips, rows).
   `.sharedBackgroundVisibility(.hidden)`, or it sits in a second sheet of it. Items share one
   capsule unless a `ToolbarSpacer(.fixed)` parts them, and what doesn't fit a phone's bar is
   folded into a menu the system makes (unlabelled), so give a narrow bar less.
+- The Mac's detail pane is SwiftUI's `.inspector`, which takes a width range but has no width to
+  set: Widen Detail (`DetailWidth`) moves the divider of the `NSSplitView` it is in
+  (`setPosition`), found from a view in the pane. SwiftUI makes that view twice, one never in a
+  window: take the one in `viewDidMoveToWindow`. Showing the pane slides it in, growing from
+  nothing to the width it kept, and the slide ends after its last resize by putting the divider
+  back: moved during it, the pane was left at the old width with its content laid out wider.
+  Raising the inspector's minimum doesn't change where the slide ends. A pane shown to be widened
+  is shown without the slide (`disablesAnimations`), then widened.
 - Never give views in the window a vertical `fixedSize` or a layout that grows tall at tiny widths:
   the window measures its minimum size with a very narrow proposal, and the result can force the
   window taller than the screen. `NSViewRepresentable`s should implement `sizeThatFits`.

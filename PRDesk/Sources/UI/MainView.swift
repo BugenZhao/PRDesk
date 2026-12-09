@@ -68,6 +68,7 @@ struct MainView: View {
         .frame(minWidth: Self.listMinWidth, maxHeight: .infinity)
         .inspector(isPresented: $showsDetail) {
             DetailView(isShown: showsDetail)
+                .background(DetailWidth.Anchor(range: Self.detailMinWidth ... detailMaxWidth))
                 .inspectorColumnWidth(min: Self.detailMinWidth, ideal: 480, max: detailMaxWidth)
         }
         .toolbar {
