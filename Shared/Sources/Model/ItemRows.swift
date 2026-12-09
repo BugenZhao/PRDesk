@@ -168,7 +168,7 @@ enum ListSection: String, CaseIterable, Codable, Sendable {
         case .parityUpstream:
             "Open upstream PRs promoted from staging PRs (bz/rust-parity-*), listed here rather than on the dashboard; review, CI and Turn are upstream's, Link is the staging PR. Approved ones wait for the agent's merge run."
         case .parityAdopted:
-            "Other people's open upstream PRs the agent adopted and promoted: its fixes are on them as your commits, or, with nothing to push, they wait for your approval. They stay on the dashboard too; Link is the staging PR."
+            "Other people's open upstream PRs the agent adopted and promoted: its fixes are on them as your commits, or, with nothing to push, they wait for your approval. They stay on the dashboard too; Link is the staging PR. Shelf or Attic takes one out of here."
         case .parityParked:
             "Staging PRs marked draft: parked as backlog by the agent until you resume them."
         case .parityLanded:

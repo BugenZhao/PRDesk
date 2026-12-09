@@ -82,9 +82,16 @@ enum Parity {
                 }
             } else if let adoption = adoptions.byUpstream[item.id], adoption.isPromoted {
                 // A promoted adoption is listed as its upstream PR, which stays on the dashboard too,
-                // apart from the viewer's own until it lands.
+                // apart from the viewer's own until it lands. Shelf or Attic on the board lets it go:
+                // nothing the viewer can do on GitHub undoes a promote, and the PR may never land.
                 row.paired = adoption.staging
-                section = item.isOpen ? .parityAdopted : .parityLanded
+                if !item.isOpen {
+                    section = .parityLanded
+                } else if row.board?.triage?.isQuiet == true {
+                    section = nil
+                } else {
+                    section = .parityAdopted
+                }
             } else if upstreamIDs.contains(item.id), item.state != .closed {
                 row.paired = stagingOf[item.id]
                 section = item.isOpen ? .parityUpstream : .parityLanded

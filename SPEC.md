@@ -204,6 +204,11 @@ every stage is computed from state on GitHub.
     closed counts as promoted, while the adopted PR isn't closed unmerged. From then on it is listed
     in the Parity tab as its upstream PR, in Adopted (apart from my own upstream PRs) and then
     Landed, as well as on the Dashboard
+  - Letting go of a promoted adoption: nothing on GitHub undoes a promote (my commits stay on the
+    author's branch, my approval of the staging PR stays), and the PR may never land. Its board
+    Status says it instead: at Shelf or Attic it leaves Adopted (and the count on the tab), and is
+    only on the Dashboard, in that group, its `link` mark and the header's note kept. Back at Desk
+    or Tray, it is in Adopted again; merged, in Landed as before
   - Turn of a promoted adopted PR: `me` until I comment or review on it after approving the staging
     PR (the drafted comment; once the recent events no longer reach back that far, it counts as
     posted), then as if it were mine (changes requested since my last push, failed CI, conflicts,
@@ -244,7 +249,8 @@ every stage is computed from state on GitHub.
   - **Upstream**: the open upstream parity PRs themselves (`bz/rust-parity-*`), so the Review, CI
     and Turn columns are upstream's. Their staging PRs aren't listed separately
   - **Adopted**: the same for promoted adoptions, other people's upstream PRs carrying the agent's
-    fixes as my commits, or waiting for my approval when there was nothing to push
+    fixes as my commits, or waiting for my approval when there was nothing to push; not those at
+    Shelf or Attic on the board
   - **Parked**: draft staging PRs, collapsed by default
   - **Landed**: upstream parity PRs, mine or adopted, merged in the last 14 days (listed as
     upstream PRs like Upstream; on merge the same row moves from Upstream or Adopted to Landed),
