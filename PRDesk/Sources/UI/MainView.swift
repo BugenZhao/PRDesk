@@ -12,6 +12,7 @@ struct MainView: View {
 
     private static let listMinWidth: CGFloat = 560
     private static let detailMinWidth: CGFloat = 360
+    private static let detailIdealWidth: CGFloat = 480
 
     /// The filter's width: 220 where there's room, 120 beside a wide detail pane. The toolbar
     /// neither shrinks an item nor takes a new width for one it has (it overlapped its neighbors),
@@ -82,8 +83,8 @@ struct MainView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
         .inspector(isPresented: $showsDetail) {
             DetailView(isShown: showsDetail)
-                .background(DetailWidth.Anchor(range: Self.detailMinWidth ... detailMaxWidth))
-                .inspectorColumnWidth(min: Self.detailMinWidth, ideal: 480, max: detailMaxWidth)
+                .background(DetailWidth.Anchor(range: Self.detailMinWidth ... detailMaxWidth, idealWidth: Self.detailIdealWidth))
+                .inspectorColumnWidth(min: Self.detailMinWidth, ideal: Self.detailIdealWidth, max: detailMaxWidth)
         }
         .toolbar {
             // At the list's leading end, so it moves with the list rather than sitting at the

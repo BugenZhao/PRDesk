@@ -507,7 +507,11 @@ are used off the main actor); no glass on content (cards, chips, rows).
   back: moved during it, the pane was left at the old width with its content laid out wider.
   Raising the inspector's minimum doesn't change where the slide ends. A pane shown to be widened
   is shown without the slide (`disablesAnimations`), then widened. The divider moves a frame at a
-  time on a display link, as a drag would.
+  time on a display link, as a drag would. Hidden and shown, or after a relaunch, the inspector
+  comes back at its own width, not one set this way, and every slide reports each width on the
+  way: whether the pane is widened is read off its width (within a point: the divider sits on
+  pixels), never remembered (a remembered state was lost to the slides and the button then did
+  nothing at the widest).
 - The Mac's toolbar never shrinks an item: one that doesn't fit at its own width goes into the
   overflow menu (»), and a new width for an item it already has isn't taken in (the filter, from
   220 to 167, overlapped the switcher and took Sync into its capsule). So the filter has two
