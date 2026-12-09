@@ -6,9 +6,22 @@ struct MainView: View {
     @AppStorage("showsDetail") private var showsDetail = true
     /// The window's content width, which caps the detail pane.
     @State private var width: CGFloat = 0
+    /// The list's width and the list switcher's, which leave the filter its room in the toolbar.
+    @State private var listWidth: CGFloat = 0
+    @State private var pickerWidth: CGFloat = 0
 
     private static let listMinWidth: CGFloat = 560
     private static let detailMinWidth: CGFloat = 360
+
+    /// The filter's width: 220 where there's room, 120 beside a wide detail pane. The toolbar
+    /// neither shrinks an item nor takes a new width for one it has (it overlapped its neighbors),
+    /// so there are two, each its own item. The rest of the list's toolbar is the window's buttons
+    /// before the switcher, Sync after the field and the gaps between them: 180 (measured; less
+    /// and the toolbar overlaps the items rather than moving one into its overflow menu).
+    private var filterWidth: CGFloat {
+        guard listWidth > 0, pickerWidth > 0 else { return 220 }
+        return listWidth - pickerWidth - 180 >= 220 ? 220 : 120
+    }
 
     /// The widest the detail pane may get: what leaves the list its minimum. A fixed maximum lets a
     /// drag of the divider past the list's minimum widen the window instead.
@@ -66,13 +79,16 @@ struct MainView: View {
             )
         }
         .frame(minWidth: Self.listMinWidth, maxHeight: .infinity)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
         .inspector(isPresented: $showsDetail) {
             DetailView(isShown: showsDetail)
                 .background(DetailWidth.Anchor(range: Self.detailMinWidth ... detailMaxWidth))
                 .inspectorColumnWidth(min: Self.detailMinWidth, ideal: 480, max: detailMaxWidth)
         }
         .toolbar {
-            ToolbarItem(placement: .principal) {
+            // At the list's leading end, so it moves with the list rather than sitting at the
+            // window's middle, which a wide detail pane takes.
+            ToolbarItem(placement: .navigation) {
                 Picker("View", selection: $model.mode) {
                     Text("Dashboard").tag(AppModel.ListMode.dashboard)
                     Text(model.parityWaitingCount == 0 ? "Parity" : "Parity \(model.parityWaitingCount)").tag(AppModel.ListMode.parity)
@@ -81,15 +97,18 @@ struct MainView: View {
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 .fixedSize()
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pickerWidth = $0 }
             }
             // The filter and the list's own action, at the right end of the list's part of the
             // toolbar rather than over the detail pane.
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarSpacer(.flexible, placement: .primaryAction)
+            ToolbarItem(id: "filter\(Int(filterWidth))", placement: .primaryAction) {
                 FilterField(
                     text: $model.filterText,
                     prompt: "Filter (/)",
                     focusRequest: model.filterFocusRequest,
-                    onDone: { if !model.submitFilter() { model.requestTableFocus() } }
+                    onDone: { if !model.submitFilter() { model.requestTableFocus() } },
+                    width: filterWidth
                 )
             }
             // Its own capsule, so Sync doesn't read as part of the field.
@@ -101,14 +120,18 @@ struct MainView: View {
                 .help("Sync now (⌘R)")
                 .disabled(model.syncState == .syncing)
             }
-            ToolbarSpacer(.fixed, placement: .primaryAction)
-            ToolbarItem(placement: .primaryAction) {
-                Button("Detail", systemImage: "sidebar.right") {
-                    showsDetail.toggle()
+            // At the window's top right corner: here with the pane hidden, over the pane shown
+            // (`DetailToolbar`).
+            if !showsDetail {
+                ToolbarSpacer(.fixed, placement: .primaryAction)
+                ToolbarItem(placement: .primaryAction) {
+                    DetailToggle()
                 }
-                .help("Show or hide the detail pane (⌘B)")
             }
         }
+        // The window's name is in the Window menu and the Dock; in the toolbar it took the room
+        // the list's controls need beside a wide detail pane.
+        .toolbar(removing: .title)
         .modifier(ModelAlerts())
         .task {
             #if DEBUG
@@ -129,6 +152,16 @@ struct MainView: View {
             }
             GlobalHotKey.register(GlobalHotKey.showBrowserTab) { [model] in model.showBrowserTab() }
         }
+    }
+}
+
+/// Shows or hides the detail pane (⌘B).
+struct DetailToggle: View {
+    @AppStorage("showsDetail") private var showsDetail = true
+
+    var body: some View {
+        Button("Detail", systemImage: "sidebar.right") { showsDetail.toggle() }
+            .help("Show or hide the detail pane (⌘B)")
     }
 }
 

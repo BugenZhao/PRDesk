@@ -506,7 +506,14 @@ are used off the main actor); no glass on content (cards, chips, rows).
   nothing to the width it kept, and the slide ends after its last resize by putting the divider
   back: moved during it, the pane was left at the old width with its content laid out wider.
   Raising the inspector's minimum doesn't change where the slide ends. A pane shown to be widened
-  is shown without the slide (`disablesAnimations`), then widened.
+  is shown without the slide (`disablesAnimations`), then widened. The divider moves a frame at a
+  time on a display link, as a drag would.
+- The Mac's toolbar never shrinks an item: one that doesn't fit at its own width goes into the
+  overflow menu (»), and a new width for an item it already has isn't taken in (the filter, from
+  220 to 167, overlapped the switcher and took Sync into its capsule). So the filter has two
+  widths, each its own item (`ToolbarItem(id:)`), by the room the list has beside the detail pane.
+  Without the window's title the list's controls fit beside the widest detail pane (the list's
+  560). `.primaryAction` items follow the `.navigation` ones unless a flexible spacer comes first.
 - Never give views in the window a vertical `fixedSize` or a layout that grows tall at tiny widths:
   the window measures its minimum size with a very narrow proposal, and the result can force the
   window taller than the screen. `NSViewRepresentable`s should implement `sizeThatFits`.

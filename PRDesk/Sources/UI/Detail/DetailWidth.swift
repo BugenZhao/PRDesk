@@ -7,7 +7,7 @@ import SwiftUI
 /// width, so the next press widens again.
 ///
 /// SwiftUI's inspector has no width to set, only its range: this moves the divider of the
-/// `NSSplitView` it is in, as a drag would.
+/// `NSSplitView` it is in, as a drag would, a frame at a time.
 @MainActor @Observable
 final class DetailWidth {
     static let shared = DetailWidth()
@@ -21,30 +21,30 @@ final class DetailWidth {
     /// A view in the pane, to find the split view from.
     @ObservationIgnored fileprivate weak var anchor: NSView?
     @ObservationIgnored fileprivate var range: ClosedRange<CGFloat> = 0 ... 0
-    /// Widen once the pane the press showed is in, at the width it had hidden.
-    @ObservationIgnored private var widensWhenShownAt: CGFloat?
+    /// Widen once the pane the press showed is in.
+    @ObservationIgnored private var isWideningWhenShown = false
     @ObservationIgnored private var mouseMonitor: Any?
     @ObservationIgnored private weak var observedSplitView: NSSplitView?
     @ObservationIgnored private var resizeObserver: NSObjectProtocol?
+    @ObservationIgnored private var animation: DividerAnimation?
 
     private init() {}
 
     func toggle() {
         guard UserDefaults.standard.object(forKey: "showsDetail") as? Bool ?? true, let pane = pane() else {
-            // Hidden, the press shows the pane and widens it, once it is in at the width it kept
-            // (one hidden widened comes back so; one not shown since the app started has none,
-            // and is only shown). Shown without its slide, which ends by putting the divider
-            // back where it was: moved meanwhile, the pane was left narrow and its content wide.
-            if restoreWidth == nil, let pane = pane(), pane.view.frame.width > 0 {
-                observe(pane.splitView)
-                widensWhenShownAt = pane.view.frame.width
+            // Hidden, the press shows the pane and widens it once it is in (one hidden widened
+            // comes back so). Shown without its slide, which ends by putting the divider back
+            // where it was: moved meanwhile, the pane was left narrow and its content wide.
+            if restoreWidth == nil {
+                isWideningWhenShown = true
+                if let pane = pane() { observe(pane.splitView) }
             }
             var transaction = Transaction()
             transaction.disablesAnimations = true
             withTransaction(transaction) { UserDefaults.standard.set(true, forKey: "showsDetail") }
             return
         }
-        widensWhenShownAt = nil
+        isWideningWhenShown = false
         if let restoreWidth {
             setWidth(restoreWidth.clamped(to: range), of: pane)
             self.restoreWidth = nil
@@ -68,12 +68,12 @@ final class DetailWidth {
         settleShowing(pane)
     }
 
-    /// Widens the pane the press showed once it is all in at its width.
+    /// Widens the pane the press showed once it is in: without the slide, its first frame at the
+    /// window's edge is its last.
     private func settleShowing(_ pane: Pane) {
-        guard let width = widensWhenShownAt, !pane.splitView.isSubviewCollapsed(pane.view),
-              abs(pane.view.frame.maxX - pane.splitView.bounds.maxX) < 0.5,
-              abs(pane.view.frame.width - width) < 0.5 else { return }
-        widensWhenShownAt = nil
+        guard isWideningWhenShown, !pane.splitView.isSubviewCollapsed(pane.view), pane.view.frame.width > 0,
+              abs(pane.view.frame.maxX - pane.splitView.bounds.maxX) < 0.5 else { return }
+        isWideningWhenShown = false
         DispatchQueue.main.async { [weak self] in
             guard let self, let pane = self.pane() else { return }
             self.widen(pane)
@@ -103,10 +103,20 @@ final class DetailWidth {
     }
 
     private func setWidth(_ width: CGFloat, of pane: Pane) {
-        let splitView = pane.splitView
+        animation?.stop()
+        let from = pane.view.frame.width
+        guard abs(width - from) > 0.5 else { return }
+        animation = DividerAnimation(in: pane.splitView) { [weak self] progress in
+            guard let self, let pane = self.pane() else { return }
+            self.place(from + (width - from) * progress, pane)
+            if progress == 1 { self.animation = nil }
+        }
+    }
+
+    private func place(_ width: CGFloat, _ pane: Pane) {
         // The divider's position is its leading edge; the pane begins past it.
-        let position = pane.view.frame.maxX - width - splitView.dividerThickness
-        splitView.setPosition(position, ofDividerAt: pane.dividerIndex)
+        let position = pane.view.frame.maxX - width - pane.splitView.dividerThickness
+        pane.splitView.setPosition(position.rounded(), ofDividerAt: pane.dividerIndex)
     }
 
     /// Watches the divider being dragged (to forget the width to go back to) and double-clicked.
@@ -135,7 +145,7 @@ final class DetailWidth {
     private func splitViewDidResize() {
         guard let pane = pane() else { return }
         settleShowing(pane)
-        guard restoreWidth != nil, !pane.splitView.isSubviewCollapsed(pane.view) else { return }
+        guard restoreWidth != nil, animation == nil, !pane.splitView.isSubviewCollapsed(pane.view) else { return }
         // Moved by a drag (the window resizing moves the list, not the pane) or squeezed by the
         // window getting narrower: either way it is no longer as widened.
         if abs(pane.view.frame.width - widenedTo) > 0.5 { restoreWidth = nil }
@@ -178,6 +188,38 @@ extension DetailWidth {
             super.layout()
             DetailWidth.shared.paneDidLayOut()
         }
+    }
+}
+
+/// Steps a value from 0 to 1 on the display's frames, eased out, over the time the system takes to
+/// show or hide a pane.
+@MainActor
+private final class DividerAnimation: NSObject {
+    private let step: (CGFloat) -> Void
+    private var link: CADisplayLink?
+    private var start: CFTimeInterval?
+    private static let duration: CFTimeInterval = 0.25
+
+    init(in view: NSView, step: @escaping (CGFloat) -> Void) {
+        self.step = step
+        super.init()
+        link = view.displayLink(target: self, selector: #selector(frame(_:)))
+        link?.add(to: .main, forMode: .common)
+    }
+
+    @objc private func frame(_ link: CADisplayLink) {
+        let start = start ?? link.timestamp
+        self.start = start
+        let t = min(1, (link.targetTimestamp - start) / Self.duration)
+        // Ease out (cubic): quick to start, as a press should be.
+        let progress = t == 1 ? 1 : 1 - pow(1 - t, 3)
+        if t == 1 { stop() }
+        step(progress)
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
     }
 }
 

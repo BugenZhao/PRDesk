@@ -468,7 +468,8 @@ well
 ### 4.4 Filtering
 
 - The filter field sits on the list side of the toolbar (`/` focuses it; return, or esc when empty,
-  goes back to the list); free text matches title, number and author
+  goes back to the list), at its right end after the list switcher, narrower beside a wide detail
+  pane so that the list's controls all fit; free text matches title, number and author
 - Tokens: `is:pr` `is:issue` `is:draft` `is:open` `is:unread` `is:pinned` `is:first` `is:regular`
   `status:triage|desk|tray|shelf|attic` (the old names work too) `turn:me` `author:x` `label:x` `ci:fail` `p:h`
   `area:grpc` (a short or full name without spaces, or `none`) `org:redhat` `merged:>=10`; a leading `-` negates
@@ -498,7 +499,7 @@ well
 | `⌘1` / `⌘2` / `⌘3` | Switch to Dashboard / Parity / Inbox |
 | `⌥⌘1` / `⌥⌘2` | Switch a PR's detail to Conversation / Commits |
 | `⌘B` | Show / hide the detail pane (kept across relaunches) |
-| `⌥⌘B` | Widen Detail: the detail pane to the widest it may be now (the list keeps its minimum), showing it if hidden; again, Restore Detail Width puts it back. A double-click on the pane's divider does the same. Dragging the divider in between forgets the width to go back to |
+| `⌥⌘B` | Widen Detail: the detail pane slides to the widest it may be now (the list keeps its minimum), showing it if hidden; again, Restore Detail Width puts it back. Also the button at the pane's top left, and a double-click on its divider. Dragging the divider in between forgets the width to go back to |
 | `⌃⌥⌘D` | Global: open the issue / PR of Yab's current tab in the desk (§6, back to the desk from the browser) |
 | `⌘V` | Outside text fields (in the list or the detail pages, or with nothing focused), open the issue / PR the link on the clipboard points to |
 | `⌥↑` / `⌥↓` | Move along the selected PR's stack to the next level (toward the base / the top, §6) |

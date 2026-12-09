@@ -32,8 +32,12 @@ struct FilterField: NSViewRepresentable {
         }
     }
 
+    /// The toolbar gives an item its ideal width or moves it into the overflow menu, never less:
+    /// the width is the room the list's toolbar has (`MainView`).
+    var width: CGFloat = 220
+
     func sizeThatFits(_ proposal: ProposedViewSize, nsView _: NSSearchField, context _: Context) -> CGSize? {
-        CGSize(width: 220, height: proposal.height ?? 28)
+        CGSize(width: width, height: proposal.height ?? 28)
     }
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }

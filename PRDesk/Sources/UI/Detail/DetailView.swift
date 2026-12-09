@@ -73,6 +73,18 @@ struct DetailView: View {
 
 /// The Conversation / Commits tabs in the inspector's part of the window toolbar. Its own
 /// modifier, so the toolbar is only rebuilt when the tabs come or go, not on every selection.
+/// Widen Detail / Restore Detail Width (⌥⌘B).
+private struct WidenButton: View {
+    var body: some View {
+        let isWidened = DetailWidth.shared.isWidened
+        Button(
+            isWidened ? "Restore Detail Width" : "Widen Detail",
+            systemImage: isWidened ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+        ) { DetailWidth.shared.toggle() }
+            .help(isWidened ? "Put the detail pane back to its width (⌥⌘B)" : "Widen the detail pane as far as the list allows (⌥⌘B)")
+    }
+}
+
 private struct DetailToolbar: ViewModifier {
     let isShown: Bool
     let showsTabs: Bool
@@ -80,13 +92,15 @@ private struct DetailToolbar: ViewModifier {
 
     func body(content: Content) -> some View {
         content.toolbar {
-            // Over the pane it switches, only for a PR. Otherwise an invisible spacer stands in:
-            // without an item of its own the inspector has no toolbar section, and the list's
-            // buttons jump to the window's far edge.
+            // Widen Detail at the pane's leading end; the tabs over the pane they switch, only
+            // for a PR; the detail toggle at the trailing end, the window's corner, where the
+            // list has it with the pane hidden.
             if isShown {
+                ToolbarItem {
+                    WidenButton()
+                }
+                ToolbarSpacer(.flexible)
                 if showsTabs {
-                    // Spacers on both sides center the tabs over the pane.
-                    ToolbarSpacer(.flexible)
                     ToolbarItem {
                         Picker("View", selection: $tab) {
                             Text("Conversation").tag(DetailView.DetailTab.conversation)
@@ -97,8 +111,9 @@ private struct DetailToolbar: ViewModifier {
                         .fixedSize()
                     }
                     ToolbarSpacer(.flexible)
-                } else {
-                    ToolbarSpacer(.flexible)
+                }
+                ToolbarItem {
+                    DetailToggle()
                 }
             }
         }
