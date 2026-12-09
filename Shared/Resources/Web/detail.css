@@ -149,9 +149,14 @@ html[data-platform="phone"] .reactions > .icon-link::after { content: ""; positi
   background: var(--card); border: 0.5px solid var(--separator); border-radius: 8px; padding: 10px;
 }
 .card.new { border: 1.5px solid var(--accent); padding: 9px; }
-/* Held at the top while a long comment scrolls by, as a file's header is (below the bars on iOS). */
+/* Held at the top while a long comment scrolls by, as a file's header is (below the bars on iOS),
+   with the card's own room above it and the body's below: it reaches into the card's padding and
+   the body's margin, which leaves the card as it was at rest. Under a finger that is also how
+   the head folds the card from the card's top edge down to its body (the line alone was 22
+   points to hit). */
 .card .head {
   position: sticky; top: var(--bars, 0px); z-index: 2; background: var(--card);
+  margin: -10px 0 -8px; padding: 10px 0 8px;
   display: flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap;
   -webkit-user-select: none; user-select: none; cursor: default;
 }
@@ -161,10 +166,7 @@ html[data-platform="phone"] .reactions > .icon-link::after { content: ""; positi
 .card .head > .person { flex: 0 1 auto; }
 .card .head .login, .card .head > .verb { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .card .head > .verb { flex: 0 1 auto; }
-/* Under a finger the head folds the card from the card's top edge down to its body: the line
-   alone was 22 points to hit. */
-html[data-platform="phone"] .card .head { margin: -10px 0 -8px; padding: 10px 0 8px; }
-html[data-platform="phone"] .card.new .head { margin-top: -9px; padding-top: 9px; }
+.card.new .head { margin-top: -9px; padding-top: 9px; }
 .chev { color: var(--secondary); width: 10px; height: 10px; }
 .card:not(.collapsed) > .head .chev, .file:not(.collapsed) > .fhead .chev { transform: rotate(90deg); }
 .card > .body { margin-top: 8px; }
