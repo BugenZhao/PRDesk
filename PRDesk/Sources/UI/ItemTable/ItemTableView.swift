@@ -625,6 +625,8 @@ struct ItemTableView: NSViewRepresentable {
                 let item = NSMenuItem(title: login, action: #selector(requestReviewOfLogin(_:)), keyEquivalent: "")
                 item.representedObject = login
                 item.target = self
+                // macOS 27 hides menu items' images unless told otherwise; a face is the point here.
+                if #available(macOS 27, *) { item.preferredImageVisibility = .visible }
                 if let avatar = AvatarCache.shared.cachedMenuAvatar(for: login) {
                     item.image = avatar
                 } else {
