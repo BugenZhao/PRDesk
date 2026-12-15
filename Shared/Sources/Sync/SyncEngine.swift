@@ -96,23 +96,32 @@ actor SyncEngine {
 
         // One advanced search for everything tracked; `involves:` covers author, assignee, mentions
         // and commenters, but not review requests or reviews. The parity agent's staging PRs on the
-        // fork are a second, small search.
+        // fork are a second, small search, and the viewer's own PRs there a third.
+        let forkQuery = "repo:\(Fork.repo) \(Fork.qualifier(viewer: viewer))"
         let queries = [
             "repo:\(Self.repo) (involves:\(viewer) OR review-requested:\(viewer) OR reviewed-by:\(viewer) OR label:rust)",
             "repo:\(Parity.repo) \(Parity.qualifier)",
+            forkQuery,
         ]
+        // The fork's own search came after the others: its first run looks back as a first sync
+        // would, once.
+        let forkFilled = try await db.meta(Self.forkSearchKey) != nil
+        let forkSince = forkFilled ? since : min(since, startedAt.addingTimeInterval(-DeviceRole.current.initialLookback))
         // Search pages are slow (GitHub computes mergeability and CI counts per PR), so long ranges
         // are cut into windows fetched in parallel; a short incremental range uses small pages.
-        let windows = Self.windows(from: since, to: startedAt)
-        let pageSize = windows.count > 1 ? ItemQuery.fullSyncPageSize : ItemQuery.incrementalPageSize
-        let jobs = queries.flatMap { query in windows.map { (query: query, from: $0.from, to: $0.to) } }
+        let jobs = queries.flatMap { query in
+            let windows = Self.windows(from: query == forkQuery ? forkSince : since, to: startedAt)
+            let pageSize = windows.count > 1 ? ItemQuery.fullSyncPageSize : ItemQuery.incrementalPageSize
+            return windows.map { (query: query, from: $0.from, to: $0.to, pageSize: pageSize) }
+        }
         // The board is read alongside the searches (its pages come one after another, so it takes
         // a while); its items are refreshed after them, once what the searches found is stored.
         let readBoard = includeBoard || boardSyncedAt.map { startedAt.timeIntervalSince($0) >= Self.boardSyncInterval } ?? true
         async let board = readBoard ? syncBoard() : nil
         var fetched = try await Self.concurrently(jobs) { job in
-            try await self.fetch(query: job.query, from: job.from, to: job.to, pageSize: pageSize)
+            try await self.fetch(query: job.query, from: job.from, to: job.to, pageSize: job.pageSize)
         }.reduce(0, +)
+        if !forkFilled { try await db.setMeta(Self.forkSearchKey, Self.format(startedAt)) }
         if let contentIDs = try await board {
             fetched += try await refreshBoardItems(contentIDs)
             boardSyncedAt = startedAt
@@ -159,6 +168,8 @@ actor SyncEngine {
     }
 
     private static let advisoryReviewsKey = "advisoryReviewsFilled"
+    /// Set once the viewer's own fork PRs were searched for as far back as a first sync looks.
+    private static let forkSearchKey = "forkSearchFilled"
 
     /// Fetches, once, the reviews GitHub doesn't count (`Item.advisoryReviews`) of the open PRs
     /// stored before they were fetched with every item: a sync fetches only what was updated since

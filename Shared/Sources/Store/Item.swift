@@ -170,8 +170,8 @@ extension Item {
     var isUpstream: Bool { repo.caseInsensitiveCompare(SyncEngine.repo) == .orderedSame }
 
     /// A staging PR of the parity agent on its fork (SPEC §3.2). The fork also holds Bugen's own PRs
-    /// (stacks under an upstream PR, say), which come in through notifications and links: those
-    /// are not the agent's and stay out of the Parity tab.
+    /// (stacks under an upstream PR, say), which are not the agent's and stay out of the Parity tab
+    /// (`isOnFork`).
     var isParityStaging: Bool {
         repo.caseInsensitiveCompare(Parity.repo) == .orderedSame && kind == .pullRequest && Parity.isBot(author)
     }
@@ -181,6 +181,12 @@ extension Item {
 
     /// Listed in the Parity tab rather than on the dashboard.
     var isParity: Bool { isParityStaging || isParityUpstream }
+
+    /// A PR on the fork that isn't the parity agent's: the viewer's own (the Fork section, SPEC
+    /// §3.4), or someone else's, which the app leaves alone.
+    var isOnFork: Bool {
+        repo.caseInsensitiveCompare(Fork.repo) == .orderedSame && kind == .pullRequest && !Parity.isBot(author)
+    }
 
     /// Repository and number, which name an item across repositories (as notifications do).
     var repoNumber: String { "\(repo.lowercased())#\(number)" }

@@ -227,8 +227,8 @@ private struct DetailHeader: View {
 
     private var controls: some View {
         HStack(spacing: 8) {
-            // Staging PRs aren't on the board (SPEC §3.2).
-            if !item.isParityStaging { boardControls }
+            // Staging PRs and the viewer's own fork PRs aren't on the board (SPEC §3.2, §3.4).
+            if !item.isParityStaging, !item.isOnFork { boardControls }
             parkButton
             Spacer()
             if model.detailState == .loading || isSettingDraft {

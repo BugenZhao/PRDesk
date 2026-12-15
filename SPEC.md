@@ -7,7 +7,7 @@ implementation that doesn't consult the source of any existing tool. Two apps: t
 ## 1. Scope
 
 - Repository: `vllm-project/vllm`; also the parity agent's staging PRs on `BugenZhao/vllm`, which
-  appear only in the Parity tab (§3.2)
+  appear only in the Parity tab (§3.2), and my own PRs there, in the Dashboard's Fork group (§3.4)
 - Items: PRs and issues
 - User: the user signed in to `gh` (BugenZhao); every "me / you" means them
 - Source of truth for triage and pins: the GitHub Project **Bugen's Board** (`vllm-project` #56), see §3.1
@@ -174,7 +174,7 @@ every stage is computed from state on GitHub.
 - **Staging PRs**: PRs on `BugenZhao/vllm` opened by `richard-for-bugen[bot]`
   (`author:app/richard-for-bugen`), synced incrementally with the main repository, with the same
   90-day lookback. PRs I opened on the fork myself (e.g. a stack under an upstream PR) aren't
-  staging PRs; they don't go to the Parity tab and appear only in the Inbox
+  staging PRs; they don't go to the Parity tab but to the Dashboard's Fork group (§3.4)
 - **Matching**: by branch name. Staging branches are `richard/parity-fix-<slug>`,
   `richard/parity-impl-<slug>` or `richard/parity-run-<slug>`; the promoted upstream PR is mine, on
   `bz/rust-parity-<slug>` (a run PR's slug carries the `run-` prefix on both sides). Only open or
@@ -343,6 +343,32 @@ doesn't matter here: the send is done once the POST is answered. With a webhook 
 directly too, and sets Merging after a 🚀 like the Mac; without one it opens the draft on the bot
 by its id, set in its Settings. In tests, dry-run only logs instead of sending.
 
+## 3.4 My PRs on the fork
+
+Besides the agent's, I open PRs on `BugenZhao/vllm` myself for a while: work not ready for upstream,
+a stack on the branch of an upstream PR of mine, a draft to run CI on. They are mine and aren't
+parity, so they are on the Dashboard, in a group of their own.
+
+- **Sync**: a third small search beside the other two, `repo:BugenZhao/vllm is:pr author:@me`,
+  incremental like them with the same 90-day lookback (its first run looks back that far once, also
+  where the others are long synced)
+- **Fork** group (§4.1): my open fork PRs. They aren't on the board (an org's project, and a mess
+  there), so like staging PRs they have no Status, Priority or pin: those keys do nothing on them,
+  and they never go to Desk, Good or Pinned. They are in Recently viewed, the Inbox and Recently
+  closed (once merged or closed) like any other, and their details are prefetched as Desk's are.
+  Turn is as for my own PRs (§8). Other people's PRs on the fork are left alone
+- **Stacks across repositories**: an upstream PR I opened holds its head branch on the fork too,
+  so a fork PR based on that branch is on it (joined by branch, dashed): the rail in the list, the
+  stack panel in the detail and `⌥↑` / `⌥↓` go between them, though the two are in different
+  repositories (and usually groups: a short fading line, §4.1)
+- **Twin**: a fork PR whose head branch went upstream as a PR of mine (the open one, else the
+  newest) is paired with it: `l` goes from one to the other, and the fork PR's row says so
+- **Tags** after the title, on fork PRs only: `upstream #68841` (gray) while the twin is open;
+  orange once the PR is left over, `upstream #68841 merged` (or closed) for the twin, else `base
+  #70361 merged` (or closed) for the PR holding the branch it is based on (the open one, else the
+  newest). Left-over PRs go last in the group, after drafts, to be closed by hand: the app never
+  closes one itself
+
 ## 4. Main window
 
 ```
@@ -393,6 +419,7 @@ Top to bottom:
 - **Desk**: the same, without approval; mine first
 - **Triage**: untriaged open items opened by others, plus woken Shelf items
 - **Tray**: open items with Status = Tray, collapsed by default; mine first
+- **Fork**: my own open PRs on my fork (§3.4), off the board; drafts, then left-over ones last
 - **Recently closed**: items merged / closed in the last 14 days, collapsed by default
 - **Shelf**, **Attic**: open items with that Status, collapsed by default
 
@@ -417,7 +444,8 @@ it, so setting a Status or pin from the list shows it took
 **Stacks**: PRs of one stack in the same group sit together, base on top and the top of the stack at
 the bottom, the whole run placed where the base would sort under the current sort (on any column).
 Stacks are GitHub's official stacks (`stack` / `stackEntry`, members joined by position), plus PRs
-in the same repository whose base branch is another PR's head branch, plus PRs whose commits start
+in the same repository whose base branch is another PR's head branch (or, for a fork PR, the head
+branch of an upstream PR from the fork, §3.4), plus PRs whose commits start
 with another PR's (stacks GitHub doesn't know about). The last are stacks from forks, whose authors
 can't push branches upstream: every level is based on `main` and carries the commits of the levels
 below it until they merge. The list query fetches each PR's first and head commits; for PRs that
@@ -498,7 +526,7 @@ well
 | `⇧⌘C`, `⌘C` | Copy GitHub links, one per line (`⇧⌘C` works with any focus: all selected items when the list is focused, otherwise the item in the detail; `⌘C` only in the list). Rows can also be dragged out sideways, as links with titles |
 | `⌥E` / `⌥F` / `⌥D`, `r` | Send to a Grok Bot: 👀 Investigate / 🔥 Track / 🫴 Adopt by the send panel, with room for a note; 🚀 Merge, which always opens the panel first (§3.3; `⌥R` too). No single key sends at once: a message can't be taken back, and a stray key mustn't send one |
 | `t` | Open the agent session (the board's Session field, the newest one; in the desktop app when there is one; §3.3) |
-| `l` | Go to the linked PR: the other end of a parity pair (§3.2), whichever tab it is in: a staging PR's adopted or promoted upstream PR, or an upstream PR's staging PR (also Go to Linked PR in the row's context menu) |
+| `l` | Go to the linked PR: the other end of a parity pair (§3.2), whichever tab it is in: a staging PR's adopted or promoted upstream PR, or an upstream PR's staging PR; else a fork PR's twin upstream, or its fork PR (§3.4) (also Go to Linked PR in the row's context menu) |
 | `a` | Add to Desk: keep an item opened from a link (§6), in Triage |
 | `c` | Focus the comment box |
 | `⌘R` | Sync now |

@@ -222,6 +222,10 @@ enum ItemColumn: String, CaseIterable {
         if let heading = row.heading {
             runs.append(.heading(heading.label, sent: heading.isSent))
         }
+        // A fork PR's upstream side: its branch open upstream, or the PR left over.
+        if let fork = row.fork {
+            runs.append(.chip(fork.label, color: fork.isStale ? .systemOrange : .secondaryLabelColor))
+        }
         if let note = row.note {
             runs.append(.chip(note.reasonLabel, color: .controlAccentColor))
             // The Inbox has no triage sections, so say where the item stands.

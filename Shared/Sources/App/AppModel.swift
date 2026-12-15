@@ -376,19 +376,23 @@ final class AppModel {
 
     /// The staging PR of each upstream PR promoted from one, by the upstream PR's id.
     @ObservationIgnored private var upstreamStaging: [Item.ID: Item] = [:]
+    /// The viewer's fork PRs' links to upstream (`Fork.Links`), as of the last rebuild.
+    @ObservationIgnored private var forkLinks = Fork.Links()
 
     /// The adoption a staging PR makes, or an upstream PR is the subject of.
     func adoption(of item: Item) -> Parity.Adoption? { adoptions.of(item) }
 
     /// The PR at the other end of an item's parity pair, as repository and number (it may not be
     /// stored): an adoption's adopted PR or staging PR, a staging PR's promoted upstream PR, or an
-    /// upstream PR's staging PR.
+    /// upstream PR's staging PR. Else, for a fork PR of the viewer's, the upstream PR on its branch,
+    /// and for that upstream PR the fork PR.
     func linkedPR(of item: Item) -> (repo: String, number: Int)? {
         if let adoption = adoptions.of(item) {
             if adoption.staging.id != item.id { return (adoption.staging.repo, adoption.staging.number) }
             return Parity.adoptedNumber(item.headRef).map { (SyncEngine.repo, $0) }
         }
-        return (stagingUpstream[item.id] ?? upstreamStaging[item.id]).map { ($0.repo, $0.number) }
+        let linked = stagingUpstream[item.id] ?? upstreamStaging[item.id] ?? forkLinks.upstreamOf[item.id] ?? forkLinks.forkOf[item.id]
+        return linked.map { ($0.repo, $0.number) }
     }
 
     private func updateBadge() {
@@ -529,8 +533,8 @@ final class AppModel {
     @discardableResult
     func stepInStack(_ offset: Int) -> Bool {
         guard let item = selectedItem, let ladder = stackLadder else { return false }
-        if let number = ladder.neighbor(of: item.number, offset: offset) {
-            openItem(repo: ladder.repo, number: number, asLink: false)
+        if let neighbor = ladder.neighbor(of: item.number, offset: offset) {
+            openItem(repo: neighbor.repo, number: neighbor.number, asLink: false)
         }
         return true
     }
@@ -695,6 +699,7 @@ final class AppModel {
             insight: insight,
             board: board,
             adoption: adoptions.byUpstream[item.id].flatMap { $0.isActive ? $0 : nil },
+            fork: forkLinks.notes[item.id],
             colleagueReviews: colleagueReviews,
             awaitedReviewers: awaitedReviewers,
             testLines: snapshot.testLines[item.id].flatMap { $0.head == item.headCommit ? $0 : nil }
@@ -1599,6 +1604,8 @@ final class AppModel {
         if item.isParity { return paritySections[item.id] != nil }
         let row = row(for: item)
         if row.board?.isForeign == true { return false }
+        // Someone else's PR on the fork is no section's.
+        if item.isOnFork, !row.insight.isMine { return false }
         let cutoff = Date().addingTimeInterval(-ListSection.closedRetention)
         return item.isOpen || (item.closedAt ?? item.updatedAt) >= cutoff || row.isPinned
     }
@@ -2389,7 +2396,7 @@ final class AppModel {
             let row = row(for: item)
             if row.board?.isForeign == true { return false }
             if item.isParity, item.isOpen, !item.isDraft { return true }
-            if let section = ListSection.triageSection(of: row), section == .working || section == .good { return true }
+            if let section = ListSection.triageSection(of: row), [.working, .good, .fork].contains(section) { return true }
             return row.isPinned || inboxItems.contains(item.repoNumber) || recent.contains(item.id)
         }
     }
@@ -2472,7 +2479,7 @@ final class AppModel {
 
     // MARK: Rows
 
-    private static let dashboardSections: [ListSection] = [.recent, .pinned, .good, .working, .triage, .backlog, .closed, .skipped, .muted]
+    private static let dashboardSections: [ListSection] = [.recent, .pinned, .good, .working, .triage, .backlog, .fork, .closed, .skipped, .muted]
 
     private func rebuild() {
         isRebuilding = true
@@ -2511,6 +2518,7 @@ final class AppModel {
             guard let row = itemsByID[key.itemID].map(row(for:)) else { continue }
             if sort.areInIncreasingOrder(held, row) || sort.areInIncreasingOrder(row, held) || held.insight.isMine != row.insight.isMine
                 || held.insight.turn != row.insight.turn || held.isMerging != row.isMerging
+                || held.fork?.isStale != row.fork?.isStale || held.item.isDraft != row.item.isDraft
             {
                 displacedRows.insert(key)
             }
@@ -2561,6 +2569,7 @@ final class AppModel {
         }
 
         adoptions = Parity.adoptions(in: snapshot.items, viewer: viewer)
+        forkLinks = Fork.links(in: snapshot.items, viewer: viewer)
         let all: [ItemRow] = snapshot.items.compactMap { item in
             let row = row(for: item)
             // Items of the other tracker sharing the board are none of the app's business.
@@ -2569,8 +2578,8 @@ final class AppModel {
             return row
         }
         // Staging PRs and the upstream PRs promoted from them show in the Parity tab, not the
-        // dashboard; adopted PRs show in both once promoted.
-        let candidates = all.filter { $0.item.isUpstream && !$0.item.isParity }
+        // dashboard; adopted PRs show in both once promoted. The viewer's own fork PRs are in Fork.
+        let candidates = all.filter { ($0.item.isUpstream && !$0.item.isParity) || ($0.item.isOnFork && $0.insight.isMine) }
         var parity = Parity.sections(of: all, adoptions: adoptions)
         for (section, rows) in parity {
             parity[section] = rows.map { row in
@@ -2690,6 +2699,9 @@ final class AppModel {
         // What waits for 🚀 comes before what Merger is already merging.
         let good = members[.good] ?? []
         members[.good] = Self.first(good) { !placed($0).isMerging }
+        // Fork PRs being worked on first, then drafts, then those left over.
+        let fork = members[.fork] ?? []
+        members[.fork] = Self.first(Self.first(fork) { placed($0).fork?.isStale != true }) { !placed($0).item.isDraft && placed($0).fork?.isStale != true }
         // Stacks stay together, where their base sorts; Recently viewed keeps its order (by when
         // each item was opened). Pinned sorts like the rest, so its stacks group too.
         // Members in other sections (or filtered out) show as stubs on the rail.

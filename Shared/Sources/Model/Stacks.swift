@@ -104,7 +104,8 @@ enum StackLayout {
 }
 
 /// Keeps PR stacks together in the list (SPEC §4.1): the members of one stack within a section
-/// follow one another, the base first, where the base itself sorts.
+/// follow one another, the base first, where the base itself sorts. A fork PR based on the
+/// branch of an upstream PR from the fork is on that PR (`Fork.headKeys`).
 enum Stacks {
     /// The repository's default branch, which a stack's base targets.
     static let defaultBranch = "main"
@@ -218,7 +219,7 @@ enum Stacks {
             guard item.kind == .pullRequest else { continue }
             let repo = item.repo.lowercased()
             if let key = stackKey(item) { stacks.insert(key) }
-            if let head = item.headRef { heads.insert("\(repo):\(head)") }
+            heads.formUnion(Fork.headKeys(item))
             if let base = item.baseRef, base != defaultBranch { bases.insert("\(repo):\(base)") }
             if let key = commitKey(item) { commits.insert(key) }
         }
@@ -227,7 +228,7 @@ enum Stacks {
             let repo = item.repo.lowercased()
             if let key = stackKey(item), stacks.contains(key) { return true }
             if let base = item.baseRef, base != defaultBranch, heads.contains("\(repo):\(base)") { return true }
-            if let head = item.headRef, bases.contains("\(repo):\(head)") { return true }
+            if Fork.headKeys(item).contains(where: bases.contains) { return true }
             if let key = commitKey(item), commits.contains(key) { return true }
             return false
         }
@@ -241,10 +242,10 @@ enum Stacks {
         var byHead: [String: Int] = [:]
         var byStack: [String: [(position: Int, index: Int)]] = [:]
         for (index, item) in items.enumerated() where item.kind == .pullRequest {
-            // A branch name can come back on a later PR; the open one, else the first listed.
-            if let head = item.headRef {
-                let key = "\(item.repo.lowercased()):\(head)"
-                if byHead[key].map({ items[$0].isOpen || !item.isOpen }) != true { byHead[key] = index }
+            // A branch name can come back on a later PR; the open one, else the first listed. An
+            // upstream PR from the fork holds its branch there too, where fork PRs are based on it.
+            for key in Fork.headKeys(item) where byHead[key].map({ items[$0].isOpen || !item.isOpen }) != true {
+                byHead[key] = index
             }
             if let key = stackKey(item), let position = item.stackPosition { byStack[key, default: []].append((position, index)) }
         }
@@ -355,6 +356,9 @@ struct PRStack: Codable, Equatable, Sendable {
         var closedAt: Date?
         var baseRef: String
         var headRef: String
+        /// For a PR of another repository than the ladder's (a fork PR's base upstream, or the fork
+        /// PRs on an upstream PR from the fork): its repository. Never stored with a stack.
+        var repo: String? = nil
     }
 
     /// The most entries the detail query asks for.
@@ -472,12 +476,12 @@ struct StackLadder: Equatable {
 
     var mergedCount: Int { rungs.count { $0.entry.state == .merged || $0.upstream?.state == .merged } }
 
-    /// The number of the PR before or after `number` in the ladder's rows (`offset` -1 toward the
-    /// base).
-    func neighbor(of number: Int, offset: Int) -> Int? {
-        guard let index = rungs.firstIndex(where: { $0.entry.number == number }) else { return nil }
+    /// The PR before or after `number` (of the ladder's repository) in the ladder's rows (`offset`
+    /// -1 toward the base), as repository and number.
+    func neighbor(of number: Int, offset: Int) -> (repo: String, number: Int)? {
+        guard let index = rungs.firstIndex(where: { $0.entry.repo == nil && $0.entry.number == number }) else { return nil }
         let target = index + offset
-        return rungs.indices.contains(target) ? rungs[target].entry.number : nil
+        return rungs.indices.contains(target) ? (rungs[target].entry.repo ?? repo, rungs[target].entry.number) : nil
     }
 
     /// Most PRs the ladder gathers by branch.
@@ -485,11 +489,32 @@ struct StackLadder: Equatable {
 
     /// The ladder for `item`: its GitHub stack (of those known, or else its members among
     /// `items`), the PRs below it by base branch, and the open PRs based on any of their branches,
-    /// among `items`. Nil when the item stands alone.
+    /// among `items`. Across the fork and upstream, by branch alone: a fork PR based on the branch of
+    /// an upstream PR from the fork is on it (`Fork.holds`). Nil when the item stands alone.
     static func of(_ item: Item, stacks: [PRStack], items: [Item], upstreamOf: (Item) -> Item?) -> StackLadder? {
         guard item.kind == .pullRequest else { return nil }
         let local = items.filter { $0.kind == .pullRequest && $0.repo.caseInsensitiveCompare(item.repo) == .orderedSame }
+        // The other repository's PRs a stack can reach: from the fork, the upstream PRs opened from
+        // it; from upstream, the fork's PRs.
+        let isFork = item.repo.caseInsensitiveCompare(Fork.repo) == .orderedSame
+        let bridged = items.filter { isFork ? Fork.isFromFork($0) : $0.isOnFork }
+        let reachable = local + bridged
         let byNumber = Dictionary(local.map { ($0.number, $0) }, uniquingKeysWith: { a, _ in a })
+        func key(repo: String, number: Int) -> String { "\(repo.lowercased())#\(number)" }
+        func key(_ entry: PRStack.Entry) -> String { key(repo: entry.repo ?? item.repo, number: entry.number) }
+        func key(_ item: Item) -> String { key(repo: item.repo, number: item.number) }
+        let byKey = Dictionary(reachable.map { (key($0), $0) }, uniquingKeysWith: { a, _ in a })
+        func entry(_ other: Item) -> PRStack.Entry {
+            var entry = PRStack.Entry(other, position: 0)
+            if other.repo.caseInsensitiveCompare(item.repo) != .orderedSame { entry.repo = other.repo }
+            return entry
+        }
+        /// Whether the PR of `head` holds the branch `entry` is based on.
+        func holdsBase(of entry: PRStack.Entry, _ head: PRStack.Entry) -> Bool {
+            guard entry.baseRef != Stacks.defaultBranch else { return false }
+            if let holder = byKey[key(head)] { return Fork.holds(holder, branch: entry.baseRef, in: entry.repo ?? item.repo) }
+            return head.repo == nil && entry.repo == nil && head.headRef == entry.baseRef
+        }
         // The PR each one's commits start with.
         let onCommits = Dictionary(
             zip(local, Stacks.commitParents(of: local)).compactMap { item, parent in parent.map { (item.number, local[$0].number) } },
@@ -516,49 +541,53 @@ struct StackLadder: Equatable {
         if entries.isEmpty { entries = [PRStack.Entry(item, position: 0)] }
 
         // Down by base branch, or the commits it starts with, from the lowest PR.
-        var seen = Set(entries.map(\.number))
+        var seen = Set(entries.map(key))
         func pick(_ candidates: [Item]) -> Item? {
             candidates.max { ($0.isOpen ? 1 : 0, $0.number) < ($1.isOpen ? 1 : 0, $1.number) }
         }
         func below(_ lowest: PRStack.Entry) -> Item? {
             if lowest.baseRef != Stacks.defaultBranch {
-                return pick(local.filter { $0.headRef == lowest.baseRef && !seen.contains($0.number) })
+                return pick(reachable.filter { !seen.contains(key($0)) && holdsBase(of: lowest, entry($0)) })
             }
-            return onCommits[lowest.number].flatMap { seen.contains($0) ? nil : byNumber[$0] }
+            guard lowest.repo == nil else { return nil }
+            return onCommits[lowest.number].flatMap { seen.contains(key(repo: item.repo, number: $0)) ? nil : byNumber[$0] }
         }
         while entries.count < limit, let lowest = entries.first, let below = below(lowest) {
-            entries.insert(PRStack.Entry(below, position: 0), at: 0)
-            seen.insert(below.number)
+            entries.insert(entry(below), at: 0)
+            seen.insert(key(below))
         }
         // Up: open PRs based on any branch here or starting with the commits of a PR here, and on
         // theirs.
         var frontier = entries
         while !frontier.isEmpty, entries.count < limit {
-            let heads = Set(frontier.map(\.headRef))
-            let numbers = Set(frontier.map(\.number))
-            let above = local.filter { candidate in
-                candidate.isOpen && !seen.contains(candidate.number)
-                    && (heads.contains(candidate.baseRef ?? "") || onCommits[candidate.number].map(numbers.contains) == true)
+            let numbers = Set(frontier.filter { $0.repo == nil }.map(\.number))
+            let above = reachable.filter { candidate in
+                guard candidate.isOpen, !seen.contains(key(candidate)) else { return false }
+                let candidateEntry = entry(candidate)
+                if frontier.contains(where: { holdsBase(of: candidateEntry, $0) }) { return true }
+                return candidateEntry.repo == nil && onCommits[candidate.number].map(numbers.contains) == true
             }
             .sorted { $0.number < $1.number }
             .prefix(limit - entries.count)
-            let added = above.map { PRStack.Entry($0, position: 0) }
+            let added = above.map(entry)
             entries += added
-            seen.formUnion(above.map(\.number))
+            seen.formUnion(above.map(key))
             frontier = added
         }
         guard entries.count > 1 else { return nil }
 
         // Each PR's GitHub stack and place in it: the one shown, or else as last fetched here.
         let places: [(stack: Int, position: Int)?] = entries.map { entry in
+            guard entry.repo == nil else { return nil }
             if let number, stacked.contains(entry.number) { return (number, entry.position) }
             guard let item = byNumber[entry.number], let stack = item.stackNumber, let position = item.stackPosition else { return nil }
             return (stack, position)
         }
         // Parents: the stack member below, the PR whose head branch is the base, or the PR whose
         // commits it starts with.
-        let indexByHead = Dictionary(entries.enumerated().map { ($1.headRef, $0) }, uniquingKeysWith: { a, _ in a })
-        let indexByNumber = Dictionary(entries.enumerated().map { ($1.number, $0) }, uniquingKeysWith: { a, _ in a })
+        let indexByNumber = Dictionary(
+            entries.enumerated().filter { $1.repo == nil }.map { ($1.number, $0) }, uniquingKeysWith: { a, _ in a }
+        )
         let parents: [(node: Int, link: StackRail.Link)?] = entries.enumerated().map { index, entry in
             if let place = places[index],
                let below = entries.indices.filter({ places[$0]?.stack == place.stack && places[$0]!.position < place.position })
@@ -566,10 +595,10 @@ struct StackLadder: Equatable {
             {
                 return (below, .stack)
             }
-            if entry.baseRef != Stacks.defaultBranch, let other = indexByHead[entry.baseRef], other != index {
+            if let other = entries.indices.first(where: { $0 != index && holdsBase(of: entry, entries[$0]) }) {
                 return (other, .branch)
             }
-            if entry.baseRef == Stacks.defaultBranch, let number = onCommits[entry.number],
+            if entry.repo == nil, entry.baseRef == Stacks.defaultBranch, let number = onCommits[entry.number],
                let other = indexByNumber[number], other != index
             {
                 return (other, .commits)
@@ -582,8 +611,8 @@ struct StackLadder: Equatable {
         }
         let rungs = layout.map { node, rail in
             Rung(
-                entry: entries[node], upstream: byNumber[entries[node].number].flatMap(upstreamOf), rail: rail,
-                parent: parents[node].map { entries[$0.node].number }, link: parents[node]?.link
+                entry: entries[node], upstream: entries[node].repo == nil ? byNumber[entries[node].number].flatMap(upstreamOf) : nil,
+                rail: rail, parent: parents[node].map { entries[$0.node].number }, link: parents[node]?.link
             )
         }
         return StackLadder(repo: item.repo, number: number, rungs: rungs)

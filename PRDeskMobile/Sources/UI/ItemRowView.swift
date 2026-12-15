@@ -347,11 +347,17 @@ struct ItemRowView: View {
         }
     }
 
-    /// What marks the item beside its title: where a held row goes, why it is in the Inbox, why a
-    /// Shelf item woke. An agent session or an adoption marks the state icon instead (`stateIcon`).
+    /// What marks the item beside its title: where a held row goes, a fork PR's upstream side, why
+    /// it is in the Inbox, why a Shelf item woke. An agent session or an adoption marks the state
+    /// icon instead (`stateIcon`).
     @ViewBuilder private var tags: some View {
         if let heading = row.heading {
             HeadingMarker(heading: heading).fixedSize()
+        }
+        if let fork = row.fork {
+            Chip(text: fork.label, color: fork.isStale ? .orange : .secondaryText)
+                .fixedSize()
+                .accessibilityHint(fork.help)
         }
         if let note = row.note {
             HStack(spacing: 0) {

@@ -41,7 +41,7 @@ struct StackPanel: View {
     }
 
     private var header: some View {
-        let index = ladder.rungs.firstIndex { $0.entry.number == item.number }
+        let index = ladder.rungs.firstIndex { isCurrent($0.entry) }
         let parts = [
             ladder.number.map { "Stack \($0)" } ?? unofficialTitle,
             index.map { "\($0 + 1) of \(ladder.rungs.count)" },
@@ -75,16 +75,22 @@ struct StackPanel: View {
         ladder.number != nil ? "main" : ladder.rungs.first?.entry.baseRef ?? "main"
     }
 
+    /// The selected PR's own row: a PR of another repository never is.
+    private func isCurrent(_ entry: PRStack.Entry) -> Bool {
+        entry.repo == nil && entry.number == item.number
+    }
+
     private func rungRow(_ rung: StackLadder.Rung) -> some View {
         let entry = rung.entry
-        let isCurrent = entry.number == item.number
+        let isCurrent = isCurrent(entry)
+        let repo = entry.repo ?? ladder.repo
         return Button {
-            model.openItem(repo: ladder.repo, number: entry.number, asLink: false)
+            model.openItem(repo: repo, number: entry.number, asLink: false)
         } label: {
             row {
                 // A staging PR landed upstream is closed on the fork; it shows as merged. One Merger
                 // is merging is purple too, as in the list.
-                let isMerging = entry.state == .open && !entry.isDraft && model.isMerging(repo: ladder.repo, number: entry.number)
+                let isMerging = entry.state == .open && !entry.isDraft && model.isMerging(repo: repo, number: entry.number)
                 StackRailView(rail: rung.rail, height: Self.rowHeight, color: rung.upstream?.state == .merged || isMerging ? .purple : entry.stateColor, hollow: entry.state == .open && entry.isDraft)
                     .help(isMerging ? "\(entry.stateDescription), being merged by Merger" : entry.stateDescription)
                 Text("#\(String(entry.number))")
@@ -102,7 +108,7 @@ struct StackPanel: View {
         .buttonStyle(.plain)
         // Not disabled, which would gray it out: the current row is the one to read.
         .allowsHitTesting(!isCurrent)
-        .help(entry.title)
+        .help(entry.repo.map { "\(entry.title)\nIn \($0)" } ?? entry.title)
     }
 
     private func mergedRow(_ rungs: [StackLadder.Rung], rail: StackRail, id: String) -> some View {
@@ -176,7 +182,7 @@ struct StackPanel: View {
             ceil((text as NSString).size(withAttributes: [.font: font]).width)
         }
         return ladder.rungs.contains { rung in
-            let font = rung.entry.number == item.number ? bold : body
+            let font = isCurrent(rung.entry) ? bold : body
             var needed = 2 * 8 + StackRailShape.width + 6 + measure("#\(rung.entry.number)", digits) + 6
                 + measure(rung.entry.title, font) + 8
             if let note = noteText(rung) {

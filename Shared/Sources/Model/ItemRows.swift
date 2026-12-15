@@ -16,6 +16,8 @@ struct ItemRow: Hashable, Sendable {
     var pairedIsMerging = false
     /// For an upstream PR the parity agent is adopting (or adopted), the adoption.
     var adoption: Parity.Adoption?
+    /// For the viewer's own fork PR, what its row says about its upstream side (`Fork.Note`).
+    var fork: Fork.Note?
     /// Its place on a stack's rail, when other members of its stack are in the same section.
     var rail: StackRail?
     /// Reviews by colleagues who can't push, which GitHub doesn't count.
@@ -102,7 +104,7 @@ struct ItemRow: Hashable, Sendable {
 }
 
 enum ListSection: String, CaseIterable, Codable, Sendable {
-    case opened, recent, pinned, working, good, triage, backlog, closed, skipped, muted, inbox
+    case opened, recent, pinned, working, good, triage, backlog, fork, closed, skipped, muted, inbox
     case parityReview, parityDiscussing, parityApproved, parityUpstream, parityAdopted, parityParked, parityLanded, parityRejected
 
     /// The section's name as a held row's marker gives it (`ItemRow.Heading`).
@@ -119,6 +121,7 @@ enum ListSection: String, CaseIterable, Codable, Sendable {
         case .good: "Good"
         case .triage: "Triage"
         case .backlog: "Tray"
+        case .fork: "Fork"
         case .closed: "Recently closed"
         case .skipped: "Shelf"
         case .muted: "Attic"
@@ -151,6 +154,8 @@ enum ListSection: String, CaseIterable, Codable, Sendable {
             "No Status yet: not on the board, on it without a Status, or Done but open again. Also Shelf items someone asked you about since, with the reason. Your own items count as Desk instead."
         case .backlog:
             "Status Tray (old Backlog): worth caring about, but later. Your own items go first. The subscription is left alone."
+        case .fork:
+            "Your own open PRs on your fork (\(Fork.repo)), not the parity agent's: work there for now, off the board, so no Status or pin. A tag says when the branch is open upstream too, or is left over: its upstream PR, or the PR it is based on, merged or closed. Drafts and left-over ones go last."
         case .closed:
             "Merged or closed in the last \(Int(Self.closedRetention / 86400)) days, whatever the Status. The board's own workflow sets Done."
         case .skipped:
@@ -158,7 +163,7 @@ enum ListSection: String, CaseIterable, Codable, Sendable {
         case .muted:
             "Status Attic (old Muted): put away for good. Never back in Triage, and the Inbox and unread counts leave it out. Unsubscribed like Shelf: GitHub can't ignore an item, so mentions and review requests still notify, and the subscription they bring is turned off again."
         case .inbox:
-            "GitHub notifications for this repository and the parity fork where you take part. Not tied to the board."
+            "GitHub notifications for this repository and your fork where you take part. Not tied to the board."
         case .parityReview:
             "Staging PRs of the parity agent waiting on your review: new, or the agent pushed or replied since you last commented. Approve to let it promote; Park makes it a draft (later), Close means no."
         case .parityDiscussing:
@@ -200,8 +205,13 @@ enum ListSection: String, CaseIterable, Codable, Sendable {
     }
 
     /// The dashboard section an item's Status and state put it in, parity PRs included (which the
-    /// dashboard leaves to the Parity tab), or nil for items the app leaves alone.
+    /// dashboard leaves to the Parity tab), or nil for items the app leaves alone. The viewer's own
+    /// fork PRs are off the board: Fork while open, then Recently closed.
     static func statusSection(of row: ItemRow) -> ListSection? {
+        if row.item.isOnFork {
+            guard row.insight.isMine else { return nil }
+            return row.item.isOpen ? .fork : .closed
+        }
         if row.board?.isForeign == true || !row.item.isUpstream { return nil }
         guard row.item.isOpen else { return .closed }
         switch row.listedTriage {
