@@ -37,7 +37,7 @@ struct DetailView: View {
             _ = pages.timeline.webView
             // Links to the repository's (and the parity fork's) issues and PRs open here, not in the browser.
             for page in pages.all {
-                page.openItem = { [model] repo, number in model.openItem(repo: repo, number: number) }
+                page.openLink = { [model] url in model.follow(pageLink: url) }
                 page.hoverLink = { [model, linkPopover] hover in linkPopover.hover(hover, model: model) }
             }
         }

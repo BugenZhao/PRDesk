@@ -29,6 +29,14 @@ struct TimelineDocument {
     let cardCount: Int
     /// The conversation as a tree, whose nodes the page finds by the payload's `outline`.
     let outline: ConversationOutline
+    /// Where the place asked for (`linked`) is, if it is here.
+    let linkedPlace: Place?
+
+    /// A block of the page, and a comment or reply in it.
+    struct Place: Equatable, Sendable {
+        var block: String
+        var part: String?
+    }
 
     /// The newest this many cards start expanded; older ones show a one-line preview.
     private static let expandedTail = 5
@@ -36,7 +44,7 @@ struct TimelineDocument {
 
     init(
         item: Item, detail: ItemDetail, previousSeenAt: Date?, start: ConversationStart = .firstNew,
-        showAutomated: Bool, people: some TimelinePeople
+        showAutomated: Bool, linked: ItemLink.Place? = nil, people: some TimelinePeople
     ) {
         // A pushed commit's line names it by its short sha, which the Commits tab's list has too.
         let commits = Dictionary((detail.commits ?? []).map { ($0.shortOid, $0) }) { first, _ in first }
@@ -45,10 +53,11 @@ struct TimelineDocument {
         func shows(_ actor: String?, automated: Bool) -> Bool {
             showAutomated || !automated || item.isParityStaging && Parity.isBot(actor)
         }
-        let groups = Self.group(detail.entries.filter { shows($0.actor, automated: $0.isHiddenAutomation) }.map { entry in
+        // What a link leads to shows, automated or not.
+        let groups = Self.group(detail.entries.filter { shows($0.actor, automated: $0.isHiddenAutomation) || $0.contains(linked) }.map { entry in
             var entry = entry
             for index in entry.reviewComments.indices {
-                entry.reviewComments[index].replies?.removeAll { !shows($0.actor, automated: $0.isAutomated) }
+                entry.reviewComments[index].replies?.removeAll { !shows($0.actor, automated: $0.isAutomated) && !$0.isAt(linked) }
             }
             return entry
         })
@@ -100,6 +109,13 @@ struct TimelineDocument {
         }
 
         cardCount = cards.count
+        linkedPlace = if linked == .description {
+            blocks.first?.id == Self.descriptionID ? Place(block: Self.descriptionID) : nil
+        } else {
+            groups.lazy.compactMap { group in
+                group.entries.first { $0.contains(linked) }.map { Place(block: group.id, part: $0.part(at: linked)) }
+            }.first
+        }
         let anchors: [ConversationOutline.Anchor]
         (self.outline, anchors) = outline.build()
         let document = Document(
@@ -288,7 +304,7 @@ struct TimelineDocument {
         }
 
         private func reply(_ reply: ReviewReply) -> String {
-            var html = #"<div class="rc-reply\#(isNew(reply) ? " new" : "")"><div class="rc-reply-head">"#
+            var html = #"<div class="rc-reply\#(isNew(reply) ? " new" : "")" data-id="\#(reply.id.htmlEscaped)"><div class="rc-reply-head">"#
             html += avatar(reply.actor, small: true) + person(reply.actor) + age(reply.at, cls: "c-secondary")
             if isNew(reply) { html += #"<span class="chip accent">New</span>"# }
             html += #"<span class="spacer"></span>"# + reactButton(reply.id) + openLink(reply.url) + "</div>"

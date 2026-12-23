@@ -119,3 +119,38 @@ extension SyncEngine {
         return states
     }
 }
+
+private struct TimelineMention: Decodable, Sendable {
+    struct Source: Decodable, Sendable {
+        struct Issue: Decodable, Sendable {
+            let id: Int
+            let htmlURL: String
+
+            private enum CodingKeys: String, CodingKey {
+                case id
+                case htmlURL = "html_url"
+            }
+        }
+
+        let issue: Issue?
+    }
+
+    let source: Source?
+}
+
+extension SyncEngine {
+    /// The page of the issue or PR with GitHub's number `sourceID` that mentioned item `number`:
+    /// GraphQL has no such number of a PR (its own is another), REST's timeline does.
+    func fetchMentionURL(repo: String, number: Int, sourceID: Int) async throws -> String? {
+        for page in 1 ... 20 {
+            let events = try await client.rest(
+                "GET", "/repos/\(repo)/issues/\(number)/timeline",
+                query: [URLQueryItem(name: "per_page", value: "100"), URLQueryItem(name: "page", value: String(page))],
+                as: [TimelineMention].self
+            )
+            if let found = events.lazy.compactMap({ $0.source?.issue }).first(where: { $0.id == sourceID }) { return found.htmlURL }
+            if events.count < 100 { break }
+        }
+        return nil
+    }
+}

@@ -174,8 +174,7 @@ const PRDesk = (() => {
     return topInset + (head && !element.contains(head) ? head.getBoundingClientRect().height : 0);
   }
 
-  function scrollToElement(element) {
-    const gap = element.closest(".card, .file") === element ? 10 : 4;
+  function scrollToElement(element, gap = element.closest(".card, .file") === element ? 10 : 4) {
     const top = element.getBoundingClientRect().top + scrollY - gap - readingTop(element);
     scrollTo(0, Math.max(0, top));
   }
@@ -299,7 +298,7 @@ const PRDesk = (() => {
   function updateCard(element, block) {
     const old = element._block || {};
     element._block = block;
-    element.className = "card" + (block.cls ? " " + block.cls : "") + (block.fixed ? " fixed" : "");
+    element.className = "card" + (block.cls ? " " + block.cls : "") + (block.fixed ? " fixed" : "") + (element.matches(".linked") ? " linked" : "");
     if (old.head !== block.head) {
       element.children[0].innerHTML = block.head;
       refreshAges(element.children[0]);
@@ -314,7 +313,7 @@ const PRDesk = (() => {
   function updateRow(element, block) {
     if (element._block && element._block.html === block.html && element._block.cls === block.cls) return;
     element._block = block;
-    element.className = block.cls;
+    element.className = block.cls + (element.matches(".linked") ? " linked" : "");
     element.innerHTML = block.html;
     enrich(element);
     refreshAges(element);
@@ -454,6 +453,48 @@ const PRDesk = (() => {
       applyExpansion(block);
     }
     goToEntry(entry);
+  }
+
+  function clearFlash() {
+    document.querySelectorAll(".linked").forEach((element) => element.classList.remove("linked"));
+  }
+
+  /** Points out what a link led to, for a moment. */
+  function flash(element) {
+    clearFlash();
+    // Laid out without it, or it doesn't start over.
+    void element.offsetWidth;
+    element.classList.add("linked");
+    element.addEventListener("animationend", (event) => {
+      if (event.target === element) element.classList.remove("linked");
+    }, { once: true });
+  }
+
+  /** Goes to the place a link names, a block or a comment in it; false if it isn't here. */
+  function revealEntry({ block, part }) {
+    const element = timeline.blocks.get(block);
+    if (!element) return false;
+    if (element.dataset.type === "card" && !isExpanded(element)) {
+      timeline.expanded.set(block, true);
+      applyExpansion(element);
+    }
+    const target = (part && element.querySelector(`[data-id="${CSS.escape(part)}"]`)) || element;
+    // A line of its own is read with what is around it.
+    if (element.dataset.type === "row") scrollToElement(target, innerHeight / 5); else scrollToElement(target);
+    const entry = outline.find((entry) => part && entry.comment === part)
+      ?? outline.find((entry) => entry.block === block && !entry.isSection) ?? outline.find((entry) => entry.block === block);
+    goneToEntry = entry?.id ?? null;
+    goneToEntryY = scrollY;
+    // What is new and comes later doesn't take the page from it.
+    timeline.awaitingNew = false;
+    reportCurrentEntry();
+    flash(target);
+    return true;
+  }
+
+  /** Goes to what a link names, on either page; false if it isn't here (yet). */
+  function reveal(place) {
+    return document.documentElement.dataset.page === "files" ? revealFile(place) : revealEntry(place);
   }
 
   /** The next comment or thread in sight, past the description's headings, or (-1) the start of
@@ -760,6 +801,7 @@ const PRDesk = (() => {
     }
     parts.push("</div>");
     diff.innerHTML = parts.join("");
+    markLinked(element);
   }
 
   // MARK: Copying as a diff
@@ -945,6 +987,13 @@ const PRDesk = (() => {
     else element._shown.clear();
     if (element.classList.contains("collapsed")) element._built = false;
     else rebuildDiff(element, place);
+    if (element._linkWaits) {
+      element._linkWaits = false;
+      if (!goToLine(element)) {
+        goToFile(element);
+        flash(element.children[0]);
+      }
+    }
   }
 
   // MARK: Side by side
@@ -1006,8 +1055,9 @@ const PRDesk = (() => {
    */
   function holdingPlace(change) {
     const file = goneTo();
+    const isAtLine = gotoLine;
     change();
-    if (file) goToFile(file);
+    if (file && !(isAtLine && goToLine(file))) goToFile(file);
   }
 
   /**
@@ -1209,6 +1259,8 @@ const PRDesk = (() => {
    */
   let gotoFile = null;
   let gotoY = 0;
+  /** It was gone to for the lines a link names in it. */
+  let gotoLine = false;
   let reportedFile = null;
 
   function goneTo() {
@@ -1249,8 +1301,111 @@ const PRDesk = (() => {
     if (!element) return;
     scrollToElement(element);
     gotoFile = element;
+    gotoLine = false;
     gotoY = scrollY;
     reportCurrentFile();
+  }
+
+  // MARK: Lines a link names
+
+  /** The row a line is in, numbered as in the old file or the new; null if it isn't shown. */
+  function rowOfLine(element, { old, number }) {
+    return element.querySelector(
+      `.split .n.${old ? "o" : "w"}[data-n="${number}"], .diff:not(.split) .n:nth-child(${old ? 1 : 2})[data-n="${number}"]`
+    )?.parentElement ?? null;
+  }
+
+  /** Marks the lines a link named, for as long as another isn't followed. */
+  function markLinked(element) {
+    const linked = element._linked;
+    const from = linked && rowOfLine(element, linked.from), to = linked && rowOfLine(element, linked.to);
+    if (!from && !to) return;
+    const rows = [...element.querySelectorAll(".l")];
+    const ends = [rows.indexOf(from ?? to), rows.indexOf(to ?? from)].sort((a, b) => a - b);
+    for (const row of rows.slice(ends[0], ends[1] + 1)) row.classList.add("on");
+  }
+
+  /** Has the lines left out of the diff around one brought out; false if it isn't among them. */
+  function bringOut(element, { old, number }) {
+    const hunks = hunksOf(element);
+    const [first, end] = old ? ["old", "oldEnd"] : ["now", "nowEnd"];
+    for (let index = 0; index <= hunks.length; index++) {
+      const start = index ? hunks[index - 1][end] : 1;
+      const next = index < hunks.length ? hunks[index][first] : Infinity;
+      if (number < start || number >= next) continue;
+      const shown = element._shown.get(index) || { top: 0, foot: 0 };
+      // From the nearer end, and a few lines past it.
+      if (number - start < next - number) shown.top = Math.max(shown.top, number - start + 1 + expandStep);
+      else shown.foot = Math.max(shown.foot, next - number + expandStep);
+      element._shown.set(index, shown);
+      return true;
+    }
+    return false;
+  }
+
+  /** Scrolls to the lines a link named, a few lines above them in sight; false if they aren't shown. */
+  function goToLine(element) {
+    const linked = element._linked;
+    const row = linked && (rowOfLine(element, linked.from) ?? rowOfLine(element, linked.to));
+    if (!row) return false;
+    // Laid out for good, not only near the screen (`.chunk`): until then it is as tall as it is
+    // taken for, less than its wrapped lines, and the row measured past the file's own end.
+    row.parentElement.style.contentVisibility = "visible";
+    const scroll = () => {
+      const above = topInset + element.children[0].getBoundingClientRect().height + 4 * lineHeight;
+      scrollTo(0, Math.max(0, row.getBoundingClientRect().top + scrollY - above));
+      gotoFile = element;
+      gotoLine = true;
+      gotoY = scrollY;
+    };
+    scroll();
+    reportCurrentFile();
+    // The rows above it are laid out once they are near the screen: again after that.
+    let frames = 3;
+    const settle = () => {
+      if (!row.isConnected || goneTo() !== element || !gotoLine) return;
+      scroll();
+      if (--frames) requestAnimationFrame(settle);
+    };
+    requestAnimationFrame(settle);
+    return true;
+  }
+
+  /** Opens and goes to the file a link names (by its path's hash), and the lines; false if it isn't here. */
+  function revealFile({ file, from, to }) {
+    const element = [...files.elements.values()].find((element) => element.dataset.url.endsWith(`#diff-${file}`));
+    if (!element) return false;
+    clearFlash();
+    for (const other of files.elements.values()) {
+      if (!other._linked) continue;
+      other._linked = null;
+      other.querySelectorAll(".l.on").forEach((row) => row.classList.remove("on"));
+    }
+    if (!isFileExpanded(element)) setFileExpanded(element, true);
+    if (from) {
+      element._linked = { from, to: to ?? from };
+      const hidden = isExpandable(element) && element._textState !== "failed" && element._textState !== "changed";
+      if (!element._built) {
+        builder.unobserve(element);
+        buildDiff(element);
+      } else {
+        markLinked(element);
+      }
+      const missing = [from, to ?? from].filter((line) => !rowOfLine(element, line));
+      if (hidden && missing.filter((line) => bringOut(element, line)).length) {
+        if (element._text) {
+          buildDiff(element);
+        } else {
+          element._linkWaits = true;
+          showExpanded(element);
+        }
+      }
+      if (goToLine(element)) return true;
+    }
+    goToFile(element);
+    // Lines still to come are marked when they do.
+    if (!element._linkWaits) flash(element.children[0]);
+    return true;
   }
 
   /** The next file, or (-1) the start of the one being read, then the one before it. */
@@ -1294,32 +1449,18 @@ const PRDesk = (() => {
     return itemLink((document.documentElement.dataset.page === "files" ? files.url : timeline.url) || "");
   }
 
-  /** Expands and scrolls to the comment a link's anchor names, if this page shows it. */
-  function revealAnchor(hash) {
-    const anchor = document.querySelector(`a.icon-link[href$="${CSS.escape(hash)}"]`);
-    const card = anchor && anchor.closest(".card");
-    if (!card) return false;
-    timeline.expanded.set(card.dataset.id, true);
-    applyExpansion(card);
-    scrollToElement(anchor.closest(".rc-reply, .rc") || card);
-    return true;
-  }
-
   /**
-   * Links to those repositories' issues and PRs open in the app; a link into the item already shown
-   * scrolls to its comment. ⌘-click, the ↗ buttons and other links go to the browser.
+   * Links to those repositories' issues and PRs open in the app, at the place they name, in the
+   * item shown too. ⌘-click, the ↗ buttons and other links go to the browser.
    */
   function handleLink(event, link) {
     if (event.metaKey || event.shiftKey || event.altKey || link.closest(".icon-link")) return;
     const target = itemLink(link.href);
     if (!target) return;
-    const current = currentItem();
-    if (current && target.repo === current.repo && target.number === current.number) {
-      if (target.hash ? revealAnchor(target.hash) : !target.subpage) event.preventDefault();
-      return;
-    }
     event.preventDefault();
-    post({ type: "openItem", repo: target.repo, number: Number(target.number) });
+    const current = currentItem();
+    const isHere = current && target.repo === current.repo && target.number === current.number;
+    if (!isHere || target.hash || target.subpage) post({ type: "openItem", url: link.href });
   }
 
   // The pointer on a link to another item, for the app to preview it (the Mac; under a finger
@@ -1433,7 +1574,7 @@ const PRDesk = (() => {
 
   return {
     renderTimeline,
-    revealAnchor,
+    reveal,
     setAllCards,
     openEntry,
     stepEntry,

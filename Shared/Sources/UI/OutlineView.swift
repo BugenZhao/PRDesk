@@ -152,3 +152,30 @@ private struct OutlineLabel: View {
             .compactMap(\.self).filter { !$0.isEmpty }.joined(separator: "\n")
     }
 }
+
+extension View {
+    /// Has the conversation go to the place in it that a link names, now or once the detail has it.
+    func followsLink(_ opened: OpenedLink?, to place: TimelineDocument.Place?, detail: ItemDetail, state: ConversationState) -> some View {
+        modifier(FollowsLink(opened: opened, place: place, detail: detail, state: state))
+    }
+}
+
+private struct FollowsLink: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let opened: OpenedLink?
+    let place: TimelineDocument.Place?
+    let detail: ItemDetail
+    let state: ConversationState
+
+    private struct Trigger: Equatable {
+        var link: OpenedLink.ID?
+        var place: TimelineDocument.Place?
+        var fetchedAt: Date
+    }
+
+    func body(content: Content) -> some View {
+        content.onChange(of: Trigger(link: opened?.id, place: place, fetchedAt: detail.fetchedAt), initial: true) {
+            if let opened { state.follow(opened, to: place, detailFrom: detail.fetchedAt, model: model) }
+        }
+    }
+}

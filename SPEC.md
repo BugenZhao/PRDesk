@@ -809,8 +809,26 @@ the iPad to read rather than work out again (§9, Badges).
   app: ones already in the list are jumped to (expanding their group and clearing the filter if
   needed); others are fetched on the spot into an **Opened from links** group at the top of the
   list (kept only for this run, not stored; a parity item, §3.2, at the top of the Parity tab), where they can be added with Add to Desk (`a`, into
-  Triage), and setting Status / Priority / Pin adds them as well. A link to a comment on the current
-  item expands and scrolls to that comment. ⌘-click and the ↗ button still open the browser
+  Triage), and setting Status / Priority / Pin adds them as well. They open at the place they name
+  (**Places in links**, below), in the item shown too; one in it that the app doesn't know is
+  opened in the browser. ⌘-click and the ↗ button still open the browser
+  - **Places in links**: the same for a link clicked, pasted, dropped, typed in the filter field, of
+    the browser's tab in front, or shared to the iPad and iPhone; the same link again goes there again
+    - In the conversation: the description (`#issue-…`), a comment (`#issuecomment-…`), a review
+      (`#pullrequestreview-…`), a comment on a line or a reply to one (`#discussion_r…`, and `#r…` of
+      the files' page), an event (`#event-…`), pushed commits (`#commits-pushed-…`), a mention by another
+      item (`#ref-issue-…`, `#ref-pullrequest-…`: GitHub is asked which one, by REST). The card
+      opens, and what was linked is ringed for two seconds. Automation hidden there shows if it is
+      what the link names, until another link or item is opened. A place the detail doesn't have
+      may be newer than it: the detail is fetched again, once
+    - In the Commits tab: all changes (`/files`, `/changes`), one commit (`/commits/<sha>`,
+      `/changes/<sha>`), everything up to one (`/files/<sha>`, as GitHub links a review's files), a stretch
+      (`/files/<a>..<b>`); as rows of the list where they are ones, else (commits pushed over since)
+      as a range of its own, named in the bar. With `#diff-…`, the file is opened and gone to, and with
+      lines (`R12`, `L5-R8`) those, in yellow until another link is followed; lines the diff leaves
+      out are brought out first
+    - Also the item open beside a project's board (`…/projects/56?…&issue=…`), and the PR of an Actions run
+      (`…/actions/runs/…?pr=…`), with its checks
   - **Previews**: the pointer resting on such a link (0.4 s; sooner from one link to the next)
     shows the item's card, a native popover: state, whole title, the beginning of the description,
     the author and their badges, Status, the latest event and whose turn it is, reviews, CI and
@@ -834,11 +852,8 @@ the iPad to read rather than work out again (§9, Badges).
   tab (`yab exec`, read-only), brings the window forward, and opens the issue / PR it points to by
   the rules for links above: selected if in the list; expanded / filter cleared and then selected
   if on the desk but hidden; otherwise fetched into **Opened from links**. This counts as opening
-  (marked read, added to Recently viewed). `/files`, `/changes` or `/commits` in the link switches to
-  Commits on All changes (`/commits/<sha>` and `/changes/<sha>` with that commit selected),
-  and `/checks` opens the checks popover; `#issuecomment-…`, `#discussion_r…`, `#pullrequestreview-…` and the like scroll
-  to that comment once it appears in the conversation (if the cache doesn't have it yet, once the
-  live detail arrives). If the tab isn't an issue / PR of these two repositories, an alert says so.
+  (marked read, added to Recently viewed). It opens at the place the link names (**Places in links**,
+  above), and `/checks` opens the checks popover. If the tab isn't an issue / PR of these two repositories, an alert says so.
   Without Yab: `⌘V` to paste a link outside text fields, dropping a link on the list, or typing a
   link in the filter field and pressing `↩` does the same; `#123` in the filter field is fetched on
   `↩` only when nothing in the list matches, otherwise `↩` goes back to the list as usual
@@ -1105,7 +1120,7 @@ The page gets the whole pane:
 
 - The header going with the page, what is scrolled past isn't seen: an item followed to by a link
   (in a page, shared to the app, its linked PR) starts at its header, as a web page would, unless
-  the link names a comment, and so does one never opened on this device. One picked from the list
+  the link names a place in it, and so does one never opened on this device. One picked from the list
   that was open before goes to its first new entry or where it was left (§6), and back and forward
   do too
 - The header, the tabs and a tab's own bars (the commits and their options, the files' counts) lie

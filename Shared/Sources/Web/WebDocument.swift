@@ -31,7 +31,7 @@ final class WebDocument: NSObject {
 
     let kind: Kind
     /// Opens issue or PR `number` of a repository (`owner/name`) in the app, for a link to it.
-    var openItem: ((String, Int) -> Void)?
+    var openLink: ((String) -> Void)?
     /// Adds or takes back the viewer's reaction on a node, for clicking a reaction under it.
     var toggleReaction: ((Reaction.Content, String) -> Void)?
     /// Ticks or clears a file's "Viewed" mark, by path.
@@ -104,9 +104,9 @@ final class WebDocument: NSObject {
     private var settings: [String: String] = [:]
     /// One-off scripts waiting for the page, in order.
     private var pendingScripts: [String] = []
-    /// A comment to scroll to (GitHub's fragment, `#issuecomment-…`) once the document for `key`
-    /// shows it, which may take the fresh detail after the cached one; gives up after a few renders.
-    private var pendingAnchor: (key: String, fragment: String, tries: Int)?
+    /// A place to go to (`PRDesk.reveal`) once the document for `key` shows it; given up after a
+    /// few renders.
+    private var pendingPlace: (id: UUID, key: String, place: [String: Any], tries: Int)?
 
     /// Shows `payload`, a JSON document for the page; a new `key` starts the page over.
     func render(key: String, payload: String) {
@@ -114,7 +114,7 @@ final class WebDocument: NSObject {
         sentPayload = payload
         if key != shownKey {
             shownKey = key
-            if pendingAnchor?.key != key { pendingAnchor = nil }
+            if pendingPlace?.key != key { pendingPlace = nil }
             #if os(macOS)
                 hoverLink?(nil)
             #endif
@@ -141,7 +141,7 @@ final class WebDocument: NSObject {
             #if os(macOS)
                 self?.textFinder.noteClientStringWillChange()
             #endif
-            self?.revealPendingAnchor()
+            self?.revealPendingPlace()
         }
     }
 
@@ -153,20 +153,20 @@ final class WebDocument: NSObject {
         #endif
     }
 
-    /// Scrolls the conversation of `key` to a comment, now if it shows it, or after a later render.
-    func reveal(fragment: String, key: String) {
-        pendingAnchor = (key, fragment, 0)
-        if isReady, shownKey == key, pendingRender == nil, sentPayload != nil { revealPendingAnchor() }
+    /// Goes to a place in the document for `key`, now if it shows it, or after a later render.
+    func reveal(_ place: [String: Any], key: String) {
+        pendingPlace = (UUID(), key, place, 0)
+        if isReady, shownKey == key, pendingRender == nil, sentPayload != nil { revealPendingPlace() }
     }
 
-    private func revealPendingAnchor() {
-        guard kind == .timeline, let anchor = pendingAnchor, anchor.key == shownKey else { return }
+    private func revealPendingPlace() {
+        guard let pending = pendingPlace, pending.key == shownKey else { return }
         webView.callAsyncJavaScript(
-            "return PRDesk.revealAnchor(fragment)", arguments: ["fragment": anchor.fragment], in: nil, in: .page
+            "return PRDesk.reveal(place)", arguments: ["place": pending.place], in: nil, in: .page
         ) { [weak self] result in
-            guard let self, pendingAnchor?.key == anchor.key, pendingAnchor?.fragment == anchor.fragment else { return }
+            guard let self, pendingPlace?.id == pending.id else { return }
             let found = (try? result.get()) as? Bool == true
-            if found || anchor.tries >= 2 { pendingAnchor = nil } else { pendingAnchor?.tries += 1 }
+            if found || pending.tries >= 2 { pendingPlace = nil } else { pendingPlace?.tries += 1 }
         }
     }
 
@@ -272,7 +272,7 @@ extension WebDocument: WKScriptMessageHandler {
         case "openProfile":
             if let login = body["login"] as? String { AppModel.openProfile(login) }
         case "openItem":
-            if let repo = body["repo"] as? String, let number = body["number"] as? Int { openItem?(repo, number) }
+            if let url = body["url"] as? String { openLink?(url) }
         #if os(macOS)
             case "linkHover":
                 if let repo = body["repo"] as? String, let number = body["number"] as? Int,

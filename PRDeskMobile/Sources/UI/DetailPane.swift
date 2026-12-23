@@ -677,11 +677,13 @@ private struct Conversation: View {
     @State private var width: CGFloat = 0
 
     private var page: WebDocument { state.page }
+    /// The link last followed, if it is to this item.
+    private var opened: OpenedLink? { model.openedLink.flatMap { $0.link.key == item.repoNumber ? $0 : nil } }
 
     var body: some View {
         let document = TimelineDocument(
             item: item, detail: detail, previousSeenAt: model.selectedItemPreviousSeenAt,
-            start: model.selectedItemStart, showAutomated: showAutomated, people: model
+            start: model.selectedItemStart, showAutomated: showAutomated, linked: opened?.link.place, people: model
         )
         HStack(spacing: 0) {
             if showsOutline, width >= CommitsState.widthForTree {
@@ -692,12 +694,7 @@ private struct Conversation: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: document.outline, initial: true) { _, outline in state.outline = outline }
-        // A link that pointed to a comment of this item scrolls to it.
-        .onChange(of: model.linkedComment, initial: true) { _, link in
-            if let link, let fragment = link.anchor, link.key == item.repoNumber {
-                page.reveal(fragment: fragment, key: item.id)
-            }
-        }
+        .followsLink(opened, to: document.linkedPlace, detail: detail, state: state)
     }
 }
 

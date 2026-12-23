@@ -31,9 +31,13 @@ struct ConversationView: View {
         return isOutlineBeside && margin < CommitsState.treeWidth ? CommitsState.treeWidth : 0
     }
 
+    /// The link last followed, if it is to this item.
+    private var opened: OpenedLink? { model.openedLink.flatMap { $0.link.key == item.repoNumber ? $0 : nil } }
+
     var body: some View {
         let document = TimelineDocument(
-            item: item, detail: detail, previousSeenAt: previousSeenAt, showAutomated: showAutomated, people: model
+            item: item, detail: detail, previousSeenAt: previousSeenAt, showAutomated: showAutomated,
+            linked: opened?.link.place, people: model
         )
         VStack(spacing: 0) {
             toolbar(cardCount: document.cardCount)
@@ -74,8 +78,8 @@ struct ConversationView: View {
             page.reactionMenu = { [model] subject in Self.reactionMenu(subject, model: model) }
             page.toggleReaction = { [model] content, subject in model.toggleReaction(content, on: subject) }
         }
-        // A link that pointed to a comment of this item (e.g. Yab's tab in front) scrolls to it.
-        .onChange(of: model.linkedComment, initial: true) { _, link in pages.reveal(link, in: item) }
+        // A link to a place in this item (e.g. Yab's tab in front) goes there.
+        .followsLink(opened, to: document.linkedPlace, detail: detail, state: state)
     }
 
     /// The outline, beside the page where there is room, else in a popover; as the file tree's.

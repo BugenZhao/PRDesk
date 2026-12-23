@@ -161,6 +161,41 @@ struct CommitHistory: Sendable {
         return nil
     }
 
+    /// What a link's changes are here: everything, rows of the list, or else a range of its own.
+    enum Pick: Equatable, Sendable {
+        case all
+        case rows(Set<String>)
+        case range(CommitRange)
+    }
+
+    /// - Parameter baseRef: the branch the PR is to, which "everything up to" a commit no longer
+    ///   listed is told from.
+    func pick(_ changes: ItemLink.Changes, baseRef: String) -> Pick {
+        func index(_ sha: String) -> Int? { commits.firstIndex { $0.oid.hasPrefix(sha) } }
+        func rows(_ range: ClosedRange<Int>) -> Pick {
+            range == commits.startIndex ... commits.endIndex - 1 && range.count > 1 ? .all : .rows(Set(commits[range].map(\.oid)))
+        }
+        switch changes {
+        case .all:
+            return .all
+        case let .commit(sha):
+            return index(sha).map { .rows([commits[$0].oid]) } ?? .range(.commit(sha))
+        case let .upTo(sha):
+            guard let last = index(sha) else { return .range(.compare(base: baseRef, head: sha)) }
+            return last == commits.endIndex - 1 ? .all : rows(0 ... last)
+        case let .between(base, head):
+            if let last = index(head), let first = index(base).map({ $0 + 1 }) ?? commits.firstIndex(where: { $0.parentOid?.hasPrefix(base) == true }),
+               first <= last
+            {
+                return rows(first ... last)
+            }
+            for case let .push(push) in self.rows where push.before?.hasPrefix(base) == true && push.after?.hasPrefix(head) == true {
+                return .rows([Row.pushPrefix + push.id])
+            }
+            return .range(.compare(base: base, head: head))
+        }
+    }
+
     /// Whether a compare starts from a commit no longer on the branch, so a rebase onto the base
     /// branch shows up in it too.
     func isRewritten(_ range: CommitRange) -> Bool {

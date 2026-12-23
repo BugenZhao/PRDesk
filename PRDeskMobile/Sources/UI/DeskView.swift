@@ -146,7 +146,7 @@ struct DeskView: View {
             // Start WebKit ahead of the first selection, and open the repository's own links here.
             _ = pages.timeline.webView
             for page in pages.all {
-                page.openItem = { [model] repo, number in model.openItem(repo: repo, number: number) }
+                page.openLink = { [model] url in model.follow(pageLink: url) }
                 page.linkPreview = { [model] url in
                     guard let link = ItemLink(url.absoluteString), link.key != model.selectedItem?.repoNumber else { return nil }
                     return LinkPreview(repo: link.repo, number: link.number, model: model)

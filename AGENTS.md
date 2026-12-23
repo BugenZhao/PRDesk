@@ -443,6 +443,13 @@ are used off the main actor); no glass on content (cards, chips, rows).
   tab is set from the offset (`onScrollPhaseChange`). Only after a touch: a pager just made
   reports idle on its first page before it goes to the tab asked for, and setting the tab from
   that took a link's Files back to Conversation on a phone.
+- GitHub's links name things by number (`#event-40185227112`), which GraphQL doesn't give for most
+  events. Its ids hold them (`NodeID`: checked against every comment and review stored, and an issue's
+  events over REST), so nothing more is fetched and cached details work too. The number in
+  `#ref-pullrequest-…` is the mentioning PR's as an *issue*, which its GraphQL id doesn't hold.
+- A row in a chunk of a diff that isn't near the screen (`content-visibility: auto`) is measured by its
+  real lines, while the chunk is still as tall as it was taken for: with wrapped lines the row came out
+  past its file's end, and scrolling there showed the next file. `goToLine` lays the chunk out first.
 - A link can arrive before the stored items are read (Handoff or the hot key starting the
   app): `AppModel.open` holds it until the first snapshot. Opened at once it found nothing,
   fetched the item and listed it as opened from a link on the tab last shown.

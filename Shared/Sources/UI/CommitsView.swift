@@ -87,7 +87,7 @@ struct CommitsView: View {
             }
             page.setFileViewed = { [model, itemID = item.id] path, viewed in model.setFileViewed(viewed, path: path, in: itemID) }
         }
-        .onChange(of: model.linkedCommit, initial: true) { selectLinkedCommit(history) }
+        .onChange(of: model.openedLink, initial: true) { _, opened in follow(opened, history) }
     }
 
     /// The page's key for the whole PR's diff, the one the Viewed boxes go on: GitHub keeps them
@@ -125,21 +125,21 @@ struct CommitsView: View {
 
     private func range(in history: CommitHistory) -> CommitRange {
         if !state.selection.isEmpty, let range = history.range(selecting: state.selection) { return range }
-        return history.range(state.preset ?? .all) ?? .all
+        return state.linkedRange ?? history.range(state.preset ?? .all) ?? .all
     }
 
-    /// A link to one of the PR's commits selects it; one to its changes as a whole goes back to
-    /// everything.
-    private func selectLinkedCommit(_ history: CommitHistory) {
-        guard let link = model.linkedCommit, link.key == item.repoNumber, link != state.followedLink else { return }
-        state.followedLink = link
-        guard let sha = link.commit else {
-            state.selection = []
-            state.preset = nil
-            return
+    /// Shows the changes a link names, and goes to the file and the lines it leads to.
+    private func follow(_ opened: OpenedLink?, _ history: CommitHistory) {
+        guard let opened, [.commits, .files].contains(opened.link.page), opened.link.key == item.repoNumber,
+              opened.id != state.followedLink else { return }
+        state.followedLink = opened.id
+        state.show(history.pick(opened.link.changes, baseRef: detail.baseRef ?? "main"))
+        guard let file = opened.link.file else { return }
+        var place: [String: Any] = ["file": file.hash]
+        for (name, line) in [("from", file.from), ("to", file.to)] {
+            if let line { place[name] = ["old": line.isOld, "number": line.number] }
         }
-        guard let commit = history.commit(matching: sha) else { return }
-        state.selection = [commit.oid]
+        page.reveal(place, key: "\(item.id)#\(range(in: history).key)")
     }
 
     // MARK: List
@@ -360,8 +360,7 @@ struct CommitsView: View {
         Menu {
             ForEach(CommitHistory.Preset.allCases, id: \.self) { option in
                 Button(option.title) {
-                    state.selection = []
-                    state.preset = option
+                    state.show(option)
                 }
                 .disabled(history.range(option) == nil)
             }
@@ -392,10 +391,9 @@ struct CommitsView: View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(CommitHistory.Preset.allCases, id: \.self) { option in
-                        let isChosen = state.selection.isEmpty && (state.preset ?? .all) == option
+                        let isChosen = state.selection.isEmpty && state.linkedRange == nil && (state.preset ?? .all) == option
                         Button {
-                            state.selection = []
-                            state.preset = option
+                            state.show(option)
                             showsRanges = false
                         } label: {
                             HStack(spacing: 6) {
@@ -427,7 +425,7 @@ struct CommitsView: View {
     /// What the diff shows: the preset, or what the selection covers.
     private func title(_ history: CommitHistory, range: CommitRange) -> Text {
         func sha(_ text: some StringProtocol) -> Text { Text(verbatim: String(text)).monospaced() }
-        guard !state.selection.isEmpty else { return Text((state.preset ?? .all).title) }
+        guard !state.selection.isEmpty || state.linkedRange != nil else { return Text((state.preset ?? .all).title) }
         switch range {
         case let .commit(oid):
             return Text("Commit \(sha(history.commit(matching: oid)?.shortOid ?? String(oid.prefix(7))))")
@@ -435,6 +433,11 @@ struct CommitsView: View {
             let indices = history.commits.indices.filter { state.selection.contains(history.commits[$0].oid) }
             if let low = indices.first, let high = indices.last {
                 return Text("\(high - low + 1) commits")
+            }
+            if state.linkedRange != nil {
+                // Up to a commit, from the branch the PR is to; or between two.
+                guard base.wholeMatch(of: /[0-9a-f]{7,40}/) != nil else { return Text("Up to \(sha(head.prefix(7)))") }
+                return Text("\(sha(base.prefix(7))) → \(sha(head.prefix(7)))")
             }
             return Text("Force push \(sha(base.prefix(7))) → \(sha(head.prefix(7)))")
         case .all:

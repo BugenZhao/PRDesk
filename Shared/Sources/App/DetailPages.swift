@@ -9,19 +9,8 @@ final class DetailPages {
     let commits = WebDocument(kind: .files)
     var all: [WebDocument] { [timeline, commits] }
 
-    /// The link to a comment the conversation has scrolled to: not again as the detail moves.
-    private var revealedComment: ItemLink?
     private var latestReview: CommitsState?
     private var latestConversation: ConversationState?
-
-    /// Scrolls the conversation of `item` to the comment a link pointed to, once per link.
-    func reveal(_ link: ItemLink?, in item: Item) {
-        guard link != revealedComment else { return }
-        revealedComment = link
-        if let link, let fragment = link.anchor, link.key == item.repoNumber {
-            timeline.reveal(fragment: fragment, key: item.id)
-        }
-    }
 
     /// What the Commits tab shows of a PR: the same for as long as it is the one shown, and new
     /// for another, so a selection and a range don't carry over.
@@ -55,6 +44,11 @@ final class ConversationState {
     /// The outline is out in a popover or a sheet, where there is no room for it beside the page.
     var showsOutline = false
 
+    /// The link last followed here, or given up: not again as the detail moves.
+    @ObservationIgnored private var followedLink: OpenedLink.ID?
+    /// The link the detail was fetched again for.
+    @ObservationIgnored private var refetchedFor: OpenedLink.ID?
+
     init(itemID: Item.ID, page: WebDocument) {
         self.itemID = itemID
         self.page = page
@@ -70,6 +64,23 @@ final class ConversationState {
     func open(_ id: String) {
         guard let literal = WebDocument.jsonLiteral(id) else { return }
         page.run("PRDesk.openEntry(\(literal))")
+    }
+
+    /// Goes to the place a link names, once. One the detail doesn't have (`place` nil) may be newer
+    /// than the detail, which is then fetched, once; still not in it, it isn't shown here.
+    func follow(_ opened: OpenedLink, to place: TimelineDocument.Place?, detailFrom fetchedAt: Date, model: AppModel) {
+        guard opened.link.place != nil, followedLink != opened.id else { return }
+        if let place {
+            followedLink = opened.id
+            page.reveal(["block": place.block, "part": place.part ?? ""], key: itemID)
+        } else if case .mention = opened.link.place {
+            // Not known yet (`AppModel.findMention`).
+        } else if fetchedAt > opened.at {
+            followedLink = opened.id
+        } else if refetchedFor != opened.id, model.detailState != .loading {
+            refetchedFor = opened.id
+            model.loadDetail(force: true)
+        }
     }
 
     /// Goes to the next comment or thread in sight, or (-1) to the start of the one being read or
@@ -96,9 +107,13 @@ final class CommitsState {
     let page: WebDocument
 
     /// Selected rows of the commit list; empty means the preset.
-    var selection: Set<String> = []
+    var selection: Set<String> = [] {
+        didSet { if !selection.isEmpty { linkedRange = nil } }
+    }
     /// The chosen preset; nil for the default.
-    var preset: CommitHistory.Preset?
+    private(set) var preset: CommitHistory.Preset?
+    /// What a link shows that no rows of the list make up: a commit pushed over since, say.
+    private(set) var linkedRange: CommitRange?
     var loaded: Loaded?
     var error: String?
     /// Merges whose diff the user asked for anyway.
@@ -112,9 +127,9 @@ final class CommitsState {
     /// The tree is out in a popover or a sheet, where there is no room for it beside the diff.
     var showsFiles = false
 
-    /// The link to one of the PR's commits (or its changes) last followed: not again as the detail
-    /// moves, which would undo what was picked since.
-    @ObservationIgnored var followedLink: ItemLink?
+    /// The link to the PR's changes last followed: not again as the detail moves, which would undo
+    /// what was picked since.
+    @ObservationIgnored var followedLink: OpenedLink.ID?
 
     /// The PR's last update the Viewed marks were fetched for.
     @ObservationIgnored private var marksVersion: Date?
@@ -122,6 +137,21 @@ final class CommitsState {
     init(itemID: Item.ID, page: WebDocument) {
         self.itemID = itemID
         self.page = page
+    }
+
+    func show(_ preset: CommitHistory.Preset?) {
+        selection = []
+        linkedRange = nil
+        self.preset = preset
+    }
+
+    func show(_ pick: CommitHistory.Pick) {
+        show(nil)
+        switch pick {
+        case .all: break
+        case let .rows(ids): selection = ids
+        case let .range(range): linkedRange = range
+        }
     }
 
     /// Fetches the PR's Viewed marks, again only after an update: the tab's view is made anew with

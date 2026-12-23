@@ -206,6 +206,11 @@ html[data-platform="phone"] .reactions > .icon-link::after { content: ""; positi
 .commits > .row { padding: 0; }
 .commit { font: 11px/15px var(--mono); color: var(--secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 22px; }
 .sha { font-family: var(--mono); }
+/* What a link led to. */
+.linked { animation: linked 2.4s ease-in; border-radius: 6px; outline: 2px solid transparent; outline-offset: 2px; }
+.card.linked { border-radius: 8px; }
+.fhead.linked { outline-offset: -2px; }
+@keyframes linked { from, 50% { outline-color: var(--accent); } to { outline-color: transparent; } }
 .commits > .more { color: var(--tertiary); padding-left: 22px; }
 
 /* MARK: Files */
@@ -274,6 +279,9 @@ html[data-platform="phone"] .fhead > :is(.vbox, .file-more)::after { content: ""
    marked at the edge of their numbers, which stay put when unwrapped lines scroll. */
 .file.test .fname, .file.test .fname > .dir { color: var(--tertiary); }
 .l.t > .n:nth-child(2) { box-shadow: inset -2px 0 var(--tertiary); }
+/* The lines a link named, over an addition's or a deletion's own color. */
+.l.on { background-image: linear-gradient(rgba(255, 196, 0, .24), rgba(255, 196, 0, .24)); }
+.l.on > .n:first-child { box-shadow: inset 3px 0 rgb(230, 160, 0); }
 /* Lines left out between the changes, and the buttons that bring them out. */
 .l.g {
   display: flex; min-height: 20px; color: var(--secondary);

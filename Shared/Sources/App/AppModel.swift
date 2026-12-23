@@ -1521,9 +1521,10 @@ final class AppModel {
     }
 
     /// Opens the item a link names (a browser tab, a pasted or dropped link, the filter field), on
-    /// the tab the link shows (with the checks showing for `/checks`), scrolled to the comment it
-    /// points to.
-    func open(_ link: ItemLink) {
+    /// the tab the link shows (with the checks showing for `/checks`), at the place it leads to.
+    ///
+    /// The list takes the keyboard, but not from a page a link was clicked in (`focusesList` false).
+    func open(_ link: ItemLink, focusesList: Bool = true) {
         guard hasSnapshot else {
             pendingLink = link
             return
@@ -1534,10 +1535,38 @@ final class AppModel {
         case .checks: detailTab = .conversation
         }
         checksShownFor = link.page == .checks ? link.key : nil
-        linkedCommit = [.commits, .files].contains(link.page) ? link : nil
-        linkedComment = link.anchor == nil ? nil : link
+        let opened = OpenedLink(link: link)
+        openedLink = opened
+        if case let .mention(id) = link.place { findMention(id, for: opened) }
         openItem(repo: link.repo, number: link.number)
-        requestTableFocus()
+        if focusesList { requestTableFocus() }
+    }
+
+    /// Follows a link clicked in one of the detail's pages. A place in the item shown that the app
+    /// doesn't know is for the browser.
+    func follow(pageLink url: String) {
+        guard let link = ItemLink(url) else { return }
+        if link.hasUnknownPlace, link.key == selectedItem?.repoNumber, let url = URL(string: url) {
+            Platform.open(url)
+        } else {
+            open(link, focusesList: false)
+        }
+    }
+
+    /// Asks GitHub which item a link to a mention is about, as the link has only a number that
+    /// nothing here does, and goes there once known.
+    private func findMention(_ id: Int, for opened: OpenedLink) {
+        Task {
+            do {
+                guard let url = try await engine.fetchMentionURL(repo: opened.link.repo, number: opened.link.number, sourceID: id),
+                      openedLink?.id == opened.id else { return }
+                var link = opened.link
+                link.place = .mentionBy(url: url)
+                openedLink = OpenedLink(link: link, at: opened.at)
+            } catch {
+                logger.error("Finding a mention in \(opened.link.key, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+            }
+        }
     }
 
     /// Return in the filter field: a link, or a `#n` that nothing listed matches, opens its item and
@@ -1551,12 +1580,10 @@ final class AppModel {
         return true
     }
 
-    /// The last opened link that points to a comment, until the selection moves to another item;
-    /// the conversation scrolls to it once it shows the comment.
-    private(set) var linkedComment: ItemLink?
-    /// The last opened link to a PR's commits or files, until the selection moves to another item;
-    /// the Commits tab selects the commit it names, or shows all changes.
-    private(set) var linkedCommit: ItemLink?
+    /// The last opened link, until the selection moves to another item: the conversation goes to
+    /// the place it names once it shows it, and the Commits tab to the changes, the file and the
+    /// lines.
+    private(set) var openedLink: OpenedLink?
 
     /// Brings up the window, set by the views that can open it.
     @ObservationIgnored var showWindow: (() -> Void)?
@@ -2467,9 +2494,8 @@ final class AppModel {
         guard selection?.itemID != old?.itemID else { return }
         if isLeavingDetail { isLeavingDetail = false }
         recordHistory(from: old)
-        if let linkedComment, selectedItem?.repoNumber != linkedComment.key { self.linkedComment = nil }
+        if let openedLink, selectedItem?.repoNumber != openedLink.link.key { self.openedLink = nil }
         if let checksShownFor, selectedItem?.repoNumber != checksShownFor { self.checksShownFor = nil }
-        if let linkedCommit, selectedItem?.repoNumber != linkedCommit.key { self.linkedCommit = nil }
         openedItemID = nil
         if let item = selectedItem { selectedItemPreviousSeenHead = state(for: item).seenHeadOid }
         autoSelectChain = isAutoSelecting ? autoSelectChain + 1 : 0

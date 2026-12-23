@@ -348,3 +348,40 @@ extension ItemDetail {
         }
     }
 }
+
+// MARK: Places links lead to
+
+extension TimelineEntry {
+    /// Whether it is, or has in it, what a link names.
+    func contains(_ place: ItemLink.Place?) -> Bool {
+        let isReview = [.approved, .changesRequested, .reviewed].contains(kind)
+        switch place {
+        case nil, .description, .mention: return false
+        case let .comment(number): return kind == .comment && NodeID.number(id) == number
+        case let .review(number): return isReview && NodeID.number(id) == number
+        case .reviewComment: return part(at: place) != nil
+        case let .event(number): return kind != .comment && !isReview && NodeID.number(id) == number
+        case let .push(sha):
+            guard kind == .commit, let short = detail?.prefix(while: { $0 != " " }) else { return false }
+            return short.hasPrefix(sha) || sha.hasPrefix(short)
+        case let .mentionBy(url): return kind == .crossReferenced && self.url == url
+        }
+    }
+
+    /// The id of the comment on a line, or the reply, that a link names.
+    func part(at place: ItemLink.Place?) -> String? {
+        guard case let .reviewComment(number) = place else { return nil }
+        for comment in reviewComments {
+            if NodeID.number(comment.id) == number { return comment.id }
+            if let reply = comment.replies?.first(where: { $0.isAt(place) }) { return reply.id }
+        }
+        return nil
+    }
+}
+
+extension ReviewReply {
+    func isAt(_ place: ItemLink.Place?) -> Bool {
+        guard case let .reviewComment(number) = place else { return false }
+        return NodeID.number(id) == number
+    }
+}

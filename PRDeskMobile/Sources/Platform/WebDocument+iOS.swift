@@ -118,17 +118,14 @@ extension WebDocument {
         willCommitWithAnimator animator: any UIContextMenuInteractionCommitAnimating
     ) {
         animator.addCompletion { [weak self, previewedLink] in
-            if let previewedLink {
-                self?.openItem?(previewedLink.repo, previewedLink.number)
-            } else if let url = element.linkURL {
-                Platform.open(url)
-            }
+            guard let url = element.linkURL else { return }
+            if previewedLink != nil { self?.openLink?(url.absoluteString) } else { Platform.open(url) }
         }
     }
 
     private func linkMenu(_ preview: LinkPreview, url: URL) -> UIMenu {
         let open = UIAction(title: "Open", image: UIImage(systemName: "arrow.right.circle")) { [weak self] _ in
-            self?.openItem?(preview.repo, preview.number)
+            self?.openLink?(url.absoluteString)
         }
         let links = UIMenu(options: .displayInline, preferredElementSize: .medium, children: [
             UIAction(title: "GitHub", image: UIImage(systemName: "arrow.up.right")) { _ in Platform.open(url) },
