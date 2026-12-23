@@ -752,7 +752,7 @@ the iPad to read rather than work out again (§9, Badges).
     headers stick while scrolling; syntax highlighting by extension (highlight.js, the old and
     new sides highlighted separately); copying leaves out line numbers and +/-, and Copy as
     Diff Block (right-clicking a selection, on the Mac) copies its lines whole with them, as a
-    Markdown `diff` code block (side by side, both sides' lines); soft wrap can be
+    Markdown `diff` code block under the file's name (side by side, both sides' lines); soft wrap can be
     toggled, and all files expanded or collapsed; an expanded file's diff is generated only when
     it nears the screen, and filled in before ⌘F finds
   - **Around the changes**: what is left out between the hunks is a row saying how many lines and

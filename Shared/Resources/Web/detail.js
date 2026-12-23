@@ -706,8 +706,8 @@ const PRDesk = (() => {
   }
 
   /**
-   * The selected lines as a Markdown code block with their +, - and space; null when none are.
-   * Lines apart from each other have their numbers over them (`@@`), and several files their names.
+   * The selected lines as a Markdown code block with their +, - and space, under their file's name;
+   * null when none are. Lines apart from each other have their numbers over them (`@@`).
    */
   function selectedDiffBlock() {
     const selection = getSelection();
@@ -719,7 +719,8 @@ const PRDesk = (() => {
     if (!picked.length) return null;
     const signs = { a: "+", d: "-" };
     const text = picked.flatMap(({ file, runs }) => [
-      ...(picked.length > 1 ? [`--- a/${file.previous ?? file.name}`, `+++ b/${file.name}`] : []),
+      `--- a/${file.previous ?? file.name}`,
+      `+++ b/${file.name}`,
       ...runs.flatMap((run) => [
         ...(runs.length > 1 ? [hunkHeader(run)] : []),
         ...run.map((line) => (signs[line.kind] ?? " ") + line.text),
