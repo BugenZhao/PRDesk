@@ -40,9 +40,15 @@ enum Platform {
         #endif
     }
 
+    /// Whether the app is the one in front, and the notifications as that changes.
     #if os(macOS)
-        /// Whether the app is the one in front.
         static var isFrontmost: Bool { NSApp.isActive }
+        static let didBecomeActive = NSApplication.didBecomeActiveNotification
+        static let willResignActive = NSApplication.willResignActiveNotification
+    #else
+        static var isFrontmost: Bool { UIApplication.shared.applicationState == .active }
+        static let didBecomeActive = UIApplication.didBecomeActiveNotification
+        static let willResignActive = UIApplication.willResignActiveNotification
     #endif
 
     /// Asks for the silent pushes CloudKit sends when another device wrote a hint

@@ -23,7 +23,7 @@ struct OutlineView: View {
                 nodes: nodes, selection: $selection, isColumn: isColumn,
                 isOpen: isOpen, toggle: toggle, isFolder: \.isFolder, pickAgain: go
             ) {
-                OutlineLabel(node: $0, symbolWidth: TreeMetrics.symbolWidth(isColumn: isColumn))
+                OutlineLabel(node: $0, isNew: state.isNew($0), symbolWidth: TreeMetrics.symbolWidth(isColumn: isColumn))
             }
             .scrollContentBackground(.hidden)
             .contentMargins(.bottom, bottomRoom, for: .scrollContent)
@@ -47,7 +47,7 @@ struct OutlineView: View {
 
     private func go(_ node: ConversationOutline.Node) {
         // Several reviews in one row begin with the first.
-        if case .reviews = node.kind, let first = node.children.first { state.open(first.id) } else { state.open(node.id) }
+        if case .reviews = node.kind, let first = node.children.first { state.open(first) } else { state.open(node) }
         onPick()
     }
 
@@ -74,6 +74,7 @@ extension ConversationOutline.Node: TreeNode {
 
 private struct OutlineLabel: View {
     let node: ConversationOutline.Node
+    let isNew: Bool
     let symbolWidth: CGFloat
 
     var body: some View {
@@ -102,7 +103,7 @@ private struct OutlineLabel: View {
             if node.isSection, let at = node.at {
                 Text(at.compactAge()).font(.caption.monospacedDigit()).foregroundStyle(.tertiaryText)
             }
-            if node.isNew {
+            if isNew {
                 Circle().fill(.blue).frame(width: 6, height: 6).accessibilityLabel("New")
             }
         }
@@ -157,6 +158,34 @@ extension View {
     /// Has the conversation go to the place in it that a link names, now or once the detail has it.
     func followsLink(_ opened: OpenedLink?, to place: TimelineDocument.Place?, detail: ItemDetail, state: ConversationState) -> some View {
         modifier(FollowsLink(opened: opened, place: place, detail: detail, state: state))
+    }
+}
+
+extension View {
+    /// Tells the conversation while it is in front of the viewer, which is when new entries count as
+    /// read.
+    func tellsInSight(_ state: ConversationState, of item: Item) -> some View { modifier(TellsInSight(state: state, item: item)) }
+}
+
+private struct TellsInSight: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let state: ConversationState
+    let item: Item
+    @State private var isActive = Platform.isFrontmost
+
+    func body(content: Content) -> some View {
+        // On an iPad the page is there beside the Commits tab's, off the pane.
+        let isInSight = isActive && (item.kind == .issue || model.detailTab == .conversation)
+        content
+            .onReceive(NotificationCenter.default.publisher(for: Platform.didBecomeActive)) { _ in isActive = true }
+            .onReceive(NotificationCenter.default.publisher(for: Platform.willResignActive)) { _ in isActive = false }
+            .onChange(of: InSight(itemID: item.id, isInSight: isInSight), initial: true) { state.isInSight = isInSight }
+            .onDisappear { state.isInSight = false }
+    }
+
+    private struct InSight: Equatable {
+        var itemID: Item.ID
+        var isInSight: Bool
     }
 }
 

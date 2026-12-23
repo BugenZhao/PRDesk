@@ -421,7 +421,37 @@ const PRDesk = (() => {
     return outline.find((entry) => !entry.isSection) ?? null;
   }
 
+  /** The new entries on screen count as read once the page has been still for a moment (the app
+      drops their dots, if it is in front). */
+  let newEntriesTimer = null;
+  function watchNewEntries() {
+    clearTimeout(newEntriesTimer);
+    newEntriesTimer = null;
+    if (document.hidden || !outline.some((entry) => entry.newAt != null)) return;
+    newEntriesTimer = setTimeout(() => {
+      const seen = {};
+      for (const entry of outline) if (entry.newAt != null && isOnScreen(entry)) seen[entry.id] = entry.newAt;
+      if (Object.keys(seen).length) post({ type: "entriesSeen", key: timeline.key, seen });
+    }, 1000);
+  }
+
+  /** Whether what is new of an entry is on screen: some lines of it, or all of less. */
+  function isOnScreen(entry) {
+    let element = elementOf(entry);
+    if (!element) return false;
+    // A thread is as new as its replies, which can be far below its start.
+    const isThread = entry.comment != null || !outline.some((other) => other.block === entry.block && other.comment != null);
+    const replies = isThread ? [...element.querySelectorAll(".rc-reply.new")].filter((reply) => reply.getClientRects().length) : [];
+    element = replies.pop() ?? element;
+    const rect = element.getBoundingClientRect();
+    const bottom = innerHeight - (insets?.bottom ?? 0);
+    return Math.min(rect.bottom, bottom) - Math.max(rect.top, readingTop(element)) >= Math.min(rect.height, 40) - 1;
+  }
+
+  document.addEventListener("visibilitychange", watchNewEntries);
+
   function reportCurrentEntry(always) {
+    watchNewEntries();
     const id = currentEntry()?.id ?? null;
     if (id === reportedEntry && !always) return;
     reportedEntry = id;
@@ -1579,6 +1609,7 @@ const PRDesk = (() => {
     openEntry,
     stepEntry,
     reportCurrentEntry,
+    watchNewEntries,
     renderFiles,
     setAllFiles,
     setStartFolded,

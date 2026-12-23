@@ -31,8 +31,8 @@ struct ConversationOutline: Equatable, Sendable {
         /// The whole of what the title cuts short.
         var tooltip: String?
         var at: Date?
-        /// Since the item was last open.
-        var isNew = false
+        /// When the newest of it was said, if that is since the item was last open.
+        var newAt: Date?
         var children: [Node] = []
 
         var isSection: Bool { if case .section = kind { true } else { false } }
@@ -49,6 +49,8 @@ struct ConversationOutline: Equatable, Sendable {
         var heading: Int?
         /// Not gone to by going from one to the next: it only heads what follows.
         var isSection: Bool?
+        /// The node's: the page says once it has been on screen.
+        var newAt: Date?
     }
 
     private(set) var nodes: [Node] = []
@@ -125,11 +127,13 @@ extension ConversationOutline {
             }
             let who = entry.actor ?? "ghost"
             let text = OutlineText.opening(html: entry.bodyHTML ?? "", text: entry.bodyText ?? "")
+            let newAt = isNew ? entry.at : nil
             let threads = entry.reviewComments.map { comment in
-                Node(
+                let replies = (comment.replies ?? []).filter(isNewReply).map(\.at)
+                return Node(
                     id: comment.id, kind: .thread(isResolved: comment.isResolved == true),
                     title: Self.place(comment), tooltip: comment.line.map { "\(comment.path):\($0)" } ?? comment.path,
-                    at: entry.at, isNew: isNew || comment.replies?.contains(where: isNewReply) == true
+                    at: entry.at, newAt: ([newAt].compactMap(\.self) + replies).max()
                 )
             }
             guard !sections.isEmpty else { return }
@@ -144,7 +148,7 @@ extension ConversationOutline {
             }
             sections[section].node.children.append(Node(
                 id: entry.id, kind: .entry(login: entry.actor, verdict: verdict), title: text ?? who, tooltip: text,
-                at: entry.at, isNew: isNew, children: threads
+                at: entry.at, newAt: newAt, children: threads
             ))
             sections[section].anchors.append(Anchor(id: entry.id, block: entry.id))
             sections[section].anchors += threads.map { Anchor(id: $0.id, block: entry.id, comment: $0.id) }
@@ -200,7 +204,16 @@ extension ConversationOutline {
                 }
                 anchors += section.anchors
             }
+            let newAt = Self.newDates(in: outline.nodes)
+            for index in anchors.indices { anchors[index].newAt = newAt[anchors[index].id] }
             return (outline, anchors)
+        }
+
+        private static func newDates(in nodes: [Node]) -> [String: Date] {
+            nodes.reduce(into: [:]) { dates, node in
+                dates[node.id] = node.newAt
+                dates.merge(newDates(in: node.children)) { first, _ in first }
+            }
         }
     }
 }

@@ -695,6 +695,7 @@ private struct Conversation: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: document.outline, initial: true) { _, outline in state.outline = outline }
         .followsLink(opened, to: document.linkedPlace, detail: detail, state: state)
+        .tellsInSight(state, of: item)
     }
 }
 

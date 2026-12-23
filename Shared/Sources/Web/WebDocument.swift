@@ -41,6 +41,9 @@ final class WebDocument: NSObject {
     var fileReached: ((String, String?) -> Void)?
     /// The conversation's entry being read, by the outline's id, with the key of the document.
     var entryReached: ((String, String?) -> Void)?
+    /// New entries of the conversation have been on screen for a moment: the document's key, and
+    /// how new each was (`ConversationOutline.Anchor.newAt`) by the outline's id.
+    var entriesSeen: ((String, [String: Date]) -> Void)?
 
     /// Fetches a changed file's text as the document of that key leaves it, by path, for the lines
     /// between the changes; nil when it can't.
@@ -295,6 +298,10 @@ extension WebDocument: WKScriptMessageHandler {
             if let key = body["key"] as? String { fileReached?(key, body["path"] as? String) }
         case "currentEntry":
             if let key = body["key"] as? String { entryReached?(key, body["id"] as? String) }
+        case "entriesSeen":
+            if let key = body["key"] as? String, let seen = body["seen"] as? [String: Double] {
+                entriesSeen?(key, seen.mapValues(Date.init(timeIntervalSinceReferenceDate:)))
+            }
         case "fileViewed":
             if let path = body["path"] as? String, let viewed = body["viewed"] as? Bool { setFileViewed?(path, viewed) }
         default:

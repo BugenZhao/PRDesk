@@ -722,7 +722,10 @@ the iPad to read rather than work out again (§9, Badges).
       review that is only one thread is that thread
     - Labels, mentions, review requests and commands to tooling aren't listed
     - The entry at the top of the page is selected as it scrolls, or the folded one it is in. All
-      is open at first. New entries have a blue dot
+      is open at first
+    - An entry new since the item was last open has a blue dot until it is read: picked, or on
+      screen for a second with the app in front. The page's own New marks stay until the item is
+      opened again, and a later reply brings the dot back
   - "Show automated" is off by default; when off, automated content is hidden:
     - events by bot and agent accounts (`[bot]` accounts, mergify, github-actions, vllm-agent and
       so on)

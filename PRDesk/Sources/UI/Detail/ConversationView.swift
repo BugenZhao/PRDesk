@@ -80,6 +80,7 @@ struct ConversationView: View {
         }
         // A link to a place in this item (e.g. Yab's tab in front) goes there.
         .followsLink(opened, to: document.linkedPlace, detail: detail, state: state)
+        .tellsInSight(state, of: item)
     }
 
     /// The outline, beside the page where there is room, else in a popover; as the file tree's.

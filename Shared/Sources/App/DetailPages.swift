@@ -41,6 +41,12 @@ final class ConversationState {
     /// The entry being read: the one at the top of the page, which says so.
     private(set) var currentEntry: String?
     var folded: Set<String> = []
+    /// The new entries read since, and how new they were then: a later reply makes one new again.
+    private var seen: [String: Date] = [:]
+    /// The conversation is what is in front of the viewer, not a tab beside it or behind another app.
+    @ObservationIgnored var isInSight = false {
+        didSet { if isInSight, !oldValue { page.run("PRDesk.watchNewEntries()") } }
+    }
     /// The outline is out in a popover or a sheet, where there is no room for it beside the page.
     var showsOutline = false
 
@@ -56,12 +62,31 @@ final class ConversationState {
             guard let self, key == self.itemID, currentEntry != id else { return }
             currentEntry = id
         }
+        page.entriesSeen = { [weak self] key, entries in
+            guard let self, key == self.itemID, isInSight else { return }
+            for (id, date) in entries { markSeen(id, date) }
+        }
         // The page may be at this item already, and says where it is only when that changes.
         page.run("PRDesk.reportCurrentEntry(true)")
     }
 
+    /// New since the item was last open, and not read since.
+    func isNew(_ node: ConversationOutline.Node) -> Bool {
+        guard let newAt = node.newAt else { return false }
+        return seen[node.id].map { $0 < newAt } ?? true
+    }
+
+    private func markSeen(_ id: String, _ date: Date) {
+        if seen[id].map({ $0 < date }) ?? true { seen[id] = date }
+    }
+
     /// Goes to a node and opens the card it is in.
-    func open(_ id: String) {
+    func open(_ node: ConversationOutline.Node) {
+        if let newAt = node.newAt { markSeen(node.id, newAt) }
+        open(node.id)
+    }
+
+    private func open(_ id: String) {
         guard let literal = WebDocument.jsonLiteral(id) else { return }
         page.run("PRDesk.openEntry(\(literal))")
     }
