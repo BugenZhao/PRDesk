@@ -528,10 +528,11 @@ struct CommitsView: View {
             GeometryReader { proxy in
                 let away = min(scroll?.offset ?? 0, scroll?.chromeHeight ?? 0)
                 HStack(spacing: 0) {
-                    FileTreeView(state: state, bottomRoom: proxy.safeAreaInsets.bottom)
+                    FileTreeView(state: state, bottomRoom: proxy.safeAreaInsets.bottom, isColumn: true)
                     Divider()
                 }
-                .background(Color(uiColor: .systemBackground))
+                // The page's: a sidebar of its, the files' cards standing out beside it.
+                .background(Color.pageGround)
                 .frame(height: proxy.size.height + away + proxy.safeAreaInsets.bottom)
                 .offset(y: -away)
             }

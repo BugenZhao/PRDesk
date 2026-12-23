@@ -91,6 +91,24 @@ struct FileTree: Equatable, Sendable {
 
     let nodes: [Node]
 
+    /// A node on a line of its own, and how many folders it is in.
+    struct Row: Identifiable {
+        let node: Node
+        let depth: Int
+        var id: String { node.id }
+    }
+
+    /// The nodes from top to bottom, without what is in the folders that aren't open.
+    func rows(isOpen: (Folder) -> Bool) -> [Row] {
+        func rows(_ nodes: [Node], depth: Int) -> [Row] {
+            nodes.flatMap { node in
+                guard case let .folder(folder) = node, isOpen(folder) else { return [Row(node: node, depth: depth)] }
+                return [Row(node: node, depth: depth)] + rows(folder.children, depth: depth + 1)
+            }
+        }
+        return rows(nodes, depth: 0)
+    }
+
     /// - Parameter filter: keeps the files with this in their path, whatever the case.
     init(_ files: [ChangedFile], filter: String = "") {
         let filter = filter.trimmingCharacters(in: .whitespaces)

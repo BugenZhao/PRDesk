@@ -566,6 +566,11 @@ are used off the main actor); no glass on content (cards, chips, rows).
 - On iOS the detail pager's insets are padding of its own (`safeAreaPadding`): a `GeometryReader`
   in a page reads them, but `ignoresSafeArea` around it reads none, and inside it reaches past the
   top only. The file tree's column is laid out by the numbers (`ScrollingTree`).
+- On iOS the file tree's rows are our own (`FileTreeView.rows`), only their content the Mac's: the
+  system's sidebar `List` there has a `DisclosureGroup`'s arrow at the trailing end, large and black,
+  and rows of 37 pt at least, whatever `sidebarRowSize` says. In a column moved by an offset it also
+  draws its rows over what is above it unless clipped. A popover on a bar's button gets the bar's
+  `imageScale(.large)`.
 - A test copy behind other windows has its pages hidden (`document.visibilityState`): rendering,
   `resize` and observers come up to a second late there. Pictures drawn in the process
   (`cacheDisplay`) show the system's selections and materials black or blank.

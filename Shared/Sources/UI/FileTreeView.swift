@@ -8,12 +8,18 @@ struct FileTreeView: View {
     @Bindable var state: CommitsState
     /// Room left under the last file, for a bar over the tree's foot.
     var bottomRoom: CGFloat = 0
+    /// Beside the diff on an iPad: as dense as the diff is. In a popover or a sheet the rows have a
+    /// finger's height.
+    var isColumn = false
     /// Called once a file is picked, for what the tree is in to go away.
     var onPick: () -> Void = {}
 
     /// The row selected: the file being read, or a folder clicked.
     @State private var selection: String?
     @FocusState private var isFiltering: Bool
+    #if os(iOS)
+        @Environment(PageScroll.self) private var scroll: PageScroll?
+    #endif
 
     var body: some View {
         VStack(spacing: 0) {
@@ -30,6 +36,17 @@ struct FileTreeView: View {
                 DelayedProgressView()
             }
         }
+        #if os(iOS)
+            // The popover is on a button in a bar, whose symbols are a size larger.
+            .imageScale(.medium)
+            .onChange(of: isFiltering) { _, isFiltering in
+                // Below the page's chrome the column is all under the keyboard: up with it, by
+                // going to the file it is at.
+                guard isColumn, isFiltering, let scroll, scroll.offset < scroll.chromeHeight,
+                      let file = state.currentFile ?? state.loaded?.changes.first?.path else { return }
+                state.openFile(file)
+            }
+        #endif
     }
 
     private var filter: some View {
@@ -49,57 +66,104 @@ struct FileTreeView: View {
                     .foregroundStyle(.secondaryText)
             }
         }
-        .font(Self.font)
-        .padding(.horizontal, 12)
-        .padding(.vertical, Self.filterPadding)
+        .font(font)
+        #if os(macOS)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+        #else
+            .padding(.horizontal, 9)
+            .frame(height: isColumn ? 30 : 36)
+            .background(Color(uiColor: .tertiarySystemFill), in: .rect(cornerRadius: 9, style: .continuous))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 8)
+        #endif
     }
 
     private func list(_ tree: FileTree, viewed: [String: FileViewedState]?) -> some View {
         ScrollViewReader { proxy in
-            List(selection: $selection) {
-                ForEach(tree.nodes) { FileTreeRow(node: $0, state: state, viewed: viewed) }
-                #if os(macOS)
-                    .background(KeyboardRefusal())
-                #endif
-                #if os(iOS)
-                    // A name in each and the indent say enough, closer together.
-                    .listRowSeparator(.hidden)
-                    .listRowInsets(.vertical, 6)
-                #endif
-            }
-            #if os(macOS)
-            .listStyle(.sidebar)
-            .environment(\.sidebarRowSize, .small)
-            #else
-            .listStyle(.plain)
-            .environment(\.defaultMinListRowHeight, 36)
-            #endif
-            .scrollContentBackground(.hidden)
-            .contentMargins(.bottom, bottomRoom, for: .scrollContent)
-            .onChange(of: selection) { _, selection in
-                guard let selection, selection != state.currentFile, !selection.hasSuffix("/") else { return }
-                state.openFile(selection)
-                // Or the keys for the diff would go into the field.
-                isFiltering = false
-                onPick()
-            }
-            .onChange(of: state.currentFile, initial: true) { _, current in
-                guard selection != current else { return }
-                selection = current
-                // As far as it takes to be in sight, and no further.
-                if let current { proxy.scrollTo(current) }
-            }
+            rows(tree, viewed: viewed)
+                .scrollContentBackground(.hidden)
+                .contentMargins(.bottom, bottomRoom, for: .scrollContent)
+                .onChange(of: selection) { _, selection in
+                    guard let selection, selection != state.currentFile, !selection.hasSuffix("/") else { return }
+                    state.openFile(selection)
+                    // Or the keys for the diff would go into the field.
+                    isFiltering = false
+                    onPick()
+                }
+                .onChange(of: state.currentFile, initial: true) { _, current in
+                    guard selection != current else { return }
+                    selection = current
+                    // As far as it takes to be in sight, and no further; for the first file the
+                    // tree's own top, with the folders it is in.
+                    if let current { proxy.scrollTo(current == state.loaded?.changes.first?.path ? tree.nodes.first?.id : current) }
+                }
         }
     }
 
     #if os(macOS)
-        static let font = Font.callout
-        private static let filterPadding: CGFloat = 5
+        private var font: Font { .callout }
+
+        private func rows(_ tree: FileTree, viewed: [String: FileViewedState]?) -> some View {
+            List(selection: $selection) {
+                ForEach(tree.nodes) { FileTreeRow(node: $0, state: state, viewed: viewed) }
+                    .background(KeyboardRefusal())
+            }
+            .listStyle(.sidebar)
+            .environment(\.sidebarRowSize, .small)
+            .font(font)
+        }
     #else
-        static let font = Font.subheadline
-        private static let filterPadding: CGFloat = 10
+        private var font: Font { isColumn ? .footnote : .subheadline }
+
+        /// Rows of our own, to look as the Mac's sidebar does. The system's sidebar list was tried:
+        /// here it has its arrows at the trailing end, large and black, and rows no less than 37 pt
+        /// high, whatever `sidebarRowSize` and `defaultMinListRowHeight` say.
+        private func rows(_ tree: FileTree, viewed: [String: FileViewedState]?) -> some View {
+            ScrollView {
+                LazyVStack(spacing: 0) {
+                    ForEach(tree.rows { state.isOpen($0) }) { row in
+                        Button { pick(row.node) } label: {
+                            FileTreeLabel(node: row.node, state: state, viewed: viewed, depth: row.depth, symbolWidth: isColumn ? 16 : 20)
+                                .frame(minHeight: isColumn ? 30 : 42)
+                        }
+                        .buttonStyle(FileTreeButtonStyle(isSelected: row.id == selection))
+                    }
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .font(font)
+            }
+            .clipped()
+        }
+
+        private func pick(_ node: FileTree.Node) {
+            switch node {
+            case let .folder(folder): withAnimation(.snappy(duration: 0.2)) { state.toggle(folder) }
+            case let .file(file):
+                // The one being read already: back to its head, and the tree is done with too.
+                if selection == file.path { state.openFile(file.path); onPick() } else { selection = file.path }
+            }
+        }
     #endif
 }
+
+#if os(iOS)
+    private struct FileTreeButtonStyle: ButtonStyle {
+        let isSelected: Bool
+
+        func makeBody(configuration: Configuration) -> some View {
+            configuration.label
+                .padding(.horizontal, 6)
+                .background(
+                    Color(uiColor: isSelected ? .systemFill : configuration.isPressed ? .quaternarySystemFill : .clear),
+                    in: .rect(cornerRadius: 7, style: .continuous)
+                )
+                .contentShape(.rect)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+        }
+    }
+#endif
 
 #if os(macOS)
     /// Behind a row of a list, keeps the list from taking the keyboard when clicked. The keys stay
@@ -118,44 +182,77 @@ struct FileTreeView: View {
     }
 #endif
 
-private struct FileTreeRow: View {
+private extension CommitsState {
+    /// What the filter found shows wherever it is.
+    func isOpen(_ folder: FileTree.Folder) -> Bool {
+        !foldedFolders.contains(folder.path) || !fileFilter.isEmpty
+    }
+
+    /// Not while filtering, when every folder is open: it would show only once the filter is gone.
+    func toggle(_ folder: FileTree.Folder) {
+        guard fileFilter.isEmpty else { return }
+        if foldedFolders.remove(folder.path) == nil { foldedFolders.insert(folder.path) }
+    }
+}
+
+#if os(macOS)
+    private struct FileTreeRow: View {
+        let node: FileTree.Node
+        let state: CommitsState
+        let viewed: [String: FileViewedState]?
+
+        var body: some View {
+            let label = FileTreeLabel(node: node, state: state, viewed: viewed)
+            switch node {
+            case let .folder(folder):
+                DisclosureGroup(isExpanded: Binding(get: { state.isOpen(folder) }, set: { if $0 != state.isOpen(folder) { state.toggle(folder) } })) {
+                    ForEach(folder.children) { FileTreeRow(node: $0, state: state, viewed: viewed) }
+                } label: {
+                    // The system's own click is on the triangle alone.
+                    label
+                        .contentShape(Rectangle())
+                        .simultaneousGesture(TapGesture().onEnded { state.toggle(folder) })
+                }
+            case let .file(file):
+                label.tag(file.path)
+            }
+        }
+    }
+#endif
+
+/// A row's own content, the same on both platforms; on iOS with the indent and the arrow, which the
+/// Mac's list has itself.
+private struct FileTreeLabel: View {
     let node: FileTree.Node
     let state: CommitsState
     let viewed: [String: FileViewedState]?
+    var depth = 0
+    var symbolWidth: CGFloat = 16
 
     var body: some View {
         switch node {
         case let .folder(folder):
-            let isOpen = Binding(
-                // What the filter found shows wherever it is.
-                get: { !state.foldedFolders.contains(folder.path) || !state.fileFilter.isEmpty },
-                set: { if $0 { state.foldedFolders.remove(folder.path) } else { state.foldedFolders.insert(folder.path) } }
-            )
-            DisclosureGroup(isExpanded: isOpen) {
-                ForEach(folder.children) { FileTreeRow(node: $0, state: state, viewed: viewed) }
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "folder").foregroundStyle(.secondaryText).frame(width: 16).accessibilityHidden(true)
-                    Text(folder.name)
-                        .truncationMode(.head)
-                        .foregroundStyle(folder.isTest ? .tertiaryText : .secondaryText)
-                    Spacer(minLength: 4)
-                    // Open, its files say it.
-                    if !isOpen.wrappedValue { size(folder.additions, folder.deletions, isTest: false) }
-                }
-                .lineLimit(1)
-                .font(FileTreeView.font)
-                .help(folder.path)
-                #if os(macOS)
-                    // The system's own is on the triangle alone; on iOS the whole row folds.
-                    .contentShape(Rectangle())
-                    .simultaneousGesture(TapGesture().onEnded { isOpen.wrappedValue.toggle() })
-                #endif
+            let isOpen = state.isOpen(folder)
+            HStack(spacing: 6) {
+                indent(isOpen: isOpen)
+                Image(systemName: "folder").foregroundStyle(.secondaryText).frame(width: symbolWidth).accessibilityHidden(true)
+                Text(folder.name)
+                    .truncationMode(.head)
+                    .foregroundStyle(folder.isTest ? .tertiaryText : .secondaryText)
+                Spacer(minLength: 4)
+                // Open, its files say it.
+                if !isOpen { size(folder.additions, folder.deletions, isTest: false) }
             }
+            .lineLimit(1)
+            .help(folder.path)
+            #if os(iOS)
+                .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
+            #endif
         case let .file(file):
             let isViewed = viewed?[file.path] == .viewed
             HStack(spacing: 6) {
-                Image(systemName: Self.symbol(file)).foregroundStyle(Self.color(file)).frame(width: 16)
+                indent(isOpen: nil)
+                Image(systemName: Self.symbol(file)).foregroundStyle(Self.color(file)).frame(width: symbolWidth)
                     .accessibilityLabel(file.status.capitalized)
                 Text(file.name)
                     .truncationMode(.middle)
@@ -176,10 +273,24 @@ private struct FileTreeRow: View {
                 }
             }
             .lineLimit(1)
-            .font(FileTreeView.font)
             .help(Self.help(file))
-            .tag(file.path)
         }
+    }
+
+    /// The room for the levels above and the arrow, which a file has empty: its symbol is under
+    /// those of the folders beside it.
+    @ViewBuilder
+    private func indent(isOpen: Bool?) -> some View {
+        #if os(iOS)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.secondaryText)
+                .rotationEffect(.degrees(isOpen == true ? 90 : 0))
+                .opacity(isOpen == nil ? 0 : 1)
+                .frame(width: 10)
+                .padding(.leading, CGFloat(depth) * 14)
+                .accessibilityHidden(true)
+        #endif
     }
 
     /// Nothing for a side with no lines: a file only added to has no "−0" to read past.
