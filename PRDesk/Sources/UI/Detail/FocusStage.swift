@@ -78,6 +78,13 @@ final class FocusStageView: NSView {
     /// Counts the slides: one that another took over from doesn't get to say it is done.
     private var slides = 0
 
+    /// The first time SwiftUI lays this out in the window, later ones before it is in it: with
+    /// nothing laid out again there, it never slid in, and the list was never put out of sight.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        needsLayout = true
+    }
+
     override func layout() {
         super.layout()
         guard !isIn, window != nil, bounds.width > 0 else { return }

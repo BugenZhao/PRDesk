@@ -548,6 +548,10 @@ are used off the main actor); no glass on content (cards, chips, rows).
   where it has no control: double-clicks zoomed nothing in the focus. `FocusStageView` takes them.
   Don't answer `hitTest` with the title bar: it asks what is below it, for good, and the app
   crashes at the click.
+- SwiftUI lays an `NSViewRepresentable`'s view out in the window the first time it is shown, and
+  before it is in it when it is shown again: what starts at a `layout` with a window
+  (`FocusStageView`'s slide) also needs `needsLayout` in `viewDidMoveToWindow`. Try such things
+  more than once a launch.
 - A diff's lines are flex rows, not grid ones: with the page at another width WebKit left a grid's
   rows as tall as they were (lines over each other, or apart) until something laid them out anew.
 - A SwiftUI `List` with `focusable(false)` still takes the keyboard when clicked on the Mac, and
