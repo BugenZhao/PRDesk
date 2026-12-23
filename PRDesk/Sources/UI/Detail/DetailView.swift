@@ -70,7 +70,6 @@ struct DetailView: View {
         } else {
             DelayedProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(isFocused ? Color.pageGround : .clear)
         }
     }
 }

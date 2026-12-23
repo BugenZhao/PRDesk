@@ -31,7 +31,6 @@ struct ConversationView: View {
             // In the page rather than around it: it scrolls from the margins too, and its scroll bar
             // is at the pane's edge.
             WebDocumentView(document: page, key: item.id, payload: document.payload, readingWidth: readingWidth)
-                .background(readingWidth == nil ? .clear : Color.pageGround)
         }
         .onAppear {
             page.loginMenu = { [model] login in Self.loginMenu(login, model: model) }

@@ -540,8 +540,8 @@ are used off the main actor); no glass on content (cards, chips, rows).
 - The focus's header has the inspector's own ground (`InspectorGround`: a split view's inspector
   item with nothing in it), which takes on the desktop's color. The user asked for that very one:
   no material looks like it (`.sidebar` is darker), nor does `NSGlassEffectView`'s public style.
-  The composer and the file tree are on it too (the user's pick of four such ranges, compared in
-  pictures); the pages have an opaque one (`Color.pageGround`). Its color shows only in a window
+  Everything in the focus is on it, the pages' margins too, only cards and diffs being opaque (the
+  user's pick of four such ranges, after having tried less). Its color shows only in a window
   really in front on the screen: pictures of a window by itself come out gray. The toolbar's own
   background is hidden there, or it comes back white once a page scrolls. The list and the pane
   under the focus are hidden by AppKit once it is all over them (`DetailWidth.setCovered`): only out
