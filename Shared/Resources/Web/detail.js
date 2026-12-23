@@ -781,19 +781,22 @@ const PRDesk = (() => {
     if (split === isSplit) return;
     isSplit = split;
     const reading = currentFile();
+    const onScreen = [];
     for (const element of files.elements.values()) {
-      if (!element._built || element === reading) continue;
-      // The rest is made anew as it comes near the screen.
+      if (!element._built) continue;
       const diff = element.children[1];
-      if (!element.classList.contains("collapsed")) diff.style.minHeight = `${diff.offsetHeight}px`;
+      const isOpen = !element.classList.contains("collapsed");
+      const rect = element.getBoundingClientRect();
+      if (isOpen && element !== reading && rect.bottom > 0 && rect.top < innerHeight) onScreen.push(element);
+      if (isOpen && (element === reading || onScreen.includes(element))) continue;
+      // The rest is made anew as it comes near the screen.
+      if (isOpen) diff.style.minHeight = `${diff.offsetHeight}px`;
       diff.replaceChildren();
       element._built = false;
-      if (!element.classList.contains("collapsed")) builder.observe(element);
+      if (isOpen) builder.observe(element);
     }
-    if (reading?._built) {
-      if (reading.classList.contains("collapsed")) reading._built = false;
-      else rebuildDiff(reading);
-    }
+    if (reading?._built) rebuildDiff(reading);
+    onScreen.forEach(buildDiff);
   }
 
   if (document.documentElement.dataset.page === "files") {

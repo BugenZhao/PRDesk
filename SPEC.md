@@ -533,7 +533,8 @@ well
 | `⌘1` / `⌘2` / `⌘3` | Switch to Dashboard / Parity / Inbox |
 | `⌥⌘1` / `⌥⌘2` | Switch a PR's detail to Conversation / Commits |
 | `⌘B` | Show / hide the detail pane (kept across relaunches) |
-| `⌥⌘B` | Widen Detail: the detail pane slides to the widest it may be now (the list keeps its minimum), showing it if hidden; again, Restore Detail Width puts it back. Also the button at the pane's top left, and a double-click on its divider. Which of the two a press does goes by the pane's width alone (at the widest, however it got there, it goes back: to the width it had before, or its usual one) |
+| `⌥⌘B` | Focus on Detail: the detail has the whole window, for reviewing; again, Back to List (§6, Focus). Also the button at the pane's top left. A double-click on the pane's divider widens it to what the list leaves it, and back |
+| In the focus | `esc` back to the list; `⇧J` / `⇧K` the list's next / previous item (`j` / `k` too, in Conversation); in Commits `j` / `k` the next / previous file, `v` marks the file viewed and goes to the next. The rest are as in the list |
 | `⌃⌥⌘D` | Global: open the issue / PR of Yab's current tab in the desk (§6, back to the desk from the browser) |
 | `⌘V` | Outside text fields (in the list or the detail pages, or with nothing focused), open the issue / PR the link on the clipboard points to |
 | `⌥↑` / `⌥↓` | Move along the selected PR's stack to the next level (toward the base / the top, §6) |
@@ -685,6 +686,15 @@ the iPad to read rather than work out again (§9, Badges).
   an open PR still on the branch, or still carrying the commits, of a merged or closed PR. The current PR is bold and highlighted;
   clicking another row opens it in the app. `⌥↑` / `⌥↓` (with the list or conversation focused)
   move along the stack toward the base / the top. The timeline shows stack join / leave events
+- **Focus** (`⌥⌘B`): reviewing is done with the detail over the whole window, the list kept
+  underneath as it was. Never entered by itself; `esc` leaves it, as does having nothing selected,
+  and the pane comes back as wide as it was. Both tabs stay, each where it was scrolled to:
+  - The header is two lines: the title, then the people, state and CI with the stack (`2 / 3`) and
+    the labels folded into popovers where they don't fit, and the actions at the end. (Beside the
+    list it is whole: that is where triage is done, which reads it)
+  - A conversation and its composer are 820 pt wide, in the middle
+  - Commits has its list of commits in a popover from the range's name, leaving the height to the
+    diff
 - **Actions**: Status (Triage / Desk / Tray / Shelf / Attic), Priority (High / Medium / Low /
   none) and Area (by its short name) as menu buttons, each as wide as what is set (a pop-up is as
   wide as its longest option, and the areas' full names took the row's room), Add to Desk on an item opened from a link, Pin (Ready for Review and
@@ -728,17 +738,32 @@ the iPad to read rather than work out again (§9, Badges).
   the commits, above the head they left, in orange. Merges (more than one parent) show a merge
   icon instead of the CI dot and a gray headline; selected alone, a merge's diff (everything it
   brought in) isn't loaded: a note offers Show Diff Anyway and Open on GitHub
-  - The diff: each file collapsed by default, long file names drop the directory part, file
+  - **File tree**: the changed files by folder (one that holds only another in one row with it),
+    beside the diff where the tab is 900 pt wide or more, else in a popover from the bar's first
+    button, which also puts the tree away. Each file has its +/− without tests, a test file all in
+    gray, a check once viewed; a folder folded has the sum. The file being read is selected as the
+    diff scrolls, picking one goes to it (and opens it), and a field filters them by path
+  - The diff: files start open except what a review seldom reads line by line: tests (unless there
+    is nothing else), generated files (by name: lock files, `_pb2.py`, `.min.js`, …), deleted and
+    merely renamed ones, any of more than 400 changed lines, and those viewed. Long file names drop the directory part, file
     headers stick while scrolling; syntax highlighting by extension (highlight.js, the old and
     new sides highlighted separately); copying leaves out line numbers and +/-; soft wrap can be
     toggled, and all files expanded or collapsed; an expanded file's diff is generated only when
     it nears the screen, and filled in before ⌘F finds
+  - **Around the changes**: what is left out between the hunks is a row saying how many lines and
+    the function they are in, which brings out 20 from either end or all of them; a button in the
+    file's header (also in its menu) shows the whole file, and the changes alone again. The file's
+    text comes from REST `contents/<path>` at the head of the range, once, kept for the run; if the
+    diff doesn't agree with it (a push since), the row says so instead
+  - **Layout**, in the diff's options: Automatic, Unified, or Side by Side (the old file and the
+    new, deletions beside the additions that took their place, always wrapped). Automatic is side
+    by side from 1,400 pt of diff. A selection stays in the column it began in. A file added or
+    deleted whole has one column in either
   - It opens on **All changes**, the PR's files. A menu in the bar picks another range: **Since
     your last review** (from the commit of the viewer's latest review to the head) or **Since
     you last looked** (from the head stored when the viewer last opened the PR), offered when
     they have anything. Selecting a commit shows just it; selecting several (shift / ⌘-click)
     shows from the oldest to the newest of them; selecting a force push shows what it changed.
-    Any of these but All changes starts expanded when it is up to 10 files and 600 changed lines.
     A range starting from a commit no longer on the branch gets a warning that a rebase onto the
     base branch shows up in it too
   - All changes has GitHub's Viewed checkbox on the file headers (just the box, no text; also in
@@ -1038,7 +1063,10 @@ the composer's button: not there until there is somewhere to go, then both, the 
 go dimmed. In
 Commits a tap picks one commit (again for the preset) and a row's menu extends the selection to it.
 A diff's options (Wrap Lines, Expand All, Collapse All) are behind ••• at the end of its bar, which
-has to fit a phone.
+has to fit a phone. The file tree (§6) is behind a button at the leading end of the bar at the
+pane's foot, in both tabs (from Conversation it goes to Commits): it is beside the diff where the
+pane has the room (an iPad on its side with the list put away), going up with the header, else in
+a popover, or a sheet on a phone, which a file picked puts away. Show Whole File is in a file's ⋯.
 
 A pull request's Conversation and Commits are pages side by side: a swipe turns them, as do the
 tabs, and each keeps its own place. Commits loads when first shown or swiped towards.
@@ -1092,7 +1120,7 @@ running too.
 
 **Menus in the pages.** The smiley on a card offers the reactions in a row hanging under it,
 mine marked (picking one of those takes it back). Holding a person offers their profile, their name to copy and,
-unless the Mac's badges are read (below), the orgs to tie them to by hand (§5); holding a file's header offers Viewed, its path and its page on
+unless the Mac's badges are read (below), the orgs to tie them to by hand (§5); holding a file's header offers Viewed, Show Whole File, its path and its page on
 GitHub.
 
 **Keys.** With a keyboard attached the Mac's keys work (§4.5), and the iPad's menu bar lists them:

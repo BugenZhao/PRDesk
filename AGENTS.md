@@ -159,7 +159,9 @@ Both apps compile `Shared/`; each adds its own views and platform parts. Put new
 - `Shared/Sources/Model` — pure logic: `ItemInsight` (Turn, unread, review-request classification),
   `RowMarks` (what the Turn, Review and CI columns show, for both lists), filter parsing, sections
   and sorting, state icons
-- `Shared/Sources/App` — `AppModel` (the `@Observable` main-actor state both apps drive)
+- `Shared/Sources/App` — `AppModel` (the `@Observable` main-actor state both apps drive),
+  `DetailPages` (the detail's web pages and what the Commits tab shows, `CommitsState`, kept by the
+  window so they outlive the views)
 - `Shared/Sources/Support` — `Platform` (opening links, the pasteboard, the badge count),
   `AgentSession` (the board's Session links: agent names, rewrites to desktop-app links),
   `DeviceRole` (only the Mac, the primary, follows the board with rules and prefetches details),
@@ -500,18 +502,30 @@ are used off the main actor); no glass on content (cards, chips, rows).
   capsule unless a `ToolbarSpacer(.fixed)` parts them, and what doesn't fit a phone's bar is
   folded into a menu the system makes (unlabelled), so give a narrow bar less.
 - The Mac's detail pane is SwiftUI's `.inspector`, which takes a width range but has no width to
-  set: Widen Detail (`DetailWidth`) moves the divider of the `NSSplitView` it is in
-  (`setPosition`), found from a view in the pane. SwiftUI makes that view twice, one never in a
-  window: take the one in `viewDidMoveToWindow`. Showing the pane slides it in, growing from
-  nothing to the width it kept, and the slide ends after its last resize by putting the divider
-  back: moved during it, the pane was left at the old width with its content laid out wider.
-  Raising the inspector's minimum doesn't change where the slide ends. A pane shown to be widened
-  is shown without the slide (`disablesAnimations`), then widened. The divider moves a frame at a
-  time on a display link, as a drag would. Hidden and shown, or after a relaunch, the inspector
-  comes back at its own width, not one set this way, and every slide reports each width on the
-  way: whether the pane is widened is read off its width (within a point: the divider sits on
-  pixels), never remembered (a remembered state was lost to the slides and the button then did
-  nothing at the widest).
+  set: `DetailWidth` moves the divider of the `NSSplitView` it is in (`setPosition`; the pane
+  begins at the position itself, its divider's thickness not between), found from a view in the
+  pane. SwiftUI makes that view twice, one never in a window: take the one in
+  `viewDidMoveToWindow`. Showing the pane slides it in, growing from nothing to the width it kept,
+  and the slide ends after its last resize by putting the divider back: moved during it, the pane
+  was left at the old width with its content laid out wider. A pane to be put at a width is shown
+  without the slide (`disablesAnimations`), then moved. Hidden and shown, or after a relaunch, the
+  inspector comes back at its own width, not one set this way, and every slide reports each width
+  on the way: whether the pane is widened is read off its width (within a point: the divider sits
+  on pixels), never remembered.
+- The focus (`DetailFocus`) makes a second `DetailView` over the list; the pages and the Commits
+  tab's state are the window's (`DetailPages`), so they move rather than start over. SwiftUI
+  updates the view going away once more after making the new one: a representable that takes the
+  shared web view at every update took it back, and the focus was blank. It takes it only when
+  nobody has it (`WebDocumentHost`).
+- `detail.js` leaves holding the place to WebKit where rows are added or files built above
+  (`overflow-anchor` works there; a correction of our own on top moved the page twice). Only a
+  file whose rows are all made anew needs it by hand (`rebuildDiff`).
+- On iOS the detail pager's insets are padding of its own (`safeAreaPadding`): a `GeometryReader`
+  in a page reads them, but `ignoresSafeArea` around it reads none, and inside it reaches past the
+  top only. The file tree's column is laid out by the numbers (`ScrollingTree`).
+- A test copy behind other windows has its pages hidden (`document.visibilityState`): rendering,
+  `resize` and observers come up to a second late there. Pictures drawn in the process
+  (`cacheDisplay`) show the system's selections and materials black or blank.
 - The Mac's toolbar never shrinks an item: one that doesn't fit at its own width goes into the
   overflow menu (»), and a new width for an item it already has isn't taken in (the filter, from
   220 to 167, overlapped the switcher and took Sync into its capsule). So the filter has two

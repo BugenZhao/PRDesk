@@ -116,8 +116,9 @@ final class DetailWidth {
     }
 
     private func place(_ width: CGFloat, _ pane: Pane) {
-        // The divider's position is its leading edge; the pane begins past it.
-        let position = pane.view.frame.maxX - width - pane.splitView.dividerThickness
+        // An inspector's pane begins at the divider's position, its thickness left out (taken off,
+        // the pane came back from the focus a point wider each time).
+        let position = pane.view.frame.maxX - width
         pane.splitView.setPosition(position, ofDividerAt: pane.dividerIndex)
     }
 
