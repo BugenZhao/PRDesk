@@ -31,8 +31,6 @@ struct ConversationOutline: Equatable, Sendable {
         var at: Date?
         /// Since the item was last open.
         var isNew = false
-        /// An inline thread not resolved.
-        var isUnresolved = false
         var children: [Node] = []
 
         var isSection: Bool { if case .section = kind { true } else { false } }
@@ -51,38 +49,7 @@ struct ConversationOutline: Equatable, Sendable {
         var isSection: Bool?
     }
 
-    enum Filter: String, CaseIterable, Sendable { case all, unresolved, new }
-
     private(set) var nodes: [Node] = []
-    private(set) var unresolvedCount = 0
-    private(set) var newCount = 0
-
-    func count(_ filter: Filter) -> Int? {
-        switch filter {
-        case .all: nil
-        case .unresolved: unresolvedCount
-        case .new: newCount
-        }
-    }
-
-    /// The nodes a filter keeps, with those they are in.
-    func nodes(_ filter: Filter) -> [Node] {
-        func keeps(_ node: Node) -> Bool {
-            switch filter {
-            case .all: true
-            case .unresolved: node.isUnresolved
-            case .new: node.isNew
-            }
-        }
-        func kept(_ nodes: [Node]) -> [Node] {
-            nodes.compactMap { node in
-                var copy = node
-                copy.children = kept(node.children)
-                return keeps(node) || !copy.children.isEmpty ? copy : nil
-            }
-        }
-        return filter == .all ? nodes : kept(nodes)
-    }
 
     /// The row that stands for a node: itself, or the outermost folded one it is in.
     static func row(for id: String, in nodes: [Node], isOpen: (Node) -> Bool) -> String? {
@@ -159,8 +126,7 @@ extension ConversationOutline {
                 Node(
                     id: comment.id, kind: .thread(isResolved: comment.isResolved == true),
                     title: Self.place(comment), tooltip: comment.line.map { "\(comment.path):\($0)" } ?? comment.path,
-                    at: entry.at, isNew: isNew || comment.replies?.contains(where: isNewReply) == true,
-                    isUnresolved: comment.isResolved == false
+                    at: entry.at, isNew: isNew || comment.replies?.contains(where: isNewReply) == true
                 )
             }
             guard !sections.isEmpty else { return }
@@ -231,15 +197,6 @@ extension ConversationOutline {
                 }
                 anchors += section.anchors
             }
-            func count(_ nodes: [Node]) {
-                for node in nodes {
-                    if node.isUnresolved { outline.unresolvedCount += 1 }
-                    // A review's threads are new with it.
-                    if node.isNew, !node.children.contains(where: \.isNew) { outline.newCount += 1 }
-                    count(node.children)
-                }
-            }
-            count(outline.nodes)
             return (outline, anchors)
         }
     }

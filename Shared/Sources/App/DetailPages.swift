@@ -51,7 +51,6 @@ final class ConversationState {
     var outline = ConversationOutline()
     /// The entry being read: the one at the top of the page, which says so.
     private(set) var currentEntry: String?
-    var filter = ConversationOutline.Filter.all
     var folded: Set<String> = []
     /// The outline is out in a popover or a sheet, where there is no room for it beside the page.
     var showsOutline = false

@@ -4,7 +4,7 @@ import SwiftUI
 /// with what was said after each, the comments with their inline threads. The entry being read is
 /// the one selected; picking another goes to it.
 struct OutlineView: View {
-    @Bindable var state: ConversationState
+    let state: ConversationState
     /// Room left under the last row, for a bar over the tree's foot.
     var bottomRoom: CGFloat = 0
     /// Beside the page on an iPad (`TreeList.isColumn`).
@@ -16,34 +16,27 @@ struct OutlineView: View {
     @State private var selection: String?
 
     var body: some View {
-        let filter = filter
-        let nodes = state.outline.nodes(filter)
-        let current = state.currentEntry.flatMap { ConversationOutline.row(for: $0, in: nodes, isOpen: { isOpen($0, filter) }) }
-        VStack(spacing: 0) {
-            if filters.count > 1 {
-                filterPicker
-                Divider()
+        let nodes = state.outline.nodes
+        let current = state.currentEntry.flatMap { ConversationOutline.row(for: $0, in: nodes, isOpen: isOpen) }
+        ScrollViewReader { proxy in
+            TreeList(
+                nodes: nodes, selection: $selection, isColumn: isColumn,
+                isOpen: isOpen, toggle: toggle, isFolder: \.isFolder, pickAgain: go
+            ) {
+                OutlineLabel(node: $0, symbolWidth: TreeMetrics.symbolWidth(isColumn: isColumn))
             }
-            ScrollViewReader { proxy in
-                TreeList(
-                    nodes: nodes, selection: $selection, isColumn: isColumn,
-                    isOpen: { isOpen($0, filter) }, toggle: { toggle($0, filter) }, isFolder: \.isFolder, pickAgain: go
-                ) {
-                    OutlineLabel(node: $0, symbolWidth: TreeMetrics.symbolWidth(isColumn: isColumn))
-                }
-                .scrollContentBackground(.hidden)
-                .contentMargins(.bottom, bottomRoom, for: .scrollContent)
-                .onChange(of: selection) { _, selection in
-                    guard let selection, selection != current, let node = Self.node(selection, in: nodes), !node.isFolder else { return }
-                    go(node)
-                }
-                .onChange(of: current, initial: true) { _, current in
-                    guard selection != current else { return }
-                    selection = current
-                    // As far as it takes to be in sight, and no further; for the first entry the
-                    // tree's own top.
-                    if let current { proxy.scrollTo(current == nodes.first?.children.first?.id ? nodes[0].id : current) }
-                }
+            .scrollContentBackground(.hidden)
+            .contentMargins(.bottom, bottomRoom, for: .scrollContent)
+            .onChange(of: selection) { _, selection in
+                guard let selection, selection != current, let node = Self.node(selection, in: nodes), !node.isFolder else { return }
+                go(node)
+            }
+            .onChange(of: current, initial: true) { _, current in
+                guard selection != current else { return }
+                selection = current
+                // As far as it takes to be in sight, and no further; for the first entry the
+                // tree's own top.
+                if let current { proxy.scrollTo(current == nodes.first?.children.first?.id ? nodes[0].id : current) }
             }
         }
         #if os(iOS)
@@ -66,50 +59,10 @@ struct OutlineView: View {
         return nil
     }
 
-    /// What a filter found shows wherever it is.
-    private func isOpen(_ node: ConversationOutline.Node, _ filter: ConversationOutline.Filter) -> Bool {
-        filter != .all || !state.folded.contains(node.id)
-    }
+    private func isOpen(_ node: ConversationOutline.Node) -> Bool { !state.folded.contains(node.id) }
 
-    private func toggle(_ node: ConversationOutline.Node, _ filter: ConversationOutline.Filter) {
-        guard filter == .all else { return }
+    private func toggle(_ node: ConversationOutline.Node) {
         if state.folded.remove(node.id) == nil { state.folded.insert(node.id) }
-    }
-
-    // MARK: Filter
-
-    /// Those there is something to find with.
-    private var filters: [ConversationOutline.Filter] {
-        ConversationOutline.Filter.allCases.filter { state.outline.count($0) != 0 }
-    }
-
-    /// The one picked, unless nothing is left for it (the last thread was resolved).
-    private var filter: ConversationOutline.Filter { filters.contains(state.filter) ? state.filter : .all }
-
-    private var filterPicker: some View {
-        Picker("Show", selection: Binding(get: { filter }, set: { state.filter = $0 })) {
-            ForEach(filters, id: \.self) { filter in
-                Text(title(filter)).tag(filter)
-            }
-        }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        #if os(macOS)
-            .controlSize(.small)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-        #else
-            .padding(.horizontal, 8)
-            .padding(.vertical, 8)
-        #endif
-    }
-
-    private func title(_ filter: ConversationOutline.Filter) -> String {
-        switch filter {
-        case .all: "All"
-        case .unresolved: "Unresolved \(state.outline.unresolvedCount)"
-        case .new: "New \(state.outline.newCount)"
-        }
     }
 }
 
