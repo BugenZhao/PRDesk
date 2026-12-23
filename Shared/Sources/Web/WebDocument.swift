@@ -22,8 +22,9 @@ final class WebDocument: NSObject {
     enum MenuRequest {
         case login(String)
         case reaction(subject: String)
-        /// `viewed` is the file's "Viewed" mark, nil when the page offers none.
-        case file(path: String, url: String, viewed: Bool?)
+        /// `viewed` is the file's "Viewed" mark, nil when the page offers none; `isWhole` whether
+        /// all of the file is shown, nil when the diff leaves nothing of it out.
+        case file(path: String, url: String, viewed: Bool?, isWhole: Bool?)
         /// A comment's own link, from the "More" button under it (iOS).
         case link(String)
     }
@@ -38,6 +39,10 @@ final class WebDocument: NSObject {
 
     /// The file at the top of the page, by the document's key and path, as it changes.
     var fileReached: ((String, String?) -> Void)?
+
+    /// Fetches a changed file's text as the document of that key leaves it, by path, for the lines
+    /// between the changes; nil when it can't.
+    var loadFileText: ((String) async -> String?)?
 
     #if os(iOS)
         /// Shows a menu the page asks for at a point of the window, set by the view showing the page.
@@ -223,6 +228,18 @@ final class WebDocument: NSObject {
         webView.loadHTMLString(WebResources.page(kind), baseURL: Self.baseURL)
     }
 
+    private func sendFileText(key: String, path: String) {
+        let load = loadFileText
+        Task {
+            let text = await load?(path)
+            // An argument, not a literal: these run to hundreds of kilobytes.
+            _ = try? await webView.callAsyncJavaScript(
+                "PRDesk.setFileText(key, path, text)",
+                arguments: ["key": key, "path": path, "text": text ?? NSNull()], in: nil, contentWorld: .page
+            )
+        }
+    }
+
     /// `value` as a JavaScript literal.
     static func jsonLiteral(_ value: some Encodable) -> String? {
         (try? JSONEncoder().encode(value)).map { String(decoding: $0, as: UTF8.self) }
@@ -266,8 +283,10 @@ extension WebDocument: WKScriptMessageHandler {
         #endif
         case "fileMenu":
             if let path = body["path"] as? String {
-                showMenu(.file(path: path, url: body["url"] as? String ?? "", viewed: body["viewed"] as? Bool), at: point, size: size)
+                showMenu(.file(path: path, url: body["url"] as? String ?? "", viewed: body["viewed"] as? Bool, isWhole: body["whole"] as? Bool), at: point, size: size)
             }
+        case "fileText":
+            if let key = body["key"] as? String, let path = body["path"] as? String { sendFileText(key: key, path: path) }
         case "currentFile":
             if let key = body["key"] as? String { fileReached?(key, body["path"] as? String) }
         case "fileViewed":

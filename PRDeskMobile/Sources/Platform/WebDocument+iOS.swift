@@ -26,20 +26,25 @@ extension WebDocument {
                 UIAction(title: "Open on GitHub", image: UIImage(systemName: "arrow.up.right")) { _ in Platform.open(link) },
                 UIAction(title: "Copy Link", image: UIImage(systemName: "link")) { _ in Platform.copy(url) },
             ]), from: CGRect(origin: point, size: size))
-        case let .file(path, url, viewed):
-            showSystemMenu(fileMenu(path: path, url: url, viewed: viewed), from: CGRect(origin: point, size: size))
+        case let .file(path, url, viewed, isWhole):
+            showSystemMenu(fileMenu(path: path, url: url, viewed: viewed, isWhole: isWhole), from: CGRect(origin: point, size: size))
         case .login, .reaction:
             menuHandler?(request, webView.convert(point, to: nil))
         }
     }
 
     /// A file's: from its ⋯ (where the Mac has ↗) or held header. Its path is the menu's title.
-    private func fileMenu(path: String, url: String, viewed: Bool?) -> UIMenu {
+    private func fileMenu(path: String, url: String, viewed: Bool?, isWhole: Bool?) -> UIMenu {
         var actions: [UIMenuElement] = []
         if let viewed, let literal = Self.jsonLiteral(path) {
             // Its checkmark is the mark; a picture of a box beside it read as ticked either way.
             actions.append(UIAction(title: "Viewed", state: viewed ? .on : .off) { [weak self] _ in
                 self?.run("PRDesk.toggleViewed(\(literal))")
+            })
+        }
+        if let isWhole, let literal = Self.jsonLiteral(path) {
+            actions.append(UIAction(title: "Show Whole File", state: isWhole ? .on : .off) { [weak self] _ in
+                self?.run("PRDesk.toggleWholeFile(\(literal))")
             })
         }
         actions.append(UIAction(title: "Copy Path", image: UIImage(systemName: "doc.on.doc")) { _ in Platform.copy(path) })

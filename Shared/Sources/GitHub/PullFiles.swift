@@ -63,6 +63,22 @@ extension SyncEngine {
     }
 }
 
+extension SyncEngine {
+    private struct NotText: Error {}
+
+    /// A file's text at a commit. A fork's commits are read through the repository its PR is to,
+    /// which has them too.
+    func fetchFileText(repo: String, path: String, sha: String) async throws -> String {
+        let path = path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path
+        let data = try await client.rest(
+            "GET", "/repos/\(repo)/contents/\(path)", query: [URLQueryItem(name: "ref", value: sha)],
+            accept: "application/vnd.github.raw+json"
+        )
+        guard let text = String(data: data, encoding: .utf8) else { throw NotText() }
+        return text
+    }
+}
+
 /// The viewer's mark on a changed file, GitHub's "Viewed" checkbox.
 enum FileViewedState: String, Decodable, Sendable {
     case viewed = "VIEWED"

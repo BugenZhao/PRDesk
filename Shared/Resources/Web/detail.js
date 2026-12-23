@@ -192,6 +192,15 @@ const PRDesk = (() => {
   }
 
   // Right-clicking a person or a file's header offers the app's menu instead of WebKit's.
+  /** What a file's menu says: its marks are null where there is nothing to mark. */
+  function menuState(element) {
+    const { path, url, viewed } = element.dataset;
+    return {
+      path, url: url || "", viewed: viewed ? viewed === "VIEWED" : null,
+      whole: isExpandable(element) ? isWholeShown(element) : null,
+    };
+  }
+
   function requestMenu(target, x, y) {
     const login = target.closest("[data-login]");
     if (login) {
@@ -201,8 +210,7 @@ const PRDesk = (() => {
     const head = target.closest(".fhead");
     if (head && !target.closest("a")) {
       const file = head.parentElement;
-      const viewed = file.dataset.viewed ? file.dataset.viewed === "VIEWED" : null;
-      post({ type: "fileMenu", path: file.dataset.path, url: file.dataset.url || "", viewed, x, y });
+      post({ type: "fileMenu", ...menuState(file), x, y });
       return true;
     }
     return false;
@@ -397,30 +405,41 @@ const PRDesk = (() => {
   }
 
   /**
-   * Unified-diff patch → lines with old/new numbers; `tests` are the patch's lines that are test
-   * code, as `[start, end)` pairs of indexes into it.
+   * Unified-diff patch → its hunks: their lines with old/new numbers, the numbers they start at
+   * and those after their last line, and the heading GitHub gives them (the function they are
+   * in). `tests` are the patch's lines that are test code, as `[start, end)` pairs of indexes
+   * into it.
    */
   function parsePatch(patch, tests) {
-    const lines = [];
-    let old = 0, now = 0, range = 0;
+    const hunks = [];
+    let old = 0, now = 0, range = 0, hunk = null;
     patch.split("\n").forEach((raw, index) => {
       while (tests && range < tests.length && tests[range][1] <= index) range++;
       const test = !!tests && range < tests.length && tests[range][0] <= index;
-      if (raw.startsWith("@@")) {
-        const match = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(raw);
-        if (match) { old = Number(match[1]); now = Number(match[2]); }
-        lines.push({ kind: "h", text: raw });
-      } else if (raw.startsWith("+")) {
-        lines.push({ kind: "a", text: raw.slice(1), now: now++, test });
+      const match = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)/.exec(raw);
+      if (match) {
+        // A side with no lines is numbered by the line before it.
+        old = Number(match[1]) + (match[2] === "0" ? 1 : 0);
+        now = Number(match[3]) + (match[4] === "0" ? 1 : 0);
+        hunk = { old, now, oldEnd: old, nowEnd: now, heading: match[5], lines: [],
+          isWhole: (match[1] === "0" && match[2] === "0") || (match[3] === "0" && match[4] === "0") };
+        hunks.push(hunk);
+        return;
+      }
+      if (!hunk) return;
+      if (raw.startsWith("+")) {
+        hunk.lines.push({ kind: "a", text: raw.slice(1), now: now++, test });
       } else if (raw.startsWith("-")) {
-        lines.push({ kind: "d", text: raw.slice(1), old: old++, test });
+        hunk.lines.push({ kind: "d", text: raw.slice(1), old: old++, test });
       } else if (raw.startsWith("\\")) {
         // "\ No newline at end of file"
       } else {
-        lines.push({ kind: "x", text: raw.slice(1), old: old++, now: now++, test });
+        hunk.lines.push({ kind: "x", text: raw.slice(1), old: old++, now: now++, test });
       }
+      hunk.oldEnd = old;
+      hunk.nowEnd = now;
     });
-    return lines;
+    return hunks;
   }
 
   /** Splits highlighted HTML into lines, closing and reopening spans across line breaks. */
@@ -452,7 +471,7 @@ const PRDesk = (() => {
     const hunks = [];
     let current = null;
     lines.forEach((line, index) => {
-      if (line.kind === "h") { current = null; return; }
+      if (line.kind === "g") { current = null; return; }
       if (!current) { current = { old: [], now: [] }; hunks.push(current); }
       if (line.kind !== "a") current.old.push(index);
       if (line.kind !== "d") current.now.push(index);
@@ -500,37 +519,291 @@ const PRDesk = (() => {
   const linesPerChunk = 200;
   const lineHeight = 16;
 
+  /** Lines one press on ⌃ or ⌄ brings out. */
+  const expandStep = 20;
+
+  /** Whether the diff leaves anything of the file out: not of one added or deleted whole. */
+  function isExpandable(element) {
+    const hunks = hunksOf(element);
+    return hunks.length > 0 && !hunks[0].isWhole;
+  }
+
+  function hunksOf(element) {
+    const file = element._file;
+    return element._hunks ??= file.patch == null ? [] : parsePatch(file.patch, file.testLines);
+  }
+
+  /**
+   * The diff's lines as they show: the hunks', and between them the lines brought out of the
+   * file (`element._shown`: by gap, how many from its top and from its foot) and a row of kind
+   * "g" for the rest of the gap. The gap after the last hunk is as long as the file, unknown
+   * (null) until its text is here.
+   */
+  function composeLines(element) {
+    const hunks = hunksOf(element);
+    if (!isExpandable(element)) return hunks.flatMap((hunk) => hunk.lines);
+    const text = element._text;
+    const lines = [];
+    const gap = (index, start, end, offset, heading) => {
+      const total = end === null ? null : end - start;
+      if (total !== null && total <= 0) return;
+      const shown = (text && element._shown.get(index)) || { top: 0, foot: 0 };
+      const top = Math.min(shown.top, total ?? 0);
+      const foot = Math.min(shown.foot, (total ?? 0) - top);
+      const bringOut = (from, to) => {
+        for (let now = from; now < to; now++) lines.push({ kind: "x", text: text[now - 1], old: now + offset, now });
+      };
+      bringOut(start, start + top);
+      const hidden = total === null ? null : total - top - foot;
+      if (hidden !== 0) {
+        lines.push({ kind: "g", text: "", gap: index, hidden, start: start + top, heading, isFirst: index === 0, isLast: index === hunks.length });
+      }
+      if (foot) bringOut(end - foot, end);
+    };
+    hunks.forEach((hunk, index) => {
+      const before = hunks[index - 1];
+      gap(index, before ? before.nowEnd : 1, hunk.now, hunk.old - hunk.now, hunk.heading);
+      lines.push(...hunk.lines);
+    });
+    const last = hunks[hunks.length - 1];
+    // Fewer than three lines after the last change: the file ends there.
+    const context = last.lines.length - 1 - last.lines.findLastIndex((line) => line.kind !== "x");
+    if (context >= 3) gap(hunks.length, last.nowEnd, text ? text.length + 1 : null, last.oldEnd - last.nowEnd, "");
+    return lines;
+  }
+
+  /** The row standing for lines left out: ⌄ and ⌃ bring out a few, the count all of them. */
+  function gapRow(line, state) {
+    const count = line.hidden === null ? "Rest of the file" : `${line.hidden} unchanged line${line.hidden === 1 ? "" : "s"}`;
+    const steps = line.hidden === null || line.hidden > expandStep;
+    const button = (how, symbol, title) => `<button class="gap-act" data-how="${how}" title="${title}"><i class="sym s-${symbol}"></i></button>`;
+    const note = state === "failed" ? '<span class="gap-note">The file couldn’t be loaded</span>'
+      : state === "changed" ? '<span class="gap-note">The file has changed since; refresh to see it</span>' : "";
+    return `<div class="l g" data-gap="${line.gap}"><span class="gap-steps">`
+      + (steps && !line.isFirst ? button("top", "chevron-down", `Show ${expandStep} more lines from above`) : "")
+      + (steps && !line.isLast ? button("foot", "chevron-up", `Show ${expandStep} more lines from below`) : "")
+      + `</span><button class="gap-all" data-how="all" title="Show all of them">${count}</button>`
+      + `${note}<span class="gap-heading">${escapeHTML(line.heading)}</span></div>`;
+  }
+
+  /**
+   * Two columns' rows: context on both sides, and a run of deletions beside the additions that
+   * follow it, line by line. A row is a pair of indexes into the lines, null for no line.
+   */
+  function pairLines(lines) {
+    const rows = [];
+    let index = 0;
+    while (index < lines.length) {
+      if (lines[index].kind === "x" || lines[index].kind === "g") {
+        rows.push([index, index]);
+        index++;
+        continue;
+      }
+      const deleted = index;
+      while (index < lines.length && lines[index].kind === "d") index++;
+      const added = index;
+      while (index < lines.length && lines[index].kind === "a") index++;
+      for (let i = 0; i < Math.max(added - deleted, index - added); i++) {
+        rows.push([deleted + i < added ? deleted + i : null, added + i < index ? added + i : null]);
+      }
+    }
+    return rows;
+  }
+
+  /** Builds the diff's rows, anew when something about them changed. */
   function buildDiff(element) {
     const file = element._file;
     element._built = true;
     const diff = element.children[1];
+    diff.style.minHeight = "";
     if (file.patch == null) {
-      diff.innerHTML = '<div class="no-diff">No textual diff (binary or too large).</div>';
+      const moved = file.previous && file.additions + file.deletions === 0;
+      diff.innerHTML = `<div class="no-diff">${moved ? "Renamed without changes." : "No textual diff (binary or too large)."}</div>`;
       return;
     }
-    const lines = parsePatch(file.patch, file.testLines);
+    const lines = composeLines(element);
     const code = highlightLines(lines, languageFor(file.name));
     const width = String(lines.reduce((max, line) => Math.max(max, line.old || 0, line.now || 0), 0)).length;
     diff.style.setProperty("--nw", `${Math.max(2, width)}ch`);
-    diff.style.minHeight = "";
+    // A file added or deleted whole has one side only.
+    const split = isSplit && hunksOf(element).some((hunk) => !hunk.isWhole);
+    diff.classList.toggle("split", split);
+    const number = (n, side = "") => `<span class="n${side}" data-n="${n ?? ""}"></span>`;
+    const content = (i, side = "") => {
+      const { html, indent } = hangingIndent(code[i], lines[i].text);
+      return `<span class="c${side}"${indent ? ` style="--i: ${indent}ch"` : ""}>${html}</span>`;
+    };
+    const half = (i, side) => {
+      if (i === null) return `<span class="n ${side} none"></span><span class="c ${side} none"></span>`;
+      const line = lines[i];
+      const kinds = ` ${side} ${line.kind}${line.test ? " t" : ""}`;
+      return number(side === "o" ? line.old : line.now, kinds) + content(i, kinds);
+    };
+    const rows = split ? pairLines(lines) : lines.map((_, i) => [i, i]);
     const parts = ['<div class="lines">'];
-    for (let start = 0; start < lines.length; start += linesPerChunk) {
-      const count = Math.min(linesPerChunk, lines.length - start);
-      parts.push(`<div class="chunk" style="contain-intrinsic-size: auto ${count * lineHeight}px">`);
-      for (let i = start; i < start + count; i++) {
-        const line = lines[i];
-        if (line.kind === "h") {
-          parts.push(`<div class="l h">${code[i]}</div>`);
+    for (let start = 0; start < rows.length; start += linesPerChunk) {
+      const end = Math.min(start + linesPerChunk, rows.length);
+      parts.push(`<div class="chunk" style="contain-intrinsic-size: auto ${(end - start) * lineHeight}px">`);
+      for (let row = start; row < end; row++) {
+        const [left, right] = rows[row];
+        const line = lines[right ?? left];
+        if (line.kind === "g") {
+          parts.push(gapRow(line, element._textState));
+        } else if (split) {
+          parts.push(`<div class="l">${half(left, "o")}${half(right, "w")}</div>`);
         } else {
-          const { html, indent } = hangingIndent(code[i], line.text);
-          const style = indent ? ` style="--i: ${indent}ch"` : "";
-          parts.push(`<div class="l ${line.kind}${line.test ? " t" : ""}"><span class="n" data-n="${line.old ?? ""}"></span><span class="n" data-n="${line.now ?? ""}"></span><span class="c"${style}>${html}</span></div>`);
+          parts.push(`<div class="l ${line.kind}${line.test ? " t" : ""}">${number(line.old)}${number(line.now)}${content(right)}</div>`);
         }
       }
       parts.push("</div>");
     }
     parts.push("</div>");
     diff.innerHTML = parts.join("");
+  }
+
+  // MARK: The file around the changes
+
+  /**
+   * The row a line of the new file is in (or, for one still hidden, the gap's), to find a place
+   * again once the rows are made anew.
+   */
+  function rowOf(element, now) {
+    let gap = null;
+    for (const row of element.querySelectorAll(".l")) {
+      if (row.dataset.gap !== undefined) { gap = row; continue; }
+      const number = Number(row.querySelector(".n.w, .n:nth-child(2)").dataset.n);
+      if (!number) continue;
+      if (number === now) return row;
+      if (number > now) return gap ?? row;
+      gap = null;
+    }
+    return gap;
+  }
+
+  /** The first line of the new file on the screen, below its header, and where it is. */
+  function visibleLine(element) {
+    const top = topInset + element.children[0].offsetHeight;
+    for (const chunk of element.querySelectorAll(".chunk")) {
+      if (chunk.getBoundingClientRect().bottom <= top) continue;
+      for (const row of chunk.children) {
+        const rect = row.getBoundingClientRect();
+        if (rect.bottom <= top || row.dataset.gap !== undefined) continue;
+        const now = Number(row.querySelector(".n.w, .n:nth-child(2)").dataset.n);
+        if (now) return { now, top: rect.top };
+      }
+    }
+    return null;
+  }
+
+  /** Makes a file's rows anew with a line of it (`place`) staying where it is on the screen. */
+  function rebuildDiff(element, place = visibleLine(element)) {
+    // Only what is scrolled into has a place to keep; from its top, a file grows downward.
+    const isInside = element.getBoundingClientRect().top < topInset;
+    holdingPlace(() => {
+      buildDiff(element);
+      const row = place && (isInside || place.isAsked) ? rowOf(element, place.now) : null;
+      if (row) scrollBy(0, row.getBoundingClientRect().top - place.top);
+    });
+  }
+
+  /** Brings lines out of a gap: "top" and "foot" a few from that end of it, "all" the rest. */
+  function expandGap(element, index, how) {
+    const shown = element._shown.get(index) || { top: 0, foot: 0 };
+    if (how === "all") shown.top = Infinity;
+    else shown[how] += expandStep;
+    element._shown.set(index, shown);
+    showExpanded(element, index);
+  }
+
+  function isWholeShown(element) {
+    return isExpandable(element) && !!element._text && !composeLines(element).some((line) => line.kind === "g");
+  }
+
+  /** The whole file, or back to the changes alone. */
+  function toggleWholeFile(element) {
+    if (!element || !isExpandable(element)) return;
+    const show = !isWholeShown(element);
+    element._shown.clear();
+    if (show) for (let i = 0; i <= hunksOf(element).length; i++) element._shown.set(i, { top: Infinity, foot: 0 });
+    if (!isFileExpanded(element)) setFileExpanded(element, true);
+    if (show) showExpanded(element);
+    else rebuildDiff(element);
+  }
+
+  /** Shows what was asked for, once the file's text is here: the app fetches it, once a file. */
+  function showExpanded(element, gap) {
+    if (element._text) return rebuildDiff(element, placeOf(element, gap));
+    element._gap = gap;
+    if (element._textState === "loading") return;
+    element._textState = "loading";
+    element.classList.add("loading");
+    post({ type: "fileText", key: files.key, path: element.dataset.path });
+  }
+
+  /** Where the gap pressed is: what comes out of it does so from there. */
+  function placeOf(element, gap) {
+    const row = gap === undefined ? null : element.querySelector(`[data-gap="${gap}"]`);
+    if (!row) return visibleLine(element);
+    const before = hunksOf(element)[gap - 1];
+    const line = composeLines(element).find((line) => line.gap === gap);
+    // The row is of what was shown before this press: its first hidden line.
+    const above = row.previousElementSibling ?? row.parentElement.previousElementSibling?.lastElementChild;
+    const now = Number(above?.querySelector(".n.w, .n:nth-child(2)")?.dataset.n);
+    return { now: now ? now + 1 : line?.start ?? before?.nowEnd ?? 1, top: row.getBoundingClientRect().top, isAsked: true };
+  }
+
+  /** The app's answer: the file's text at the head of what is shown, or null if it has none. */
+  function setFileText(key, path, text) {
+    const element = files.elements.get(path);
+    if (key !== files.key || !element || element._textState !== "loading") return;
+    element.classList.remove("loading");
+    const place = placeOf(element, element._gap);
+    const lines = text === null ? null : text.split("\n");
+    if (lines && lines[lines.length - 1] === "") lines.pop();
+    // The text must be the one the diff leads to, or the lines between would be others'.
+    const agrees = lines && hunksOf(element).every((hunk) => hunk.lines.every((line) => line.kind === "d" || lines[line.now - 1] === line.text));
+    element._textState = !lines ? "failed" : agrees ? "ready" : "changed";
+    if (agrees) element._text = lines;
+    else element._shown.clear();
+    if (element.classList.contains("collapsed")) element._built = false;
+    else rebuildDiff(element, place);
+  }
+
+  // MARK: Side by side
+
+  /** How wide the page has to be for two columns of it to hold a line of code each. */
+  const splitWidth = 1400;
+  let diffMode = "auto";
+  let isSplit = false;
+
+  function applyDiffMode() {
+    const split = diffMode === "split" || (diffMode === "auto" && innerWidth >= splitWidth);
+    if (split === isSplit) return;
+    isSplit = split;
+    const reading = currentFile();
+    for (const element of files.elements.values()) {
+      if (!element._built || element === reading) continue;
+      // The rest is made anew as it comes near the screen.
+      const diff = element.children[1];
+      if (!element.classList.contains("collapsed")) diff.style.minHeight = `${diff.offsetHeight}px`;
+      diff.replaceChildren();
+      element._built = false;
+      if (!element.classList.contains("collapsed")) builder.observe(element);
+    }
+    if (reading?._built) {
+      if (reading.classList.contains("collapsed")) reading._built = false;
+      else rebuildDiff(reading);
+    }
+  }
+
+  if (document.documentElement.dataset.page === "files") {
+    addEventListener("resize", applyDiffMode);
+    // A selection made in one column stays in it, as does what is copied.
+    addEventListener("pointerdown", (event) => {
+      const diff = event.target.closest?.(".diff.split");
+      const cell = event.target.closest?.(".c, .n");
+      if (diff && cell) diff.dataset.side = cell.classList.contains("o") ? "o" : "w";
+    }, { passive: true, capture: true });
   }
 
   // Diffs are built when an expanded file comes near the screen, so Expand all stays instant.
@@ -600,6 +873,7 @@ const PRDesk = (() => {
     return `<i class="sym chev s-chevron-right"></i><i class="sym ${file.symbol}"></i>`
       + `<span class="fname" title="${escapeHTML(file.previous ? `${file.previous} → ${file.name}` : file.name)}">${from}<span class="dir">${escapeHTML(dir)}</span><span class="base">${escapeHTML(base)}</span></span>`
       + `<span class="spacer"></span>`
+      + `<button class="icon-link whole-act" title="Show the whole file, or the changes alone"><i class="sym s-arrow-up-and-down-text-horizontal"></i></button>`
       + fileStat(file)
       + `<span class="vbox"><i class="sym s-square"></i><i class="sym s-checkmark-square-fill"></i></span>`
       + (file.url ? `<a class="icon-link head-act" href="${escapeHTML(file.url)}" title="Open on GitHub"><i class="sym s-arrow-up-right"></i></a>` : "")
@@ -632,6 +906,7 @@ const PRDesk = (() => {
         element.className = "file collapsed";
         element.dataset.path = file.name;
         element.innerHTML = '<header class="fhead"></header><div class="diff"></div>';
+        element._shown = new Map();
         element._lineCount = file.patch == null ? 2 : file.patch.split("\n").length;
         files.elements.set(file.name, element);
       }
@@ -639,6 +914,7 @@ const PRDesk = (() => {
       element._file = file;
       element.classList.toggle("test", !!file.test);
       element.dataset.url = file.url || "";
+      element.classList.toggle("expandable", isExpandable(element));
       applyFileExpansion(element);
       applyViewed(element);
       return element;
@@ -926,13 +1202,21 @@ const PRDesk = (() => {
     if (fileMore) {
       const file = fileMore.closest(".file");
       const rect = fileMore.getBoundingClientRect();
-      const viewed = file.dataset.viewed ? file.dataset.viewed === "VIEWED" : null;
-      post({ type: "fileMenu", path: file.dataset.path, url: file.dataset.url || "", viewed, x: rect.left, y: rect.top, width: rect.width, height: rect.height });
+      post({ type: "fileMenu", ...menuState(file), x: rect.left, y: rect.top, width: rect.width, height: rect.height });
       return;
     }
     const viewedBox = event.target.closest(".vbox");
     if (viewedBox) {
       toggleViewed(viewedBox.closest(".file"));
+      return;
+    }
+    if (event.target.closest(".whole-act")) {
+      toggleWholeFile(event.target.closest(".file"));
+      return;
+    }
+    const gapButton = event.target.closest(".gap-act, .gap-all");
+    if (gapButton) {
+      expandGap(gapButton.closest(".file"), Number(gapButton.closest(".g").dataset.gap), gapButton.dataset.how);
       return;
     }
     const fileHead = event.target.closest(".fhead");
@@ -953,6 +1237,9 @@ const PRDesk = (() => {
     stepFile,
     viewFileAndStep,
     mermaidLoaded() { resolveMermaid?.(); },
+    setFileText,
+    toggleWholeFile(path) { toggleWholeFile(files.elements.get(path)); },
+    setDiffMode(mode) { diffMode = mode; applyDiffMode(); },
     toggleViewed(path) { toggleViewed(files.elements.get(path)); },
     setWrap(wrap) { document.documentElement.classList.toggle("nowrap", !wrap); },
     // How wide the page's content is at the most, in the middle of a wider window; null for all of it.

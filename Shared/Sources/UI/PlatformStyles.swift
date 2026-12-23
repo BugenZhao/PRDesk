@@ -11,15 +11,31 @@ import SwiftUI
     typealias PlatformFont = UIFont
 #endif
 
+/// How a diff is laid out: the old and the new file in one column or in two, side by side.
+enum DiffLayout: String, CaseIterable {
+    /// Two where there is the width for a line of code in each.
+    case auto, unified, split
+
+    var title: String {
+        switch self {
+        case .auto: "Automatic"
+        case .unified: "Unified"
+        case .split: "Side by Side"
+        }
+    }
+}
+
 /// A diff page's options at the end of its bar: wrapping, and every file open or shut, behind
 /// one button, so the bar has room for what the diff is.
 struct DiffOptions: View {
     @Binding var wrapLines: Bool
+    @Binding var layout: DiffLayout
     let page: WebDocument
 
     var body: some View {
         #if os(macOS)
             Menu {
+                layoutPicker
                 Toggle("Wrap Lines", isOn: $wrapLines)
                 Divider()
                 Button("Expand All") { page.run("PRDesk.setAllFiles(true)") }
@@ -33,6 +49,7 @@ struct DiffOptions: View {
             .help("Diff Options")
         #else
             Menu {
+                layoutPicker
                 Toggle("Wrap Lines", systemImage: "arrow.turn.down.left", isOn: $wrapLines)
                 Button("Expand All", systemImage: "rectangle.expand.vertical") { page.run("PRDesk.setAllFiles(true)") }
                 Button("Collapse All", systemImage: "rectangle.compress.vertical") { page.run("PRDesk.setAllFiles(false)") }
@@ -45,6 +62,13 @@ struct DiffOptions: View {
             }
             .accessibilityLabel("Diff Options")
         #endif
+    }
+
+    private var layoutPicker: some View {
+        Picker("Layout", selection: $layout) {
+            ForEach(DiffLayout.allCases, id: \.self) { Text($0.title) }
+        }
+        .pickerStyle(.inline)
     }
 }
 

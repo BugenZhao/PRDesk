@@ -1421,6 +1421,24 @@ final class AppModel {
         return files
     }
 
+    @ObservationIgnored private var fileTexts: [String: String] = [:]
+
+    /// A file's text at a commit, for the lines around a diff's changes; nil if it can't be had, or
+    /// isn't text. It never changes, so it is kept for the run (a hundred files at most).
+    func fileText(repo: String, path: String, at sha: String) async -> String? {
+        let key = "\(repo)@\(sha):\(path)"
+        if let text = fileTexts[key] { return text }
+        do {
+            let text = try await engine.fetchFileText(repo: repo, path: path, sha: sha)
+            if fileTexts.count >= 100 { fileTexts.removeAll() }
+            fileTexts[key] = text
+            return text
+        } catch {
+            logger.error("Loading \(path, privacy: .public) failed: \(String(describing: error), privacy: .public)")
+            return nil
+        }
+    }
+
     /// The viewer's "Viewed" marks on PRs' files, by PR and path; missing until fetched.
     private(set) var viewedFiles: [Item.ID: [String: FileViewedState]] = [:]
 

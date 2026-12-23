@@ -269,19 +269,50 @@ html[data-platform="phone"] .fhead > :is(.vbox, .file-more)::after { content: ""
    marked at the edge of their numbers, which stay put when unwrapped lines scroll. */
 .file.test .fname, .file.test .fname > .dir { color: var(--tertiary); }
 .l.t > .n:nth-child(2) { box-shadow: inset -2px 0 var(--tertiary); }
-.l.h { display: block; color: var(--secondary); background: rgba(56, 139, 253, .09); padding: 2px 8px; -webkit-user-select: none; user-select: none; white-space: pre-wrap; }
+/* Lines left out between the changes, and the buttons that bring them out. */
+.l.g {
+  display: flex; align-items: center; gap: 6px; min-height: 20px; color: var(--secondary);
+  background: rgba(56, 139, 253, .09); -webkit-user-select: none; user-select: none;
+}
+.l.g button { font: inherit; color: inherit; background: none; border: 0; padding: 2px 4px; border-radius: 4px; }
+.l.g button:hover { color: var(--label); background: rgba(56, 139, 253, .18); }
+.gap-steps { flex: none; display: flex; justify-content: flex-end; width: calc(2 * (var(--nw) + 10px)); }
+.gap-steps .sym { display: block; }
+.gap-all { flex: none; }
+.gap-heading { color: var(--tertiary); white-space: pre; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.gap-note { flex: none; color: -apple-system-orange; }
+.file.loading .l.g { opacity: .5; }
+.whole-act { display: none; }
+html:not([data-platform="phone"]) .file.expandable:not(.collapsed) .whole-act { display: inline-flex; }
+/* Under a finger the row is a finger's height, and the whole file is in the header's ⋯. */
+html[data-platform="phone"] .l.g { min-height: 32px; }
+html[data-platform="phone"] .l.g button { padding: 8px 10px; cursor: pointer; }
+html[data-platform="phone"] .gap-steps { width: auto; }
+
+/* Side by side: the old file's columns (`o`) and the new one's (`w`), always wrapped. */
+.split .l:not(.g) { grid-template-columns: calc(var(--nw) + 10px) minmax(0, 1fr) calc(var(--nw) + 10px) minmax(0, 1fr); }
+.split .n.w { border-left: 0.5px solid var(--separator); }
+.split .c.a::before { content: "+"; }
+.split .c.d::before { content: "-"; }
+.split .c.a { background: rgba(46, 160, 67, .14); }
+.split .n.a { background: rgba(46, 160, 67, .24); }
+.split .c.d { background: rgba(248, 81, 73, .14); }
+.split .n.d { background: rgba(248, 81, 73, .24); }
+.split .none { background: color-mix(in srgb, var(--secondary) 7%, transparent); }
+.split .n.t:is(.a, .d) { box-shadow: inset -2px 0 var(--tertiary); }
+.split[data-side="o"] .c.w, .split[data-side="w"] .c.o { -webkit-user-select: none; user-select: none; }
 
 /* Unwrapped lines scroll sideways per file, numbers pinned. */
-.nowrap .diff { overflow-x: auto; }
-.nowrap .diff .lines { width: max-content; }
-.nowrap .chunk { content-visibility: visible; }
-.nowrap .l > .c { white-space: pre; overflow-wrap: normal; }
-.nowrap .l > .n { position: sticky; z-index: 1; background: var(--text-bg); }
-.nowrap .l > .n:nth-child(1) { left: 0; }
-.nowrap .l > .n:nth-child(2) { left: calc(var(--nw) + 10px); }
-.nowrap .l.a > .n { background: linear-gradient(rgba(46, 160, 67, .24), rgba(46, 160, 67, .24)), var(--text-bg); }
-.nowrap .l.d > .n { background: linear-gradient(rgba(248, 81, 73, .24), rgba(248, 81, 73, .24)), var(--text-bg); }
-.nowrap .l.h { position: sticky; left: 0; width: max-content; min-width: 100%; }
+.nowrap .diff:not(.split) { overflow-x: auto; }
+.nowrap .diff:not(.split) .lines { width: max-content; }
+.nowrap .diff:not(.split) .chunk { content-visibility: visible; }
+.nowrap .diff:not(.split) .l > .c { white-space: pre; overflow-wrap: normal; }
+.nowrap .diff:not(.split) .l > .n { position: sticky; z-index: 1; background: var(--text-bg); }
+.nowrap .diff:not(.split) .l > .n:nth-child(1) { left: 0; }
+.nowrap .diff:not(.split) .l > .n:nth-child(2) { left: calc(var(--nw) + 10px); }
+.nowrap .diff:not(.split) .l.a > .n { background: linear-gradient(rgba(46, 160, 67, .24), rgba(46, 160, 67, .24)), var(--text-bg); }
+.nowrap .diff:not(.split) .l.d > .n { background: linear-gradient(rgba(248, 81, 73, .24), rgba(248, 81, 73, .24)), var(--text-bg); }
+.nowrap .diff:not(.split) .l.g { position: sticky; left: 0; width: max-content; }
 
 /* highlight.js, GitHub's colors. */
 .hljs-doctag, .hljs-keyword, .hljs-meta .hljs-keyword, .hljs-template-tag, .hljs-template-variable, .hljs-type, .hljs-variable.language_ { color: #cf222e; }

@@ -244,14 +244,18 @@ actor GitHubClient {
     }
 
     /// Calls a REST endpoint, e.g. `rest("GET", "/orgs/NVIDIA/members")`, and returns the raw body.
+    /// `accept` asks for another form of the answer than JSON (a file's own bytes).
     @discardableResult
-    func rest(_ method: String, _ path: String, query: [URLQueryItem] = [], json: (any Encodable & Sendable)? = nil) async throws -> Data {
+    func rest(
+        _ method: String, _ path: String, query: [URLQueryItem] = [], json: (any Encodable & Sendable)? = nil,
+        accept: String = "application/vnd.github+json"
+    ) async throws -> Data {
         var components = URLComponents(string: "https://api.github.com" + path)!
         if !query.isEmpty { components.queryItems = query }
         let body = try json.map { try Self.encoder.encode($0) }
         let isWrite = method != "GET"
         try admit(method: method, url: components.url!, body: body, label: "\(method) \(path)", isWrite: isWrite, isGraphQL: false)
-        return try await perform(method: method, url: components.url!, body: body, isWrite: isWrite).data
+        return try await perform(method: method, url: components.url!, body: body, isWrite: isWrite, accept: accept).data
     }
 
     /// When the budget that refused a query is back: the reset of the window that refused it, or a
@@ -285,7 +289,9 @@ actor GitHubClient {
     /// Sends a request with auth, retrying transient failures and rate limiting. A write isn't
     /// retried after a server error: GitHub may have made it before failing to answer, and a
     /// comment or review would go twice. Refused for its rate, it wasn't made, and is retried.
-    private func perform(method: String, url: URL, body: Data?, isWrite: Bool) async throws -> (data: Data, limit: RateLimit?) {
+    private func perform(
+        method: String, url: URL, body: Data?, isWrite: Bool, accept: String = "application/vnd.github+json"
+    ) async throws -> (data: Data, limit: RateLimit?) {
         var attempt = 0
         while true {
             attempt += 1
@@ -297,7 +303,7 @@ actor GitHubClient {
             request.httpBody = body
             request.setValue("bearer \(token!)", forHTTPHeaderField: "Authorization")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-            request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+            request.setValue(accept, forHTTPHeaderField: "Accept")
             let (data, response) = try await session.data(for: request)
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             let limit = recordRateLimit(response)

@@ -19,6 +19,7 @@ struct CommitsView: View {
     /// The commit list's width, for whether titles' tags are shortened.
     @State private var listWidth: CGFloat = 0
     @AppStorage("wrapDiffLines") private var wrapLines = true
+    @AppStorage("diffLayout") private var layout = DiffLayout.auto
     /// Whether the commits are listed over the diff; folded, the bar alone says what it shows.
     @AppStorage("showsCommitList") private var showsList = false
 
@@ -71,6 +72,7 @@ struct CommitsView: View {
         // The marks come on their own, so the diff doesn't wait for them; again after each push.
         .task(id: "\(item.id)-\(item.updatedAt.timeIntervalSince1970)") { await model.loadViewedFiles(for: item) }
         .onChange(of: wrapLines, initial: true) { page.setting("wrap", "PRDesk.setWrap(\(wrapLines))") }
+        .onChange(of: layout, initial: true) { page.setting("layout", "PRDesk.setDiffMode('\(layout.rawValue)')") }
         .onChange(of: model.viewedFiles[item.id], initial: true) { sendViewed() }
         .onChange(of: item.id, initial: true) {
             page.fileReached = { [state] key, path in
@@ -298,7 +300,7 @@ struct CommitsView: View {
                 }
             }
             Spacer(minLength: 0)
-            DiffOptions(wrapLines: $wrapLines, page: page)
+            DiffOptions(wrapLines: $wrapLines, layout: $layout, page: page)
         }
         .lineLimit(1)
         .font(.caption.monospacedDigit())
@@ -457,6 +459,15 @@ struct CommitsView: View {
         }
     }
 
+    /// The commit a range's files are as of, the new side of its diff.
+    private func head(of range: CommitRange) -> String? {
+        switch range {
+        case .all: detail.commits?.last?.oid ?? item.headCommit
+        case let .commit(sha): sha
+        case let .compare(_, head): head
+        }
+    }
+
     /// The file tree beside the diff.
     @ViewBuilder private var treeColumn: some View {
         #if os(macOS)
@@ -481,6 +492,11 @@ struct CommitsView: View {
                 files, key: "\(item.id)#\(range.key)", pullURL: item.url, filesURL: filesURL
             )
             guard !Task.isCancelled else { return }
+            let head = head(of: range)
+            page.loadFileText = { [model, repo = item.repo] path in
+                guard let head else { return nil }
+                return await model.fileText(repo: repo, path: path, at: head)
+            }
             state.loaded = CommitsState.Loaded(
                 range: range, files: files, changes: rendered.changes, payload: rendered.payload,
                 testAdditions: rendered.testAdditions, testDeletions: rendered.testDeletions
