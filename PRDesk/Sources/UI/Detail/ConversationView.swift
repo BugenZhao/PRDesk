@@ -25,6 +25,14 @@ struct ConversationView: View {
     private var hasRoomForOutline: Bool { width >= CommitsState.widthForTree }
     private var isOutlineBeside: Bool { showsOutline && hasRoomForOutline }
 
+    /// This is the pane's, with the focus over it. The inspector keeps what was in it when it is put
+    /// away, and a hidden composer went on taking ⌘↩: it sent its own text, not the one in sight. Made
+    /// again as the focus goes, it also has what was written there.
+    private var isUnderFocus: Bool { readingWidth == nil && DetailFocus.shared.isOn && !DetailFocus.shared.isLeaving }
+
+    private static let composerWidth: CGFloat = 300
+    /// The least margin on each side of what is read.
+    private static let margin: CGFloat = 26
     /// The composer has a column of its own: in the focus, as long as what is read keeps its width.
     private var isComposerBeside: Bool {
         guard let readingWidth else { return false }
@@ -63,7 +71,7 @@ struct ConversationView: View {
                     // In the page rather than around it: it scrolls from the margins too, and its scroll
                     // bar is at the pane's edge.
                     WebDocumentView(document: page, key: item.id, payload: document.payload, readingWidth: readingWidth)
-                    if !isComposerBeside {
+                    if !isComposerBeside, !isUnderFocus {
                         Divider().padding(.leading, isOutlineBeside ? CommitsState.treeWidth - outlineInset : 0)
                         ComposerView(item: item, detail: detail)
                             .frame(maxWidth: readingWidth ?? .infinity)

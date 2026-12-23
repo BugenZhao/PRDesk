@@ -528,6 +528,10 @@ are used off the main actor); no glass on content (cards, chips, rows).
   Anything a view fetches as it appears is fetched again at every switch: keep what was asked for
   in that state (`CommitsState.loadMarks`; the Viewed marks were read each time, and the thirteenth
   switch within a minute set off `RequestGuard`).
+- What was in the inspector as it is put away stays, hidden, and isn't updated: its content closure
+  saying otherwise in the same change isn't asked. A hidden view still takes key equivalents:
+  under the focus the pane's composer took ⌘↩ and sent its own old text (`isUnderFocus` takes it
+  out as the focus begins). Try a key that sends with different text in the two.
 - Going into the focus and back (`FocusStage`), learned from recordings, frame by frame:
   - One layer slides, by Core Animation, so it moves while the main thread is busy. What takes long
     (the toolbar's items, the inspector, the file tree) changes 30 ms later (`hasWindow`): first,
