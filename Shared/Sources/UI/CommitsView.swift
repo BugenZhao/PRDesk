@@ -243,10 +243,11 @@ struct CommitsView: View {
             ceil((text as NSString).size(withAttributes: [.font: font]).width)
         }
         func needed(_ commit: PRCommit, isNew: Bool, pushes: Int) -> CGFloat {
-            // The row's insets, then CI dot, avatar, sha, headline, "new", pushes and age with
+            let title = TitleMarkup.pieces(commit.messageTitle).reduce(0) { $0 + measure($1.text, $1.isCode ? mono : body) }
+            // The row's insets, then CI dot, avatar, sha, title, "new", pushes and age with
             // their gaps.
             var needed = 2 * 12 + 7 + 6 + 16 + 6 + measure(commit.shortOid, mono) + 6
-                + measure(commit.headline, body) + 4 + measure(commit.committedAt.compactAge(), digits)
+                + title + 4 + measure(commit.committedAt.compactAge(), digits)
             if isNew { needed += measure("new", caption) + 10 + 6 }
             if pushes > 0 { needed += measure(pushes > 1 ? "\(pushes)" : "", caption) + body.pointSize + 6 }
             return needed
@@ -616,7 +617,7 @@ private struct CommitRow: View {
                 .font(Self.font.monospaced())
                 .foregroundStyle(.secondaryText)
             // Merges in gray: they are rarely what a review is about.
-            Text(itemTitle: commit.headline, shortenedTags: shortensTags)
+            Text(itemTitle: commit.messageTitle, shortenedTags: shortensTags)
                 .foregroundStyle(commit.isMerge ? .secondaryText : AnyShapeStyle(.primary))
                 .lineLimit(1)
                 .truncationMode(.tail)

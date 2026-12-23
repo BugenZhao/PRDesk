@@ -317,9 +317,11 @@ struct TimelineDocument {
             html += #"<span class="text">pushed \#(count) commit\#(count == 1 ? "" : "s")</span>"#
             html += age(entries[count - 1].at, cls: "age") + "</div>"
             for entry in entries.suffix(6) {
-                let line = entry.detail ?? ""
-                let sha = line.prefix { $0 != " " }
-                let title = commits[String(sha)].map { "\(sha) \($0.tooltipMessage())" } ?? line
+                let detail = entry.detail ?? ""
+                let sha = detail.prefix { $0 != " " }
+                let commit = commits[String(sha)]
+                let line = commit.map { "\(sha) \($0.messageTitle)" } ?? detail
+                let title = commit.map { "\(sha) \($0.tooltipMessage())" } ?? detail
                 html += #"<div class="commit" title="\#(title.htmlEscaped)">\#(line.htmlEscaped)</div>"#
             }
             if count > 6 {

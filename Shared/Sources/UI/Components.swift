@@ -252,9 +252,9 @@ extension Color {
 
 extension Text {
     /// A PR or commit title with its leading tags dimmed, and shortened ("[RF][Fix] ") when
-    /// `shortenedTags`; `code` spans in `codeFont`.
+    /// `shortenedTags`; `code` spans in `codeFont`, or else the text's own, monospaced.
     init(
-        itemTitle title: String, shortenedTags: Bool, codeFont: Font = .callout.monospaced(),
+        itemTitle title: String, shortenedTags: Bool, codeFont: Font? = nil,
         tagStyle: AnyShapeStyle = .tertiaryText
     ) {
         let pieces = TitleMarkup.pieces(title)
@@ -263,7 +263,7 @@ extension Text {
         self = pieces.reduce(start) { text, piece in
             if piece.isPrefix, short != nil { return text }
             var part = Text(verbatim: piece.text)
-            if piece.isCode { part = part.font(codeFont) }
+            if piece.isCode { part = codeFont.map { part.font($0) } ?? part.monospaced() }
             if piece.isPrefix { part = part.foregroundStyle(tagStyle) }
             return Text("\(text)\(part)")
         }
