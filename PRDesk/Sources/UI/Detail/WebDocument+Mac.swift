@@ -74,13 +74,19 @@ final class DocumentWebView: WKWebView {
     /// page; the page has no text fields of its own to type into.
     override func keyDown(with event: NSEvent) {
         if event.modifierFlags.intersection([.command, .control]).isEmpty,
-           event.charactersIgnoringModifiers != "\u{1b}",
+           event.charactersIgnoringModifiers != "\u{1b}" || leavesFocusOnEscape,
            let table = ItemNSTableView.list(in: window),
            table.keyHandler?(event) == true
         {
             return
         }
         super.keyDown(with: event)
+    }
+
+    /// Esc is the page's own (it doesn't clear the list's selection from here), but leaves the
+    /// focus, unless it is for the find bar.
+    private var leavesFocusOnEscape: Bool {
+        DetailFocus.shared.isOn && (superview as? WebDocumentContainer)?.isFindBarVisible != true
     }
 
     /// Edit > Paste (⌘V) opens a copied link, as in the list: there is nothing to paste into here.
@@ -113,7 +119,9 @@ final class DocumentWebView: WKWebView {
     }
 }
 
-/// Hosts a document's web view, which moves into whichever container is showing.
+/// Hosts a document's web view, which moves into the container made last: the detail going into the
+/// focus or out of it has the old one updated once more after the new one is made, and it took the
+/// web view back with it. An old one takes it again only once nobody has it.
 struct WebDocumentView: NSViewRepresentable {
     let document: WebDocument
     let key: String
@@ -127,8 +135,12 @@ struct WebDocumentView: NSViewRepresentable {
     }
 
     func updateNSView(_ container: WebDocumentContainer, context _: Context) {
-        container.host(document)
+        if document.webView.superview == nil { container.host(document) }
         document.render(key: key, payload: payload)
+    }
+
+    static func dismantleNSView(_ container: WebDocumentContainer, coordinator _: ()) {
+        container.release()
     }
 
     /// Fill whatever is offered; the page scrolls itself.
@@ -151,6 +163,25 @@ final class WebDocumentContainer: NSView, @MainActor NSTextFinderBarContainer {
         self.webView = webView
         document.textFinder.findBarContainer = self
         arrange()
+        takeKeyboard()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        takeKeyboard()
+    }
+
+    /// With the focus on, the page has the keyboard when nothing else on screen does, so space and
+    /// the arrows scroll it: as the focus begins (the list, out of sight, had it), and with each
+    /// tab and item after.
+    private func takeKeyboard() {
+        guard DetailFocus.shared.isOn, let webView, let window, webView.superview === self else { return }
+        if window.firstResponder === window || window.firstResponder is ItemNSTableView { window.makeFirstResponder(webView) }
+    }
+
+    /// Leaves the web view to the next container, unless it has moved on already.
+    func release() {
+        if let webView, webView.superview === self { webView.removeFromSuperview() }
     }
 
     var findBarView: NSView? {

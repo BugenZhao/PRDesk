@@ -9,7 +9,11 @@ struct ConversationView: View {
     let detail: ItemDetail
     /// Entries by others after this are highlighted as new.
     let previousSeenAt: Date?
-    let page: WebDocument
+    let pages: DetailPages
+    /// How wide the conversation is read, in the middle of a wider pane; nil for all of it.
+    var readingWidth: CGFloat?
+
+    private var page: WebDocument { pages.timeline }
 
     @AppStorage("showAutomated") private var showAutomated = false
 
@@ -21,8 +25,15 @@ struct ConversationView: View {
             toolbar(cardCount: document.cardCount)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
+                .frame(maxWidth: readingWidth ?? .infinity)
+                .frame(maxWidth: .infinity)
             Divider()
             WebDocumentView(document: page, key: item.id, payload: document.payload)
+        }
+        // In the page rather than around it: it scrolls from the margins too, and its scroll bar is
+        // at the pane's edge.
+        .onChange(of: readingWidth, initial: true) {
+            page.setting("width", "PRDesk.setReadingWidth(\(readingWidth.map { "\(Int($0))" } ?? "null"))")
         }
         .onAppear {
             page.loginMenu = { [model] login in Self.loginMenu(login, model: model) }
@@ -30,11 +41,7 @@ struct ConversationView: View {
             page.toggleReaction = { [model] content, subject in model.toggleReaction(content, on: subject) }
         }
         // A link that pointed to a comment of this item (e.g. Yab's tab in front) scrolls to it.
-        .onChange(of: model.linkedComment, initial: true) { _, link in
-            if let link, let fragment = link.anchor, link.key == item.repoNumber {
-                page.reveal(fragment: fragment, key: item.id)
-            }
-        }
+        .onChange(of: model.linkedComment, initial: true) { _, link in pages.reveal(link, in: item) }
     }
 
     private func toolbar(cardCount: Int) -> some View {

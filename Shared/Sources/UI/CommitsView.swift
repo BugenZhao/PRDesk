@@ -7,31 +7,19 @@ struct CommitsView: View {
     @Environment(AppModel.self) private var model
     let item: Item
     let detail: ItemDetail
-    let page: WebDocument
+    @Bindable var state: CommitsState
+    /// The detail has the whole window (the Mac's focus): the commits are in a popover from the
+    /// bar rather than over the diff.
+    var isFocused = false
 
-    /// Selected rows; empty means the preset.
-    @State private var selection: Set<String> = []
-    /// The chosen preset; nil for the default.
-    @State private var preset: CommitHistory.Preset?
-    @State private var loaded: Loaded?
-    @State private var error: String?
-    /// Merges whose diff the user asked for anyway.
-    @State private var shownMerges: Set<String> = []
+    @State private var showsRanges = false
     /// The commit list's width, for whether titles' tags are shortened.
     @State private var listWidth: CGFloat = 0
     @AppStorage("wrapDiffLines") private var wrapLines = true
     /// Whether the commits are listed over the diff; folded, the bar alone says what it shows.
     @AppStorage("showsCommitList") private var showsList = false
 
-    private struct Loaded {
-        var range: CommitRange
-        var files: [PullFile]
-        var payload: String
-        /// The lines of tests among them (`TestCode`).
-        var testAdditions: Int
-        var testDeletions: Int
-    }
-
+    private var page: WebDocument { state.page }
     /// Small diffs (a commit or two) start with their files expanded.
     private static let expandedLimit = (files: 10, lines: 600)
 
@@ -66,7 +54,7 @@ struct CommitsView: View {
                     toolbar(history, range: range)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
-                    if showsList {
+                    if showsList, !isFocused {
                         Divider()
                         list(history)
                             .frame(height: min(CGFloat(listRowCount(history)) * RowMetrics.commitRowHeight + 10, 200))
@@ -103,7 +91,7 @@ struct CommitsView: View {
     /// isn't loaded unless asked for.
     private func skippedMerge(_ history: CommitHistory, range: CommitRange) -> PRCommit? {
         guard case let .commit(sha) = range, let commit = history.commit(matching: sha),
-              commit.isMerge, !shownMerges.contains(commit.oid) else { return nil }
+              commit.isMerge, !state.shownMerges.contains(commit.oid) else { return nil }
         return commit
     }
 
@@ -113,7 +101,7 @@ struct CommitsView: View {
         } description: {
             Text("It brings in another branch, usually the base, so its diff can run to thousands of files. It isn't loaded.")
         } actions: {
-            Button("Show Diff Anyway") { shownMerges.insert(commit.oid) }
+            Button("Show Diff Anyway") { state.shownMerges.insert(commit.oid) }
             Button("Open on GitHub") {
                 if let url = URL(string: "\(item.url)/commits/\(commit.oid)") { Platform.open(url) }
             }
@@ -121,28 +109,29 @@ struct CommitsView: View {
     }
 
     private func range(in history: CommitHistory) -> CommitRange {
-        if !selection.isEmpty, let range = history.range(selecting: selection) { return range }
-        return history.range(preset ?? .all) ?? .all
+        if !state.selection.isEmpty, let range = history.range(selecting: state.selection) { return range }
+        return history.range(state.preset ?? .all) ?? .all
     }
 
     /// A link to one of the PR's commits selects it; one to its changes as a whole goes back to
     /// everything.
     private func selectLinkedCommit(_ history: CommitHistory) {
-        guard let link = model.linkedCommit, link.key == item.repoNumber else { return }
+        guard let link = model.linkedCommit, link.key == item.repoNumber, link != state.followedLink else { return }
+        state.followedLink = link
         guard let sha = link.commit else {
-            selection = []
-            preset = nil
+            state.selection = []
+            state.preset = nil
             return
         }
         guard let commit = history.commit(matching: sha) else { return }
-        selection = [commit.oid]
+        state.selection = [commit.oid]
     }
 
     // MARK: List
 
     private func list(_ history: CommitHistory) -> some View {
         #if os(macOS)
-            List(selection: $selection) {
+            List(selection: $state.selection) {
                 ForEach(history.rows) { row in
                     rowView(row)
                         .selectionDisabled(!isSelectable(row))
@@ -163,7 +152,7 @@ struct CommitsView: View {
                         .contentShape(Rectangle())
                         .onTapGesture {
                             guard let commit = row.commit else { return }
-                            selection = selection == [commit.oid] ? [] : [commit.oid]
+                            state.selection = state.selection == [commit.oid] ? [] : [commit.oid]
                         }
                         .listRowBackground(rowBackground(row))
                         .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
@@ -201,14 +190,14 @@ struct CommitsView: View {
     #if os(iOS)
         @ViewBuilder
         private func compactRowView(_ row: CommitHistory.CompactRow) -> some View {
-            let selectPush: (CommitHistory.Push) -> Void = { selection = [CommitHistory.Row.pushPrefix + $0.id] }
+            let selectPush: (CommitHistory.Push) -> Void = { state.selection = [CommitHistory.Row.pushPrefix + $0.id] }
             if let commit = row.commit {
-                let canExtend = !selection.isEmpty && !selection.contains(commit.oid)
-                    && !selection.contains { $0.hasPrefix(CommitHistory.Row.pushPrefix) }
+                let canExtend = !state.selection.isEmpty && !state.selection.contains(commit.oid)
+                    && !state.selection.contains { $0.hasPrefix(CommitHistory.Row.pushPrefix) }
                 CommitRow(
                     commit: commit, isNew: row.isNew, shortensTags: shortensTags, pullURL: item.url,
                     pushes: row.pushes, selectPush: selectPush,
-                    extend: canExtend ? { selection.insert(commit.oid) } : nil
+                    extend: canExtend ? { state.selection.insert(commit.oid) } : nil
                 )
             } else {
                 EarlierPushesRow(pushes: row.pushes, select: selectPush)
@@ -217,8 +206,8 @@ struct CommitsView: View {
 
         /// A chosen commit in the accent's tint; a row holding the chosen force push in orange.
         private func rowBackground(_ row: CommitHistory.CompactRow) -> Color {
-            if let commit = row.commit, selection.contains(commit.oid) { return Color.accentColor.opacity(0.18) }
-            if row.pushes.contains(where: { selection.contains(CommitHistory.Row.pushPrefix + $0.id) }) {
+            if let commit = row.commit, state.selection.contains(commit.oid) { return Color.accentColor.opacity(0.18) }
+            if row.pushes.contains(where: { state.selection.contains(CommitHistory.Row.pushPrefix + $0.id) }) {
                 return Color.orange.opacity(0.15)
             }
             return .clear
@@ -268,42 +257,19 @@ struct CommitsView: View {
 
     private func toolbar(_ history: CommitHistory, range: CommitRange) -> some View {
         HStack(spacing: 6) {
-            Button {
-                withAnimation(.snappy(duration: 0.2)) { showsList.toggle() }
-            } label: {
-                HStack(spacing: 3) {
-                    Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.semibold))
-                        .rotationEffect(.degrees(showsList ? 90 : 0))
-                    Text("\(history.commits.count) commit\(history.commits.count == 1 ? "" : "s")")
-                        .fixedSize()
-                }
-                .foregroundStyle(.secondaryText)
-                .contentShape(Rectangle())
+            if isFocused {
+                rangeButton(history, range: range)
+            } else {
+                listToggle(history)
+                presetMenu(history, range: range)
             }
-            .buttonStyle(.plain)
-            .help(showsList ? "Hide the commits" : "Show the commits")
-            Menu {
-                ForEach(CommitHistory.Preset.allCases, id: \.self) { option in
-                    Button(option.title) {
-                        selection = []
-                        preset = option
-                    }
-                    .disabled(history.range(option) == nil)
-                }
-            } label: {
-                Text(title(history, range: range))
-            }
-            #if os(macOS)
-                .menuStyle(.borderlessButton)
-            #endif
-            .fixedSize()
+
             if history.isRewritten(range) {
                 Image(systemName: "exclamationmark.triangle")
                     .foregroundStyle(.orange)
                     .help("Force-pushed since: a rebase onto the base branch shows up here too")
             }
-            if skippedMerge(history, range: range) == nil, let loaded, loaded.range == range {
+            if skippedMerge(history, range: range) == nil, let loaded = state.loaded, loaded.range == range {
                 Text("\(loaded.files.count) file\(loaded.files.count == 1 ? "" : "s")")
                     .padding(.leading, 4)
                 let additions = loaded.files.reduce(0) { $0 + $1.additions }
@@ -330,14 +296,101 @@ struct CommitsView: View {
         .controlSize(.small)
     }
 
+    /// Lists the commits over the diff, or folds them away.
+    private func listToggle(_ history: CommitHistory) -> some View {
+        Button {
+            withAnimation(.snappy(duration: 0.2)) { showsList.toggle() }
+        } label: {
+            HStack(spacing: 3) {
+                Image(systemName: "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .rotationEffect(.degrees(showsList ? 90 : 0))
+                Text(Self.count(history.commits.count, "commit"))
+                    .fixedSize()
+            }
+            .foregroundStyle(.secondaryText)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(showsList ? "Hide the commits" : "Show the commits")
+    }
+
+    private func presetMenu(_ history: CommitHistory, range: CommitRange) -> some View {
+        Menu {
+            ForEach(CommitHistory.Preset.allCases, id: \.self) { option in
+                Button(option.title) {
+                    state.selection = []
+                    state.preset = option
+                }
+                .disabled(history.range(option) == nil)
+            }
+        } label: {
+            Text(title(history, range: range))
+        }
+        #if os(macOS)
+            .menuStyle(.borderlessButton)
+        #endif
+        .fixedSize()
+    }
+
+    /// With the focus on: what the diff shows, with the presets and the commits to pick from in a
+    /// popover, so the diff has the height.
+    private func rangeButton(_ history: CommitHistory, range: CommitRange) -> some View {
+        Button { showsRanges.toggle() } label: {
+            HStack(spacing: 4) {
+                Text(title(history, range: range))
+                Text("· \(Self.count(history.commits.count, "commit"))").foregroundStyle(.secondaryText)
+                Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.tertiaryText)
+            }
+            .fixedSize()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Choose which commits' changes to show")
+        .popover(isPresented: $showsRanges, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(CommitHistory.Preset.allCases, id: \.self) { option in
+                        let isChosen = state.selection.isEmpty && (state.preset ?? .all) == option
+                        Button {
+                            state.selection = []
+                            state.preset = option
+                            showsRanges = false
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "checkmark").opacity(isChosen ? 1 : 0)
+                                Text(option.title)
+                                Spacer(minLength: 0)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(history.range(option) == nil)
+                    }
+                }
+                .padding(12)
+                Divider()
+                // Stays open: a stretch of commits takes more than one click.
+                list(history)
+                    .frame(height: min(CGFloat(listRowCount(history)) * RowMetrics.commitRowHeight + 10, 360))
+            }
+            .font(.callout)
+            .frame(width: 520)
+        }
+    }
+
+    private static func count(_ count: Int, _ noun: String) -> String {
+        "\(count) \(noun)\(count == 1 ? "" : "s")"
+    }
+
     /// What the diff shows: the preset, or what the selection covers.
     private func title(_ history: CommitHistory, range: CommitRange) -> String {
-        guard !selection.isEmpty else { return (preset ?? .all).title }
+        guard !state.selection.isEmpty else { return (state.preset ?? .all).title }
         switch range {
         case let .commit(sha):
             return "Commit \(history.commit(matching: sha)?.shortOid ?? String(sha.prefix(7)))"
         case let .compare(base, head):
-            let indices = history.commits.indices.filter { selection.contains(history.commits[$0].oid) }
+            let indices = history.commits.indices.filter { state.selection.contains(history.commits[$0].oid) }
             if let low = indices.first, let high = indices.last {
                 return "\(high - low + 1) commits"
             }
@@ -351,13 +404,13 @@ struct CommitsView: View {
 
     @ViewBuilder
     private func diff(_ range: CommitRange) -> some View {
-        if let loaded, loaded.range == range {
+        if let loaded = state.loaded, loaded.range == range {
             if loaded.files.isEmpty {
                 ContentUnavailableView("No Changes", systemImage: "doc")
             } else {
                 WebDocumentView(document: page, key: "\(item.id)#\(range.key)", payload: loaded.payload)
             }
-        } else if let error {
+        } else if let error = state.error {
             ContentUnavailableView {
                 Label("Couldn't load changes", systemImage: "exclamationmark.triangle")
             } description: {
@@ -371,7 +424,7 @@ struct CommitsView: View {
     }
 
     private func load(_ range: CommitRange) async {
-        error = nil
+        state.error = nil
         let item = item
         do {
             let files = try await model.files(for: item, in: range)
@@ -387,13 +440,13 @@ struct CommitsView: View {
                 expanded: range != .all && isSmall ? true : nil
             )
             guard !Task.isCancelled else { return }
-            loaded = Loaded(
+            state.loaded = CommitsState.Loaded(
                 range: range, files: files, payload: rendered.payload,
                 testAdditions: rendered.testAdditions, testDeletions: rendered.testDeletions
             )
         } catch {
             guard !Task.isCancelled else { return }
-            self.error = error.localizedDescription
+            state.error = error.localizedDescription
         }
     }
 }

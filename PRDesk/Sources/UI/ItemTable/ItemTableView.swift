@@ -226,7 +226,8 @@ struct ItemTableView: NSViewRepresentable {
 
             if parent.focusRequest != focusRequest {
                 focusRequest = parent.focusRequest
-                table.window?.makeFirstResponder(table)
+                // Under the focus the list isn't seen, and the keyboard stays with the detail.
+                if !DetailFocus.shared.isOn { table.window?.makeFirstResponder(table) }
             }
         }
 
@@ -318,6 +319,8 @@ struct ItemTableView: NSViewRepresentable {
             guard event.modifierFlags.intersection([.command, .control]).isEmpty,
                   let key = event.charactersIgnoringModifiers
             else { return false }
+            if DetailFocus.shared.isOn, !event.modifierFlags.contains(.option),
+               DetailFocus.shared.keyHandler?(key) == true { return true }
             // ⌥ with a Grok Bot key opens the send sheet to add a note.
             if event.modifierFlags.contains(.option) {
                 let up = String(UnicodeScalar(NSUpArrowFunctionKey)!), down = String(UnicodeScalar(NSDownArrowFunctionKey)!)
@@ -347,8 +350,9 @@ struct ItemTableView: NSViewRepresentable {
                 } else if !parent.onClearFilter() {
                     return false
                 }
-            case "j": move(by: 1)
-            case "k": move(by: -1)
+            // With ⇧ too, for the focus, where j and k alone go from file to file.
+            case "j", "J": move(by: 1)
+            case "k", "K": move(by: -1)
             case "/": parent.onFocusFilter()
             case "c": parent.onFocusComposer()
             default:

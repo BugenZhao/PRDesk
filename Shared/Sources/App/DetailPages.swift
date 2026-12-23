@@ -1,0 +1,77 @@
+import SwiftUI
+
+/// The detail's web pages and what the Commits tab shows, kept above the panes: the detail moves
+/// (beside the list or over the whole window on the Mac, between columns on an iPad), and the
+/// pages with their scroll positions and loaded diffs, and the range picked, must outlive that.
+@MainActor
+final class DetailPages {
+    let timeline = WebDocument(kind: .timeline)
+    let commits = WebDocument(kind: .files)
+    var all: [WebDocument] { [timeline, commits] }
+
+    /// The link to a comment the conversation has scrolled to: not again as the detail moves.
+    private var revealedComment: ItemLink?
+    private var latestReview: CommitsState?
+
+    /// Scrolls the conversation of `item` to the comment a link pointed to, once per link.
+    func reveal(_ link: ItemLink?, in item: Item) {
+        guard link != revealedComment else { return }
+        revealedComment = link
+        if let link, let fragment = link.anchor, link.key == item.repoNumber {
+            timeline.reveal(fragment: fragment, key: item.id)
+        }
+    }
+
+    /// What the Commits tab shows of a PR: the same for as long as it is the one shown, and new
+    /// for another, so a selection and a range don't carry over.
+    func review(of item: Item) -> CommitsState {
+        if let latestReview, latestReview.itemID == item.id { return latestReview }
+        let review = CommitsState(itemID: item.id, page: commits)
+        latestReview = review
+        return review
+    }
+}
+
+/// The Commits tab's state for one PR.
+@MainActor
+@Observable
+final class CommitsState {
+    struct Loaded {
+        var range: CommitRange
+        var files: [PullFile]
+        var payload: String
+        /// The lines of tests among them (`TestCode`).
+        var testAdditions: Int
+        var testDeletions: Int
+    }
+
+    let itemID: Item.ID
+    let page: WebDocument
+
+    /// Selected rows of the commit list; empty means the preset.
+    var selection: Set<String> = []
+    /// The chosen preset; nil for the default.
+    var preset: CommitHistory.Preset?
+    var loaded: Loaded?
+    var error: String?
+    /// Merges whose diff the user asked for anyway.
+    var shownMerges: Set<String> = []
+
+    /// The link to one of the PR's commits (or its changes) last followed: not again as the detail
+    /// moves, which would undo what was picked since.
+    @ObservationIgnored var followedLink: ItemLink?
+
+    init(itemID: Item.ID, page: WebDocument) {
+        self.itemID = itemID
+        self.page = page
+    }
+
+    // MARK: Files
+
+    /// Goes to the next file of the diff, or (-1) to the start of the one being read or the one
+    /// before it.
+    func stepFile(_ offset: Int) { page.run("PRDesk.stepFile(\(offset))") }
+
+    /// Marks the file being read viewed, which folds it, and goes to the next.
+    func viewFileAndStep() { page.run("PRDesk.viewFileAndStep()") }
+}

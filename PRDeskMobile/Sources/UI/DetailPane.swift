@@ -412,7 +412,7 @@ private struct DetailPager<Conversation: View>: View {
             HStack(spacing: -sides) {
                 page(.conversation, sides: sides, leading: leading) { conversation }
                 // Its own per item, so the selection and the chosen range don't carry over.
-                page(.commits, sides: sides, leading: leading) { CommitsView(item: item, detail: detail, page: pages.commits).id(item.id) }
+                page(.commits, sides: sides, leading: leading) { CommitsView(item: item, detail: detail, state: pages.review(of: item)).id(item.id) }
             }
             .scrollTargetLayout()
             .background(FirstPageEdgeYield())

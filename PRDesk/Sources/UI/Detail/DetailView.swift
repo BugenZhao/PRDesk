@@ -1,13 +1,16 @@
 import SwiftUI
 
-/// The right-hand pane: header, then Conversation / Commits for the selected item.
+/// The selected item: header, then Conversation / Commits. The right-hand pane, or, with the focus
+/// on (`DetailFocus`), the whole window under a header of two lines.
 struct DetailView: View {
     @Environment(AppModel.self) private var model
+    /// The pages live as long as the window, so switching items or tabs doesn't reload them.
+    let pages: DetailPages
     /// Whether the inspector is open; its toolbar items otherwise linger after it closes.
     let isShown: Bool
-    /// The pages live as long as the pane, so switching items or tabs doesn't reload them.
-    @State private var timelinePage = WebDocument(kind: .timeline)
-    @State private var commitsPage = WebDocument(kind: .files)
+    var isFocused = false
+    /// How wide a conversation is read with the focus on; a window's width makes lines too long.
+    private static let readingWidth: CGFloat = 820
     @State private var linkPopover = LinkPreviewPopover()
 
     typealias DetailTab = AppModel.DetailTab
@@ -17,8 +20,9 @@ struct DetailView: View {
         return Group {
             if let item = model.selectedItem {
                 VStack(spacing: 0) {
-                    DetailHeader(item: item)
-                        .padding(12)
+                    DetailHeader(item: item, isCompact: isFocused)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, isFocused ? 8 : 12)
                     Divider()
                     content(item)
                 }
@@ -32,14 +36,14 @@ struct DetailView: View {
         // Start WebKit and load the page ahead of the first selection, which otherwise shows
         // nothing for a second or so.
         .onAppear {
-            _ = timelinePage.webView
+            _ = pages.timeline.webView
             // Links to the repository's (and the parity fork's) issues and PRs open here, not in the browser.
-            for page in [timelinePage, commitsPage] {
+            for page in pages.all {
                 page.openItem = { [model] repo, number in model.openItem(repo: repo, number: number) }
                 page.hoverLink = { [model, linkPopover] hover in linkPopover.hover(hover, model: model) }
             }
         }
-        .modifier(DetailToolbar(isShown: isShown, showsTabs: isShown && model.selectedItem?.kind == .pullRequest, tab: $model.detailTab))
+        .modifier(DetailToolbar(isShown: isShown, isFocused: isFocused, showsTabs: isShown && model.selectedItem?.kind == .pullRequest, tab: $model.detailTab))
     }
 
     @ViewBuilder
@@ -48,13 +52,13 @@ struct DetailView: View {
             switch model.detailTab {
             case .conversation:
                 VStack(spacing: 0) {
-                    ConversationView(item: item, detail: detail, previousSeenAt: model.selectedItemPreviousSeenAt, page: timelinePage)
+                    ConversationView(item: item, detail: detail, previousSeenAt: model.selectedItemPreviousSeenAt, pages: pages, readingWidth: isFocused ? Self.readingWidth : nil)
                     Divider()
                     ComposerView(item: item, detail: detail)
+                        .frame(maxWidth: isFocused ? Self.readingWidth : .infinity)
                 }
             case .commits:
-                // Its own per item, so the selection and the chosen range don't carry over.
-                CommitsView(item: item, detail: detail, page: commitsPage)
+                CommitsView(item: item, detail: detail, state: pages.review(of: item), isFocused: isFocused)
                     .id(item.id)
             }
         } else if case let .failed(message) = model.detailState {
@@ -71,45 +75,34 @@ struct DetailView: View {
     }
 }
 
-/// The Conversation / Commits tabs in the inspector's part of the window toolbar. Its own
+/// The Conversation / Commits tabs in the detail's part of the window toolbar. Its own
 /// modifier, so the toolbar is only rebuilt when the tabs come or go, not on every selection.
-/// Widen Detail / Restore Detail Width (⌥⌘B).
-private struct WidenButton: View {
-    var body: some View {
-        let isWidened = DetailWidth.shared.isWidened
-        Button(
-            isWidened ? "Restore Detail Width" : "Widen Detail",
-            systemImage: isWidened ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
-        ) { DetailWidth.shared.toggle() }
-            .help(isWidened ? "Put the detail pane back to its width (⌥⌘B)" : "Widen the detail pane as far as the list allows (⌥⌘B)")
-    }
-}
-
 private struct DetailToolbar: ViewModifier {
     let isShown: Bool
+    let isFocused: Bool
     let showsTabs: Bool
     @Binding var tab: DetailView.DetailTab
 
     func body(content: Content) -> some View {
         content.toolbar {
-            // Widen Detail at the pane's leading end; the tabs over the pane they switch, only
-            // for a PR; the detail toggle at the trailing end, the window's corner, where the
-            // list has it with the pane hidden.
-            if isShown {
+            if isFocused {
+                // Where the list's own controls were; the tabs in the window's middle.
+                ToolbarItem(placement: .navigation) {
+                    FocusButton()
+                }
+                if showsTabs {
+                    ToolbarItem(placement: .principal) { tabs }
+                }
+            } else if isShown {
+                // The focus's button at the pane's leading end; the tabs over the pane they
+                // switch, only for a PR; the detail toggle at the trailing end, the window's
+                // corner, where the list has it with the pane hidden.
                 ToolbarItem {
-                    WidenButton()
+                    FocusButton()
                 }
                 ToolbarSpacer(.flexible)
                 if showsTabs {
-                    ToolbarItem {
-                        Picker("View", selection: $tab) {
-                            Text("Conversation").tag(DetailView.DetailTab.conversation)
-                            Text("Commits").tag(DetailView.DetailTab.commits)
-                        }
-                        .pickerStyle(.segmented)
-                        .labelsHidden()
-                        .fixedSize()
-                    }
+                    ToolbarItem { tabs }
                     ToolbarSpacer(.flexible)
                 }
                 ToolbarItem {
@@ -118,89 +111,213 @@ private struct DetailToolbar: ViewModifier {
             }
         }
     }
+
+    private var tabs: some View {
+        Picker("View", selection: $tab) {
+            Text("Conversation").tag(DetailView.DetailTab.conversation)
+            Text("Commits").tag(DetailView.DetailTab.commits)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+    }
 }
 
 private struct DetailHeader: View {
     @Environment(AppModel.self) private var model
     let item: Item
+    /// Two lines, for the focus: the title, and everything else in a row.
+    let isCompact: Bool
     @State private var isSettingDraft = false
+    @State private var showsStack = false
+    @State private var showsLabels = false
     /// The title being edited in place, and the item it belongs to (kept, so a rename committed
     /// as another item is selected still goes to this one).
     @State private var titleEdit: (item: Item, text: String)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 7) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text("#\(String(item.number))")
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-                // No vertical fixedSize: while the window measures its minimum size it proposes a
-                // tiny width, and a fixed-height title would wrap to a window-sized column.
-                if titleEdit?.item.id == item.id {
-                    titleField
-                } else {
-                    // SF Mono a point smaller looks the same size as the title's 15-point text.
-                    Text(itemTitle: item.title, shortenedTags: false, codeFont: .system(size: 14, weight: .semibold, design: .monospaced), tagStyle: .secondaryText)
-                        .lineLimit(3)
-                        .textSelection(.enabled)
-                        // Double-clicking also selects a word; the field then selects the lot.
-                        .simultaneousGesture(TapGesture(count: 2).onEnded { beginTitleEdit() })
+            title
+            if isCompact {
+                compactRow
+            } else {
+                people.font(.callout)
+
+                ItemDatesLine(item: item)
+
+                AdoptionNote(item: item)
+
+                if let ladder {
+                    StackPanel(item: item, ladder: ladder)
                 }
-            }
-            .font(.title3.weight(.semibold))
 
-            HStack(spacing: 6) {
-                AvatarView(login: item.author, size: 16)
-                LoginText(login: item.author)
-                BadgeIcons(login: item.author)
-                StateIconView(item: item, isMerging: item.isOpen && model.board(for: item)?.triage == .merging)
-                ItemStateChip(item: item)
-                if let ci = item.ci {
-                    let isShowingChecks = model.checksBinding(for: item)
-                    Button { isShowingChecks.wrappedValue.toggle() } label: { CISummary(ci: ci) }
-                        .buttonStyle(.plain)
-                        .help("Show checks")
-                        .popover(isPresented: isShowingChecks, arrowEdge: .bottom) {
-                            VStack(spacing: 0) {
-                                ItemChecksView(item: item, maxHeight: 460)
-                                Divider()
-                                HStack {
-                                    Spacer()
-                                    Button("Open on GitHub", systemImage: "arrow.up.right") {
-                                        if let url = URL(string: item.url + "/checks") { Platform.open(url) }
-                                    }
-                                    .buttonStyle(.link)
-                                    .font(.callout)
-                                }
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 8)
-                            }
-                            .frame(width: 420)
-                        }
+                if !item.labels.isEmpty {
+                    labels
                 }
-                Spacer(minLength: 0)
+
+                controls
             }
-            .font(.callout)
-
-            ItemDatesLine(item: item)
-
-            AdoptionNote(item: item)
-
-            if let ladder = model.stackLadder, ladder.rungs.contains(where: { $0.entry.number == item.number }) {
-                StackPanel(item: item, ladder: ladder)
-            }
-
-            if !item.labels.isEmpty {
-                FlowLayout(spacing: 4) {
-                    ForEach(item.labels, id: \.name) { LabelChip(name: $0.name, hex: $0.color) }
-                }
-            }
-
-            controls
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         // Moving to another item (e.g. going back) while renaming renames the one being edited.
-        .onChange(of: item.id) { commitTitleEdit() }
+        .onChange(of: item.id) {
+            commitTitleEdit()
+            showsStack = false
+            showsLabels = false
+        }
+    }
+
+    private var title: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text("#\(String(item.number))")
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+            // No vertical fixedSize: while the window measures its minimum size it proposes a
+            // tiny width, and a fixed-height title would wrap to a window-sized column.
+            if titleEdit?.item.id == item.id {
+                titleField
+            } else {
+                // SF Mono a point smaller looks the same size as the title's 15-point text.
+                Text(itemTitle: item.title, shortenedTags: false, codeFont: .system(size: 14, weight: .semibold, design: .monospaced), tagStyle: .secondaryText)
+                    .lineLimit(isCompact ? 1 : 3)
+                    .textSelection(.enabled)
+                    .help(isCompact ? compactHelp : "")
+                    // Double-clicking also selects a word; the field then selects the lot.
+                    .simultaneousGesture(TapGesture(count: 2).onEnded { beginTitleEdit() })
+            }
+        }
+        .font(.title3.weight(.semibold))
+    }
+
+    /// What two lines have no room for: the whole title, the dates and the branches.
+    private var compactHelp: String {
+        var lines = [item.title, "Opened \(item.createdAt.compactAge()) ago, updated \(item.updatedAt.compactAge()) ago"]
+        if let detail = model.detail, detail.id == item.id, let head = detail.headRef, let base = detail.baseRef {
+            lines.append("\(head) → \(base)")
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    /// The stack the item is in, if any.
+    private var ladder: StackLadder? {
+        model.stackLadder.flatMap { ladder in ladder.rungs.contains { $0.entry.number == item.number } ? ladder : nil }
+    }
+
+    private var labels: some View {
+        FlowLayout(spacing: 4) {
+            ForEach(item.labels, id: \.name) { LabelChip(name: $0.name, hex: $0.color) }
+        }
+    }
+
+    /// Everything under the title in one row, the labels behind their number where they don't fit,
+    /// and the controls in a row of their own where even that is too wide.
+    private var compactRow: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                people
+                compactStack
+                AdoptionNote(item: item)
+                HStack(spacing: 4) {
+                    ForEach(item.labels, id: \.name) { LabelChip(name: $0.name, hex: $0.color) }
+                }
+                Spacer(minLength: 8)
+                controls
+            }
+            HStack(spacing: 10) {
+                people
+                compactStack
+                AdoptionNote(item: item)
+                foldedLabels
+                Spacer(minLength: 8)
+                controls
+            }
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(spacing: 10) {
+                    people
+                    compactStack
+                    foldedLabels
+                    Spacer(minLength: 0)
+                }
+                controls
+            }
+        }
+        .lineLimit(1)
+        .font(.callout)
+    }
+
+    /// Where the item is in its stack, with the stack itself in a popover.
+    @ViewBuilder private var compactStack: some View {
+        if let ladder, let index = ladder.rungs.firstIndex(where: { $0.entry.repo == nil && $0.entry.number == item.number }) {
+            Button { showsStack.toggle() } label: {
+                chip("\(index + 1) / \(ladder.rungs.count)", systemImage: "square.stack.3d.up")
+            }
+            .buttonStyle(.plain)
+            .help("The stack this PR is in (⌥↑ ⌥↓ to move along it)")
+            .popover(isPresented: $showsStack, arrowEdge: .bottom) {
+                StackPanel(item: item, ladder: ladder)
+                    .frame(width: 480)
+                    .padding(12)
+            }
+        }
+    }
+
+    @ViewBuilder private var foldedLabels: some View {
+        if !item.labels.isEmpty {
+            Button { showsLabels.toggle() } label: { chip("\(item.labels.count)", systemImage: "tag") }
+                .buttonStyle(.plain)
+                .help(item.labels.map(\.name).joined(separator: ", "))
+                .popover(isPresented: $showsLabels, arrowEdge: .bottom) {
+                    labels
+                        .frame(width: 280, alignment: .leading)
+                        .padding(12)
+                }
+        }
+    }
+
+    /// The face of what opens a popover in the row.
+    private func chip(_ text: String, systemImage: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: systemImage)
+            Text(text).monospacedDigit()
+            Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.tertiary)
+        }
+        .foregroundStyle(.secondary)
+        .fixedSize()
+        .contentShape(Rectangle())
+    }
+
+    private var people: some View {
+        HStack(spacing: 6) {
+            AvatarView(login: item.author, size: 16)
+            LoginText(login: item.author)
+            BadgeIcons(login: item.author)
+            StateIconView(item: item, isMerging: item.isOpen && model.board(for: item)?.triage == .merging)
+            ItemStateChip(item: item)
+            if let ci = item.ci {
+                let isShowingChecks = model.checksBinding(for: item)
+                Button { isShowingChecks.wrappedValue.toggle() } label: { CISummary(ci: ci) }
+                    .buttonStyle(.plain)
+                    .help("Show checks")
+                    .popover(isPresented: isShowingChecks, arrowEdge: .bottom) {
+                        VStack(spacing: 0) {
+                            ItemChecksView(item: item, maxHeight: 460)
+                            Divider()
+                            HStack {
+                                Spacer()
+                                Button("Open on GitHub", systemImage: "arrow.up.right") {
+                                    if let url = URL(string: item.url + "/checks") { Platform.open(url) }
+                                }
+                                .buttonStyle(.link)
+                                .font(.callout)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                        }
+                        .frame(width: 420)
+                    }
+            }
+            if !isCompact { Spacer(minLength: 0) }
+        }
     }
 
     /// The title as a field in the same place and font, as renaming in Finder: Return or clicking
@@ -230,7 +347,7 @@ private struct DetailHeader: View {
             // Staging PRs and the viewer's own fork PRs aren't on the board (SPEC §3.2, §3.4).
             if !item.isParityStaging, !item.isOnFork { boardControls }
             parkButton
-            Spacer()
+            if !isCompact { Spacer() }
             if model.detailState == .loading || isSettingDraft {
                 ProgressView().controlSize(.small)
             }

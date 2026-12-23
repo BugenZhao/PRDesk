@@ -535,13 +535,26 @@ const PRDesk = (() => {
 
   // Diffs are built when an expanded file comes near the screen, so Expand all stays instant.
   const builder = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      const element = entry.target;
-      builder.unobserve(element);
-      if (!element._built && !element.classList.contains("collapsed")) buildDiff(element);
-    }
+    holdingPlace(() => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const element = entry.target;
+        builder.unobserve(element);
+        if (!element._built && !element.classList.contains("collapsed")) buildDiff(element);
+      }
+    });
   }, { rootMargin: "1500px 0px" });
+
+  /**
+   * Makes a change to the files' heights. WebKit keeps what is on the screen in its place
+   * (`overflow-anchor`); a file gone to is gone to again, as what was built may have made the
+   * room it lacked to come up to the top, and is still the one being read.
+   */
+  function holdingPlace(change) {
+    const file = goneTo();
+    change();
+    if (file) goToFile(file);
+  }
 
   function isFileExpanded(element) {
     return files.expanded.get(element.dataset.path) ?? files.all ?? false;
@@ -631,7 +644,12 @@ const PRDesk = (() => {
     const names = new Set(data.files.map((file) => file.name));
     for (const name of [...files.elements.keys()]) if (!names.has(name)) files.elements.delete(name);
     arrange(root, elements);
-    if (reset) scrollTo(0, prior ? prior.scroll : 0);
+    if (reset) {
+      gotoFile = null;
+      reportedFile = null;
+      scrollTo(0, prior ? prior.scroll : 0);
+    }
+    reportCurrentFile();
   }
 
   function setFileExpanded(element, open) {
@@ -660,7 +678,7 @@ const PRDesk = (() => {
   /** The app's marks for item `key`, sent whenever they change. */
   function setViewedFiles(key, states) {
     files.viewed = { key, states };
-    for (const element of files.elements.values()) applyViewed(element);
+    holdingPlace(() => { for (const element of files.elements.values()) applyViewed(element); });
   }
 
   /** Ticking "Viewed" folds the file, as on GitHub; clearing it unfolds it. */
@@ -693,6 +711,73 @@ const PRDesk = (() => {
     files.expanded.clear();
     files.all = open;
     for (const element of files.elements.values()) applyFileExpansion(element);
+  }
+
+  // MARK: Going from file to file
+
+  /**
+   * The file being read: the one at the page's top, below what lies over it; or the one gone to,
+   * until the viewer scrolls (the last files of a diff can't come up to the top).
+   */
+  let gotoFile = null;
+  let gotoY = 0;
+  let reportedFile = null;
+
+  function goneTo() {
+    if (!gotoFile?.isConnected || Math.abs(scrollY - gotoY) >= 2) gotoFile = null;
+    return gotoFile;
+  }
+
+  function currentFile() {
+    if (goneTo()) return gotoFile;
+    const all = root.children;
+    // The files are in order down the page: the last whose top is at the top or above it.
+    let low = 0, high = all.length - 1;
+    while (low < high) {
+      const middle = (low + high + 1) >> 1;
+      if (all[middle].getBoundingClientRect().top <= topInset + 12) low = middle; else high = middle - 1;
+    }
+    return all[low] || null;
+  }
+
+  function reportCurrentFile() {
+    const path = currentFile()?.dataset.path ?? null;
+    if (path === reportedFile) return;
+    reportedFile = path;
+    post({ type: "currentFile", key: files.key, path });
+  }
+
+  if (document.documentElement.dataset.page === "files") {
+    let isWaiting = false;
+    addEventListener("scroll", () => {
+      if (isWaiting) return;
+      isWaiting = true;
+      requestAnimationFrame(() => { isWaiting = false; reportCurrentFile(); });
+    }, { passive: true });
+  }
+
+  function goToFile(element) {
+    if (!element) return;
+    scrollToElement(element);
+    gotoFile = element;
+    gotoY = scrollY;
+    reportCurrentFile();
+  }
+
+  /** The next file, or (-1) the start of the one being read, then the one before it. */
+  function stepFile(offset) {
+    const current = currentFile();
+    if (!current) return;
+    const isAtStart = current === gotoFile || current.getBoundingClientRect().top >= topInset - 1;
+    goToFile(offset < 0 ? (isAtStart ? current.previousElementSibling || current : current) : current.nextElementSibling);
+  }
+
+  /** Marks the file being read viewed, which folds it, and goes to the next. */
+  function viewFileAndStep() {
+    const current = currentFile();
+    if (!current || !viewedState(current)) return;
+    if (viewedState(current) !== "VIEWED") toggleViewed(current);
+    goToFile(current.nextElementSibling || current);
   }
 
   // MARK: Clicks
@@ -850,9 +935,14 @@ const PRDesk = (() => {
     setAllFiles,
     buildExpandedFiles,
     setViewedFiles,
+    goToFile(path) { goToFile(files.elements.get(path)); },
+    stepFile,
+    viewFileAndStep,
     mermaidLoaded() { resolveMermaid?.(); },
     toggleViewed(path) { toggleViewed(files.elements.get(path)); },
     setWrap(wrap) { document.documentElement.classList.toggle("nowrap", !wrap); },
+    // How wide the page's content is at the most, in the middle of a wider window; null for all of it.
+    setReadingWidth(width) { root.style.maxWidth = width ? `${width}px` : ""; root.style.marginInline = width ? "auto" : ""; },
     // `bars`: what stays over the page's top; `total`: with what scrolls away with the page,
     // which the page leaves room for at its top; `bottom`: the room to leave under its end, for
     // what lies over the window's foot (in points; the page may be zoomed).

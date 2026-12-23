@@ -1,73 +1,46 @@
 import AppKit
 import SwiftUI
 
-/// Widen Detail (⌥⌘B, the pane's button, or a double-click on its divider): the detail pane goes
-/// to the widest it may be at the moment (what leaves the list its minimum, up to the pane's own
-/// maximum), and the same again, with the pane at the widest however it got there, puts it back to
-/// the width it had before (its usual width when there's none: widened before a relaunch).
+/// The detail pane's width. A double-click on its divider takes the pane to the widest it may be
+/// (what leaves the list its minimum), and another, with the pane at the widest however it got
+/// there, puts it back to the width it had before (its usual width when there's none: widened
+/// before a relaunch). And the pane comes back from the focus (`DetailFocus`) as wide as it was.
 ///
-/// SwiftUI's inspector has no width to set, only its range: this moves the divider of the
-/// `NSSplitView` it is in, as a drag would, a frame at a time.
-@MainActor @Observable
+/// SwiftUI's inspector has no width to set, only its range, and shown again it is at a width of its
+/// own: this moves the divider of the `NSSplitView` it is in, as a drag would, a frame at a time.
+@MainActor
 final class DetailWidth {
     static let shared = DetailWidth()
 
-    /// Whether the pane is at the widest it may be (the button and the menu follow it), as it was
-    /// last seen in: it slides out and in by every width.
-    private(set) var isWidened = false
-
     /// The width the pane had before it was widened, to go back to.
-    @ObservationIgnored private var restoreWidth: CGFloat?
+    private var restoreWidth: CGFloat?
+    /// The width the pane had when the focus took it away, and whether it is to have it as soon
+    /// as it is shown.
+    private var keptWidth: CGFloat?
+    private var isRestoringWhenShown = false
     /// A view in the pane, to find the split view from.
-    @ObservationIgnored fileprivate weak var anchor: NSView?
-    @ObservationIgnored fileprivate var range: ClosedRange<CGFloat> = 0 ... 0 {
-        // Set in a view update: the state it changes is read by views.
-        didSet {
-            guard range != oldValue else { return }
-            DispatchQueue.main.async { [weak self] in
-                guard let self, let pane = self.pane() else { return }
-                self.update(pane)
-            }
-        }
-    }
+    fileprivate weak var anchor: NSView?
+    fileprivate var range: ClosedRange<CGFloat> = 0 ... 0
     /// The pane's usual width, to go back to when there's no other.
-    @ObservationIgnored fileprivate var idealWidth: CGFloat = 0
-    /// Widen once the pane the press showed is in.
-    @ObservationIgnored private var isWideningWhenShown = false
-    @ObservationIgnored private var mouseMonitor: Any?
-    @ObservationIgnored private weak var observedSplitView: NSSplitView?
-    @ObservationIgnored private var resizeObserver: NSObjectProtocol?
-    @ObservationIgnored private var animation: DividerAnimation?
+    fileprivate var idealWidth: CGFloat = 0
+    private var mouseMonitor: Any?
+    private weak var observedSplitView: NSSplitView?
+    private var resizeObserver: NSObjectProtocol?
+    private var animation: DividerAnimation?
 
     private init() {}
 
-    func toggle() {
-        guard UserDefaults.standard.object(forKey: "showsDetail") as? Bool ?? true, let pane = pane() else {
-            // Hidden, the press shows the pane and widens it once it is in (one hidden widened
-            // comes back so). Shown without its slide, which ends by putting the divider back
-            // where it was: moved meanwhile, the pane was left narrow and its content wide.
-            isWideningWhenShown = true
-            if let pane = pane() { observe(pane.splitView) }
-            var transaction = Transaction()
-            transaction.disablesAnimations = true
-            withTransaction(transaction) { UserDefaults.standard.set(true, forKey: "showsDetail") }
-            return
-        }
-        isWideningWhenShown = false
+    private func toggle() {
+        guard let pane = pane() else { return }
         if isAtWidest(pane) {
             var width = (restoreWidth ?? idealWidth).clamped(to: range)
             // Gone back to, it would be the widest too (the window got narrower since).
             if width >= range.upperBound - 1 { width = idealWidth.clamped(to: range) }
             setWidth(width, of: pane)
         } else {
-            widen(pane)
+            restoreWidth = pane.view.frame.width
+            setWidth(range.upperBound, of: pane)
         }
-    }
-
-    private func widen(_ pane: Pane) {
-        guard !isAtWidest(pane) else { return }
-        restoreWidth = pane.view.frame.width
-        setWidth(range.upperBound, of: pane)
     }
 
     /// Within a point: the split view puts the divider on the display's pixels.
@@ -75,11 +48,18 @@ final class DetailWidth {
         pane.view.frame.width >= range.upperBound - 1
     }
 
-    /// Follows the pane's width, once it is in and not moving at our hand.
-    private func update(_ pane: Pane) {
-        guard animation == nil, !pane.splitView.isSubviewCollapsed(pane.view), pane.view.frame.width > 0 else { return }
-        let isWidened = isAtWidest(pane)
-        if self.isWidened != isWidened { self.isWidened = isWidened }
+    /// Remembers the pane's width as the focus takes the pane away.
+    func keepWidth() {
+        guard let pane = pane(), !pane.splitView.isSubviewCollapsed(pane.view), pane.view.frame.width > 0 else {
+            keptWidth = nil
+            return
+        }
+        keptWidth = pane.view.frame.width
+    }
+
+    /// Gives the pane that width again once it is back.
+    func restoreWidthWhenShown() {
+        isRestoringWhenShown = keptWidth != nil
     }
 
     /// Called as the anchor's layout settles.
@@ -87,18 +67,18 @@ final class DetailWidth {
         guard let pane = pane() else { return }
         observe(pane.splitView)
         settleShowing(pane)
-        update(pane)
     }
 
-    /// Widens the pane the press showed once it is in: without the slide, its first frame at the
-    /// window's edge is its last.
+    /// Shown without the slide, the pane's first frame at the window's edge is its last. (Moved
+    /// during a slide, which ends by putting the divider back, the pane was left narrow and its
+    /// content wide.)
     private func settleShowing(_ pane: Pane) {
-        guard isWideningWhenShown, !pane.splitView.isSubviewCollapsed(pane.view), pane.view.frame.width > 0,
+        guard isRestoringWhenShown, !pane.splitView.isSubviewCollapsed(pane.view), pane.view.frame.width > 0,
               abs(pane.view.frame.maxX - pane.splitView.bounds.maxX) < 0.5 else { return }
-        isWideningWhenShown = false
+        isRestoringWhenShown = false
         DispatchQueue.main.async { [weak self] in
-            guard let self, let pane = self.pane() else { return }
-            self.widen(pane)
+            guard let self, let width = self.keptWidth, let pane = self.pane() else { return }
+            self.place(width.clamped(to: self.range), pane)
         }
     }
 
@@ -131,10 +111,7 @@ final class DetailWidth {
         animation = DividerAnimation(in: pane.splitView) { [weak self] progress in
             guard let self, let pane = self.pane() else { return }
             self.place(from + (width - from) * progress, pane)
-            if progress == 1 {
-                self.animation = nil
-                self.update(pane)
-            }
+            if progress == 1 { self.animation = nil }
         }
     }
 
@@ -144,7 +121,7 @@ final class DetailWidth {
         pane.splitView.setPosition(position, ofDividerAt: pane.dividerIndex)
     }
 
-    /// Watches the pane's width (dragged, or the window resized) and the divider double-clicked.
+    /// Watches the pane coming in, and the divider double-clicked.
     private func observe(_ splitView: NSSplitView) {
         guard observedSplitView !== splitView else { return }
         if let resizeObserver { NotificationCenter.default.removeObserver(resizeObserver) }
@@ -170,7 +147,6 @@ final class DetailWidth {
     private func splitViewDidResize() {
         guard let pane = pane() else { return }
         settleShowing(pane)
-        update(pane)
     }
 
     private func isOnDivider(_ location: NSPoint, inWindow windowNumber: Int) -> Bool {

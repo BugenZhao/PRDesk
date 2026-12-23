@@ -1,14 +1,5 @@
 import SwiftUI
 
-/// The detail's web pages, kept above the panes: a layout change rebuilds the detail, and the
-/// pages (their web views, scroll positions and loaded diffs) must outlive it.
-@MainActor
-final class DetailPages {
-    let timeline = WebDocument(kind: .timeline)
-    let commits = WebDocument(kind: .files)
-    var all: [WebDocument] { [timeline, commits] }
-}
-
 /// The desk, always a split view: the list is the detail's sidebar, beside it or floating over
 /// it, and on a phone a page the detail is pushed over (`DeskLayout`). The selection is
 /// the model's, so every arrangement shows the same thing and nothing remembers which one came

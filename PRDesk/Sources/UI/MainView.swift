@@ -9,6 +9,8 @@ struct MainView: View {
     /// The list's width and the list switcher's, which leave the filter its room in the toolbar.
     @State private var listWidth: CGFloat = 0
     @State private var pickerWidth: CGFloat = 0
+    /// The detail's pages, here so that they outlive its going from beside the list to the focus.
+    @State private var pages = DetailPages()
 
     private static let listMinWidth: CGFloat = 560
     private static let detailMinWidth: CGFloat = 360
@@ -28,7 +30,14 @@ struct MainView: View {
     /// drag of the divider past the list's minimum widen the window instead.
     private var detailMaxWidth: CGFloat {
         guard width > 0 else { return 1000 }
-        return min(1000, max(Self.detailMinWidth, width - Self.listMinWidth - 1))
+        return max(Self.detailMinWidth, width - Self.listMinWidth - 1)
+    }
+
+    private var isFocused: Bool { DetailFocus.shared.isOn }
+
+    /// The pane beside the list: not under the focus, which has the detail to itself.
+    private var showsPane: Binding<Bool> {
+        Binding(get: { showsDetail && !isFocused }, set: { if !isFocused { showsDetail = $0 } })
     }
 
     var body: some View {
@@ -47,7 +56,8 @@ struct MainView: View {
     private var content: some View {
         @Bindable var model = model
 
-        return VStack(spacing: 0) {
+        return ZStack {
+            // Out of sight under the focus but still there: its place, its selection and its keys.
             ItemTableView(
                 rows: model.rows,
                 isParity: model.mode == .parity,
@@ -78,55 +88,70 @@ struct MainView: View {
                 onStepInStack: { model.stepInStack($0) },
                 listUndoManager: model.undoManager
             )
+            .opacity(isFocused ? 0 : 1)
+            .allowsHitTesting(!isFocused)
+            .accessibilityHidden(isFocused)
+            if isFocused {
+                DetailView(pages: pages, isShown: true, isFocused: true)
+            }
         }
         .frame(minWidth: Self.listMinWidth, maxHeight: .infinity)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
-        .inspector(isPresented: $showsDetail) {
-            DetailView(isShown: showsDetail)
-                .background(DetailWidth.Anchor(range: Self.detailMinWidth ... detailMaxWidth, idealWidth: Self.detailIdealWidth))
-                .inspectorColumnWidth(min: Self.detailMinWidth, ideal: Self.detailIdealWidth, max: detailMaxWidth)
+        .inspector(isPresented: showsPane) {
+            Group {
+                // One detail at a time: the pages are in one place.
+                if isFocused { Color.clear } else { DetailView(pages: pages, isShown: showsDetail) }
+            }
+            .background(DetailWidth.Anchor(range: Self.detailMinWidth ... detailMaxWidth, idealWidth: Self.detailIdealWidth))
+            .inspectorColumnWidth(min: Self.detailMinWidth, ideal: Self.detailIdealWidth, max: detailMaxWidth)
         }
+        // Nothing left to focus on.
+        .onChange(of: model.hasSelection) { if !model.hasSelection { DetailFocus.shared.leave() } }
+        .onChange(of: isFocused) { if !isFocused { model.requestTableFocus() } }
         .toolbar {
-            // At the list's leading end, so it moves with the list rather than sitting at the
-            // window's middle, which a wide detail pane takes.
-            ToolbarItem(placement: .navigation) {
-                Picker("View", selection: $model.mode) {
-                    Text("Dashboard").tag(AppModel.ListMode.dashboard)
-                    Text(model.parityWaitingCount == 0 ? "Parity" : "Parity \(model.parityWaitingCount)").tag(AppModel.ListMode.parity)
-                    Text(model.unreadInboxCount == 0 ? "Inbox" : "Inbox \(model.unreadInboxCount)").tag(AppModel.ListMode.inbox)
+            // The list's own, gone with it under the focus.
+            if !isFocused {
+                // At the list's leading end, so it moves with the list rather than sitting at the
+                // window's middle, which a wide detail pane takes.
+                ToolbarItem(placement: .navigation) {
+                    Picker("View", selection: $model.mode) {
+                        Text("Dashboard").tag(AppModel.ListMode.dashboard)
+                        Text(model.parityWaitingCount == 0 ? "Parity" : "Parity \(model.parityWaitingCount)").tag(AppModel.ListMode.parity)
+                        Text(model.unreadInboxCount == 0 ? "Inbox" : "Inbox \(model.unreadInboxCount)").tag(AppModel.ListMode.inbox)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .fixedSize()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pickerWidth = $0 }
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pickerWidth = $0 }
-            }
-            // The filter and the list's own action, at the right end of the list's part of the
-            // toolbar rather than over the detail pane.
-            ToolbarSpacer(.flexible, placement: .primaryAction)
-            ToolbarItem(id: "filter\(Int(filterWidth))", placement: .primaryAction) {
-                FilterField(
-                    text: $model.filterText,
-                    prompt: "Filter (/)",
-                    focusRequest: model.filterFocusRequest,
-                    onDone: { if !model.submitFilter() { model.requestTableFocus() } },
-                    width: filterWidth
-                )
-            }
-            // Its own capsule, so Sync doesn't read as part of the field.
-            ToolbarSpacer(.fixed, placement: .primaryAction)
-            ToolbarItem(placement: .primaryAction) {
-                Button("Sync Now", systemImage: "arrow.clockwise") {
-                    Task { await model.sync() }
+                // The filter and the list's own action, at the right end of the list's part of the
+                // toolbar rather than over the detail pane.
+                ToolbarSpacer(.flexible, placement: .primaryAction)
+                ToolbarItem(id: "filter\(Int(filterWidth))", placement: .primaryAction) {
+                    FilterField(
+                        text: $model.filterText,
+                        prompt: "Filter (/)",
+                        focusRequest: model.filterFocusRequest,
+                        onDone: { if !model.submitFilter() { model.requestTableFocus() } },
+                        width: filterWidth
+                    )
                 }
-                .help("Sync now (⌘R)")
-                .disabled(model.syncState == .syncing)
-            }
-            // At the window's top right corner: here with the pane hidden, over the pane shown
-            // (`DetailToolbar`).
-            if !showsDetail {
+                // Its own capsule, so Sync doesn't read as part of the field.
                 ToolbarSpacer(.fixed, placement: .primaryAction)
                 ToolbarItem(placement: .primaryAction) {
-                    DetailToggle()
+                    Button("Sync Now", systemImage: "arrow.clockwise") {
+                        Task { await model.sync() }
+                    }
+                    .help("Sync now (⌘R)")
+                    .disabled(model.syncState == .syncing)
+                }
+                // At the window's top right corner: here with the pane hidden, over the pane shown
+                // (`DetailToolbar`).
+                if !showsDetail {
+                    ToolbarSpacer(.fixed, placement: .primaryAction)
+                    ToolbarItem(placement: .primaryAction) {
+                        DetailToggle()
+                    }
                 }
             }
         }
@@ -143,6 +168,7 @@ struct MainView: View {
                 }
             #endif
             TestCopy.markIcon()
+            DetailFocus.shared.keyHandler = { [model, pages] in Self.takeFocusKey($0, model: model, pages: pages) }
             model.start()
         }
         .onAppear {
@@ -153,6 +179,26 @@ struct MainView: View {
             }
             GlobalHotKey.register(GlobalHotKey.showBrowserTab) { [model] in model.showBrowserTab() }
         }
+    }
+}
+
+extension MainView {
+    /// The focus's own keys: esc goes back to the list; in Commits, j and k go from file to file,
+    /// and v marks the one being read viewed and goes on to the next. The list's keep to ⇧J and ⇧K.
+    private static func takeFocusKey(_ key: String, model: AppModel, pages: DetailPages) -> Bool {
+        if key == "\u{1b}" {
+            DetailFocus.shared.leave()
+            return true
+        }
+        guard model.detailTab == .commits, let item = model.selectedItem, item.kind == .pullRequest else { return false }
+        let review = pages.review(of: item)
+        switch key {
+        case "j": review.stepFile(1)
+        case "k": review.stepFile(-1)
+        case "v": review.viewFileAndStep()
+        default: return false
+        }
+        return true
     }
 }
 
@@ -174,6 +220,8 @@ private struct StatusBar: View {
     static let height: CGFloat = 22
 
     private static let shortcuts = "j/k move · w/b/s/m desk/tray/shelf/attic · 1/2/3 priority · p pin · n read/unread · a add · c comment · o open · u author profile · t open session"
+    /// With the focus on, the keys that are its own.
+    private static let focusShortcuts = "esc back to the list · ⇧J/⇧K next/previous item · ⌥↑/⌥↓ along the stack · in Commits: j/k next/previous file · v viewed, and on to the next"
     private static let filterHelp = "Filter with text, or tokens like status:triage is:pr turn:me author:x label:x ci:fail p:h org:redhat merged:>=10 is:first"
 
     private static let boardURL = URL(string: "https://github.com/orgs/\(BoardQuery.owner)/projects/\(BoardQuery.number)")!
@@ -191,10 +239,10 @@ private struct StatusBar: View {
                             .id(activity.id)
                             .transition(.opacity)
                     } else {
-                        Text(Self.shortcuts)
+                        Text(DetailFocus.shared.isOn ? Self.focusShortcuts : Self.shortcuts)
                             .foregroundStyle(.tertiary)
                             .truncationMode(.tail)
-                            .help(Self.filterHelp)
+                            .help(DetailFocus.shared.isOn ? Self.focusShortcuts : Self.filterHelp)
                             .transition(.opacity)
                     }
                 }

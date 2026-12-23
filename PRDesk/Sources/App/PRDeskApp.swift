@@ -74,10 +74,16 @@ private struct AppCommands: Commands {
 
     var body: some Commands {
         CommandGroup(after: .toolbar) {
-            Button(showsDetail ? "Hide Detail" : "Show Detail") { showsDetail.toggle() }
-                .keyboardShortcut("b")
-            Button(DetailWidth.shared.isWidened ? "Restore Detail Width" : "Widen Detail") { DetailWidth.shared.toggle() }
+            let isFocused = DetailFocus.shared.isOn
+            // Hidden from the focus, the detail gives the window back to the list.
+            Button(showsDetail || isFocused ? "Hide Detail" : "Show Detail") {
+                showsDetail = !(showsDetail || isFocused)
+                DetailFocus.shared.leave()
+            }
+            .keyboardShortcut("b")
+            Button(isFocused ? "Back to List" : "Focus on Detail") { DetailFocus.shared.toggle() }
                 .keyboardShortcut("b", modifiers: [.command, .option])
+                .disabled(!isFocused && !model.hasSelection)
             Divider()
             Button("Sync Now") {
                 Task { await model.sync() }
