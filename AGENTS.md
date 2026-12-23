@@ -523,6 +523,8 @@ are used off the main actor); no glass on content (cards, chips, rows).
   The pages below have an opaque one (`Color.pageGround`). The toolbar's own background is hidden
   there, or it comes back white once a page scrolls. The list under the focus is hidden by AppKit
   (`isHidden`): made transparent, it still followed the pointer and showed its tooltips.
+- A diff's lines are flex rows, not grid ones: with the page at another width WebKit left a grid's
+  rows as tall as they were (lines over each other, or apart) until something laid them out anew.
 - A SwiftUI `List` with `focusable(false)` still takes the keyboard when clicked on the Mac, and
   its selection goes to the accent color: the file tree sets `refusesFirstResponder` on the table.
 - `detail.js` leaves holding the place to WebKit where rows are added or files built above

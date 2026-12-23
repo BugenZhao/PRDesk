@@ -247,7 +247,11 @@ html[data-platform="phone"] .fhead > :is(.vbox, .file-more)::after { content: ""
 .diff { font: 11px/16px var(--mono); --nw: 4ch; tab-size: 4; }
 .diff .lines { min-width: 100%; }
 .chunk { content-visibility: auto; }
-.l { display: grid; grid-template-columns: calc(var(--nw) + 10px) calc(var(--nw) + 10px) minmax(0, 1fr); }
+/* Not a grid: with the page at another width, WebKit left a grid's rows as tall as they were, so
+   lines ran into each other or stood apart. */
+.l { display: flex; }
+.l > .n { flex: none; box-sizing: border-box; width: calc(var(--nw) + 10px); }
+.l > .c { flex: 1; min-width: 0; }
 .l > .n {
   color: var(--tertiary); text-align: right; padding-right: 6px;
   -webkit-user-select: none; user-select: none;
@@ -292,7 +296,6 @@ html[data-platform="phone"] .l.g button { padding: 8px 10px; cursor: pointer; }
 html[data-platform="phone"] .gap-steps { width: auto; }
 
 /* Side by side: the old file's columns (`o`) and the new one's (`w`), always wrapped. */
-.split .l:not(.g) { grid-template-columns: calc(var(--nw) + 10px) minmax(0, 1fr) calc(var(--nw) + 10px) minmax(0, 1fr); }
 .split .n.w { border-left: 0.5px solid var(--separator); }
 .split .c.a::before { content: "+"; }
 .split .c.d::before { content: "-"; }
@@ -308,7 +311,7 @@ html[data-platform="phone"] .gap-steps { width: auto; }
 .nowrap .diff:not(.split) { overflow-x: auto; }
 .nowrap .diff:not(.split) .lines { width: max-content; }
 .nowrap .diff:not(.split) .chunk { content-visibility: visible; }
-.nowrap .diff:not(.split) .l > .c { white-space: pre; overflow-wrap: normal; }
+.nowrap .diff:not(.split) .l > .c { flex: 1 0 auto; white-space: pre; overflow-wrap: normal; }
 .nowrap .diff:not(.split) .l > .n { position: sticky; z-index: 1; background: var(--text-bg); }
 .nowrap .diff:not(.split) .l > .n:nth-child(1) { left: 0; }
 .nowrap .diff:not(.split) .l > .n:nth-child(2) { left: calc(var(--nw) + 10px); }
