@@ -552,6 +552,10 @@ are used off the main actor); no glass on content (cards, chips, rows).
   before it is in it when it is shown again: what starts at a `layout` with a window
   (`FocusStageView`'s slide) also needs `needsLayout` in `viewDidMoveToWindow`. Try such things
   more than once a launch.
+- The steps of the focus's slide are told apart by the display's frames (`FrameWait`), not by a
+  time: a layout that takes longer than the time is shown only together with the next step's.
+  On the way back the sliding view takes the pane's layout first, then the toolbar and the pane
+  under it change, so what ends over the pane is the same as the pane.
 - A diff's lines are flex rows, not grid ones: with the page at another width WebKit left a grid's
   rows as tall as they were (lines over each other, or apart) until something laid them out anew.
 - A SwiftUI `List` with `focusable(false)` still takes the keyboard when clicked on the Mac, and

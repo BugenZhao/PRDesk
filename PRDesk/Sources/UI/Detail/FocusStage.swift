@@ -30,6 +30,21 @@ struct FocusStage<Content: View>: NSViewRepresentable {
     }
 }
 
+/// The detail over the window; on its way back, as wide as the pane it goes to, at its leading end.
+struct FocusedDetail: View {
+    let pages: DetailPages
+
+    var body: some View {
+        let width = DetailFocus.shared.widthLeaving
+        DetailView(pages: pages, isFocused: width == nil)
+            .frame(width: width)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // The ground the inspector gives it beside the list, for the header and the
+            // toolbar. The pages have an opaque one over it (`pageGround`).
+            .background { InspectorGround().ignoresSafeArea() }
+    }
+}
+
 @MainActor
 final class FocusStageView: NSView {
     let hosting: NSHostingView<AnyView>
@@ -91,6 +106,7 @@ final class FocusStageView: NSView {
         isIn = true
         fadeWindow()
         slideIn()
+        DetailFocus.shared.changeWindow()
     }
 
     func slideIn() {
@@ -117,7 +133,12 @@ final class FocusStageView: NSView {
     /// The toolbar's items change all at once, and the file tree comes with them.
     func fadeToolbar() {
         window?.standardWindowButton(.closeButton)?.superview?.layer?.add(Self.fade(), forKey: kCATransition)
-        if DetailFocus.shared.isArriving { hosting.layer?.add(Self.fade(), forKey: kCATransition) }
+        if DetailFocus.shared.isArriving { fadeContent() }
+    }
+
+    /// Its layout changes on the way back, and again if it turns round.
+    func fadeContent() {
+        hosting.layer?.add(Self.fade(), forKey: kCATransition)
     }
 
     private static func fade() -> CATransition {

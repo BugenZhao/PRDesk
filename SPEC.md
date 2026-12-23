@@ -689,7 +689,8 @@ the iPad to read rather than work out again (§9, Badges).
 - **Focus** (`⌥⌘B`): reviewing is done with the detail over the whole window, the list kept
   underneath as it was. Never entered by itself; `esc` leaves it, as does having nothing selected,
   and the pane comes back as wide as it was. It slides out from the pane's place over the list, and
-  back (a fade alone with Reduce Motion); pressed on the way, it turns round. Both tabs stay, each
+  back, laid out as the pane from the start of the way (a fade alone with Reduce Motion); pressed
+  on the way, it turns round. Both tabs stay, each
   where it was scrolled to:
   - The header is two lines: the title, then the people, state and CI with the stack (`2 / 3`) and
     the labels folded into popovers where they don't fit, and the actions at the end. (Beside the

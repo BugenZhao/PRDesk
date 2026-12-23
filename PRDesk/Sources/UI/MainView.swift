@@ -112,10 +112,7 @@ struct MainView: View {
         .overlay {
             if isFocused {
                 FocusStage {
-                    DetailView(pages: pages, isFocused: true)
-                        // The ground the inspector gives it beside the list, for the header and the
-                        // toolbar. The pages have an opaque one over it (`pageGround`).
-                        .background { InspectorGround().ignoresSafeArea() }
+                    FocusedDetail(pages: pages)
                 }
                 .ignoresSafeArea(edges: .top)
             }
@@ -367,7 +364,7 @@ private struct SyncStatus: View {
 /// The ground the system gives an inspector: a glass that takes on the color of the desktop. No
 /// material or public style of `NSGlassEffectView` is the same, so it is a split view's inspector,
 /// with nothing in it and no other pane.
-private struct InspectorGround: NSViewControllerRepresentable {
+struct InspectorGround: NSViewControllerRepresentable {
     func makeNSViewController(context _: Context) -> NSSplitViewController {
         let content = NSViewController()
         content.view = NSView()

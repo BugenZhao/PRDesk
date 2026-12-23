@@ -23,6 +23,11 @@ final class DetailFocus {
     /// It is sliding back.
     private(set) var isLeaving = false
 
+    /// The pane's width once it is sliding back to the pane: it is laid out as the pane is from
+    /// then on, so that where it ends it covers the pane with the same. (As wide as the window
+    /// to the end, it slid away cut off at the window's edge, and the pane's came in only then.)
+    private(set) var widthLeaving: CGFloat?
+
     /// The keys the focus has for itself, tried before the list's; set by the window.
     @ObservationIgnored var keyHandler: ((_ key: String) -> Bool)?
     @ObservationIgnored private var monitor: Any?
@@ -37,7 +42,9 @@ final class DetailFocus {
         guard !isOn else {
             // Pressed again while it slid back: it turns round where it is.
             guard isLeaving else { return }
+            stage?.fadeContent()
             isLeaving = false
+            widthLeaving = nil
             DetailWidth.shared.releaseWindow()
             stage?.slideIn()
             changeWindow()
@@ -46,22 +53,37 @@ final class DetailFocus {
         watchKeys()
         DetailWidth.shared.keepWidth()
         isOn = true
-        changeWindow()
     }
 
     func leave() {
         guard isOn, !isLeaving else { return }
         isLeaving = true
         DetailWidth.shared.restoreWidthWhenShown()
-        changeWindow()
-        guard let stage else { return left() }
+        guard let stage else {
+            hasWindow = false
+            return left()
+        }
         stage.slideOut { [self] in left() }
+        // Its layout first, by itself, and the rest once that is seen: together they were seen
+        // only with the slide all but over.
+        FrameWait.start(in: stage.window) { [self] in
+            takePaneShape()
+            changeWindow()
+        }
+    }
+
+    private func takePaneShape() {
+        let width = DetailWidth.shared.widthUnderFocus
+        guard isLeaving, width > 0 else { return }
+        stage?.fadeContent()
+        widthLeaving = width
     }
 
     /// The focus's layout gives way to the pane's, under it by now, in a fade.
     private func left() {
         stage?.fadeWindow()
         isLeaving = false
+        widthLeaving = nil
         isOn = false
         WebDocumentContainer.claimAll(leaving: stage)
         stage = nil
@@ -69,8 +91,8 @@ final class DetailFocus {
 
     /// Once the slide's first frame is on its way. At once, not with the inspector's own slide:
     /// that would end by putting the divider elsewhere (`DetailWidth`).
-    private func changeWindow() {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [self] in
+    func changeWindow() {
+        FrameWait.start(in: stage?.window) { [self] in
             var transaction = Transaction()
             transaction.disablesAnimations = true
             stage?.fadeToolbar()
@@ -97,6 +119,31 @@ final class DetailFocus {
         case is NSText, is DocumentWebView, is ItemNSTableView: return false
         default: return list.keyHandler?(event) == true
         }
+    }
+}
+
+/// Runs something once what was changed before it is on screen: on the second frame from now, as
+/// the first is what shows it. By the display, not a time: a layout that took longer than the time
+/// was shown together with what was to come after it.
+@MainActor
+private final class FrameWait: NSObject {
+    private let action: () -> Void
+    private var frames = 0
+
+    private init(_ action: @escaping () -> Void) { self.action = action }
+
+    /// On the display a window is on, or at once without one.
+    static func start(in window: NSWindow?, then action: @escaping () -> Void) {
+        guard let view = window?.contentView else { return action() }
+        // The link keeps its target.
+        view.displayLink(target: FrameWait(action), selector: #selector(frame(_:))).add(to: .main, forMode: .common)
+    }
+
+    @objc private func frame(_ link: CADisplayLink) {
+        frames += 1
+        guard frames == 2 else { return }
+        link.invalidate()
+        action()
     }
 }
 

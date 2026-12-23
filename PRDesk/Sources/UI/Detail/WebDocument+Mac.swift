@@ -148,6 +148,7 @@ struct WebDocumentView: NSViewRepresentable {
     }
 
     func updateNSView(_ container: WebDocumentContainer, context _: Context) {
+        container.readingWidth = readingWidth
         if document.webView.window == nil { container.claim() }
         document.render(key: key, payload: payload)
     }
@@ -165,7 +166,9 @@ struct WebDocumentView: NSViewRepresentable {
 /// The web view with the find bar above it when shown.
 final class WebDocumentContainer: NSView, @MainActor NSTextFinderBarContainer {
     private let document: WebDocument
-    private let readingWidth: CGFloat?
+    var readingWidth: CGFloat? {
+        didSet { if readingWidth != oldValue, webView?.superview === self { sendReadingWidth() } }
+    }
     private weak var webView: NSView?
 
     init(document: WebDocument, readingWidth: CGFloat?) {
@@ -193,15 +196,21 @@ final class WebDocumentContainer: NSView, @MainActor NSTextFinderBarContainer {
     /// Going out of the focus, the pane's is made while the focus still slides, showing the page:
     /// it waits for that (`claimAll`).
     func claim() {
-        guard window != nil, !DetailFocus.shared.isLeaving else { return }
+        guard window != nil, !DetailFocus.shared.isLeaving || isInStage else { return }
         let webView = document.webView
         guard webView.superview !== self else { return }
         addSubview(webView)
         self.webView = webView
-        document.setting("width", "PRDesk.setReadingWidth(\(readingWidth.map { "\(Int($0))" } ?? "null"))")
+        sendReadingWidth()
         document.textFinder.findBarContainer = self
         arrange()
         takeKeyboard()
+    }
+
+    private var isInStage: Bool { DetailFocus.shared.stage.map(isDescendant(of:)) ?? false }
+
+    private func sendReadingWidth() {
+        document.setting("width", "PRDesk.setReadingWidth(\(readingWidth.map { "\(Int($0))" } ?? "null"))")
     }
 
     override func viewDidMoveToWindow() {

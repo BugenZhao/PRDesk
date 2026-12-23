@@ -99,7 +99,8 @@ final class DetailWidth {
     /// How much of the window's width the focus came from, and goes back to; none without a pane.
     var widthUnderFocus: CGFloat {
         guard UserDefaults.standard.object(forKey: "showsDetail") as? Bool ?? true else { return 0 }
-        return keptWidth ?? 0
+        // As it will be given: the window may have got narrower meanwhile.
+        return keptWidth?.clamped(to: range) ?? 0
     }
 
     /// Hides the list and the pane while the focus is all over them, by AppKit: only out of sight,
