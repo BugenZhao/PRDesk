@@ -3,6 +3,7 @@ import SwiftUI
 
 /// The timeline: comment and review cards plus compact event lines, in one web page
 /// (`TimelineDocument`) under a native bar of options, over the composer, with its outline beside.
+/// In the focus the composer is beside it too, on the other side, where the window has the room.
 struct ConversationView: View {
     @Environment(AppModel.self) private var model
     let item: Item
@@ -24,10 +25,18 @@ struct ConversationView: View {
     private var hasRoomForOutline: Bool { width >= CommitsState.widthForTree }
     private var isOutlineBeside: Bool { showsOutline && hasRoomForOutline }
 
+    /// The composer has a column of its own: in the focus, as long as what is read keeps its width.
+    private var isComposerBeside: Bool {
+        guard let readingWidth else { return false }
+        return width - Self.composerWidth - (showsOutline ? CommitsState.treeWidth : 0) >= readingWidth + 2 * Self.margin
+    }
+    /// What the composer leaves the page, the outline and their bar.
+    private var pageWidth: CGFloat { isComposerBeside ? width - Self.composerWidth - 1 : width }
+
     /// What the outline takes of the page's width: nothing where the margin beside what is read is
     /// as wide, and the page then stays where it is with the outline or without.
     private var outlineInset: CGFloat {
-        let margin = readingWidth.map { (width - $0) / 2 } ?? 0
+        let margin = readingWidth.map { (pageWidth - $0) / 2 } ?? 0
         return isOutlineBeside && margin < CommitsState.treeWidth ? CommitsState.treeWidth : 0
     }
 
@@ -39,36 +48,44 @@ struct ConversationView: View {
             item: item, detail: detail, previousSeenAt: previousSeenAt, showAutomated: showAutomated,
             linked: opened?.link.place, people: model
         )
-        VStack(spacing: 0) {
-            toolbar(cardCount: document.cardCount)
-                .padding(.horizontal, 10)
-                .frame(maxWidth: readingWidth ?? .infinity)
-                .frame(maxWidth: .infinity)
-                .padding(.leading, max(outlineInset, 26))
-                .padding(.trailing, readingWidth == nil ? 0 : 26)
-                .overlay(alignment: .leading) { outlineButton.padding(.leading, 10) }
-                .padding(.vertical, 5)
-            Divider()
+        HStack(spacing: 0) {
             VStack(spacing: 0) {
-                // In the page rather than around it: it scrolls from the margins too, and its scroll
-                // bar is at the pane's edge.
-                WebDocumentView(document: page, key: item.id, payload: document.payload, readingWidth: readingWidth)
-                Divider().padding(.leading, isOutlineBeside ? CommitsState.treeWidth - outlineInset : 0)
-                ComposerView(item: item, detail: detail)
+                toolbar(cardCount: document.cardCount)
+                    .padding(.horizontal, 10)
                     .frame(maxWidth: readingWidth ?? .infinity)
                     .frame(maxWidth: .infinity)
-            }
-            .padding(.leading, outlineInset)
-            .overlay(alignment: .leading) {
-                if isOutlineBeside {
-                    HStack(spacing: 0) {
-                        Group {
-                            if holdsOutline { Color.clear } else { OutlineView(state: state).id(item.id) }
-                        }
-                        .frame(width: CommitsState.treeWidth)
-                        Divider()
+                    .padding(.leading, max(outlineInset, 26))
+                    .padding(.trailing, readingWidth == nil ? 0 : 26)
+                    .overlay(alignment: .leading) { outlineButton.padding(.leading, 10) }
+                    .padding(.vertical, 5)
+                Divider()
+                VStack(spacing: 0) {
+                    // In the page rather than around it: it scrolls from the margins too, and its scroll
+                    // bar is at the pane's edge.
+                    WebDocumentView(document: page, key: item.id, payload: document.payload, readingWidth: readingWidth)
+                    if !isComposerBeside {
+                        Divider().padding(.leading, isOutlineBeside ? CommitsState.treeWidth - outlineInset : 0)
+                        ComposerView(item: item, detail: detail)
+                            .frame(maxWidth: readingWidth ?? .infinity)
+                            .frame(maxWidth: .infinity)
                     }
                 }
+                .padding(.leading, outlineInset)
+                .overlay(alignment: .leading) {
+                    if isOutlineBeside {
+                        HStack(spacing: 0) {
+                            Group {
+                                if holdsOutline { Color.clear } else { OutlineView(state: state).id(item.id) }
+                            }
+                            .frame(width: CommitsState.treeWidth)
+                            Divider()
+                        }
+                    }
+                }
+            }
+            if isComposerBeside {
+                Divider()
+                ComposerView(item: item, detail: detail, isColumn: true).frame(width: Self.composerWidth)
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }

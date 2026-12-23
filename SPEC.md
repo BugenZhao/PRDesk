@@ -695,8 +695,13 @@ the iPad to read rather than work out again (§9, Badges).
   - The header is two lines: the title, then the people, state and CI with the stack (`2 / 3`) and
     the labels folded into popovers where they don't fit, and the actions at the end. (Beside the
     list it is whole: that is where triage is done, which reads it)
-  - A conversation and its composer are 820 pt wide, in the middle, the outline in the margin
-    before them (only in a window with less margin than it takes do they move aside)
+  - A conversation is 820 pt wide, in the middle, the outline in the margin before it (only in a
+    window with less margin than it takes does it move aside). The composer is a column of 300 pt
+    at the trailing edge, from the top, growing with the text: what is read stays in sight while
+    writing. Its buttons are the preview (an eye) and Comment, whose menu has Approve, Request
+    changes and Close; with nothing written yet all of the button is that menu. In a window too
+    narrow for the 820 pt between the two (about 1440 pt with the outline, 1170 without), it is
+    under the conversation, as wide, with all its buttons in a row
   - Commits has its list of commits in a popover from the range's name, leaving the height to the
     diff
 - **Actions**: Status (Triage / Desk / Tray / Shelf / Attic), Priority (High / Medium / Low /

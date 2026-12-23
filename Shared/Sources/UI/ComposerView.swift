@@ -6,6 +6,8 @@ struct ComposerView: View {
     @Environment(AppModel.self) private var model
     let item: Item
     let detail: ItemDetail
+    /// In a column beside the conversation, narrow and as tall as the window, rather than under it.
+    var isColumn = false
     /// Folds the composer away, where it can be (the iPad's card); the text stays as the draft.
     var onDismiss: (() -> Void)?
 
@@ -40,10 +42,14 @@ struct ComposerView: View {
         private static let textInsets = EdgeInsets(top: 8, leading: 5, bottom: 8, trailing: 5)
     #endif
 
-    /// Grows with the text as it wraps, from three lines to about twelve, then scrolls.
+    /// Grows with the text as it wraps, from three lines to about twelve, then scrolls; in a column
+    /// from about eight to what the column has.
     private var editorHeight: CGFloat {
-        min(210, max(54, textHeight + Self.textInsets.top + Self.textInsets.bottom + 8))
+        let height = textHeight + Self.textInsets.top + Self.textInsets.bottom + 8
+        return isColumn ? max(140, height) : min(210, max(54, height))
     }
+    /// In a column the least is little, or a long text would hold the window at its height.
+    private var leastHeight: CGFloat { isColumn ? 54 : editorHeight }
     private var isAuthor: Bool { sameLogin(item.author, model.viewer) }
 
     /// The buttons' labels, of one height whatever they hold, so a row of them is one size: the
@@ -82,7 +88,7 @@ struct ComposerView: View {
                         ProgressView().frame(maxWidth: .infinity)
                     }
                 }
-                .frame(height: 110)
+                .frame(minHeight: isColumn ? 54 : 110, maxHeight: isColumn ? max(editorHeight, 240) : 110)
                 .editorGround(focused: false)
             } else {
                 TextEditor(text: $text)
@@ -93,7 +99,7 @@ struct ComposerView: View {
                     // never feed into the window's minimum size. The text is measured by a hidden
                     // copy behind it, which takes no part in the layout.
                     .background(alignment: .topLeading) { textMeasure }
-                    .frame(height: editorHeight)
+                    .frame(minHeight: leastHeight, maxHeight: editorHeight)
                     .padding(4)
                     .overlay(alignment: .topLeading) {
                         if text.isEmpty {
@@ -108,81 +114,25 @@ struct ComposerView: View {
             }
 
             HStack(spacing: 8) {
-                #if os(iOS)
-                    if let onDismiss {
-                        Button(action: onDismiss) { Self.icon("chevron.down") }
-                            .buttonBorderShape(.circle)
-                            .accessibilityLabel("Hide Composer")
-                    }
-                    // A glass button like its neighbors; the symbol says whether it is on.
-                    Button { isPreviewing.toggle() } label: { Self.icon(isPreviewing ? "eye.fill" : "eye") }
-                        .buttonBorderShape(.circle)
-                        .accessibilityLabel("Preview")
-                        .disabled(trimmed.isEmpty)
-                #else
-                    Toggle("Preview", systemImage: "eye", isOn: $isPreviewing)
-                        .toggleStyle(.button)
-                        .labelStyle(.titleOnly)
-                        .disabled(trimmed.isEmpty)
-                #endif
-                draftedCommentButton
-                if let error {
-                    Text(error)
-                        .foregroundStyle(.red)
-                        .lineLimit(2)
-                        .help(error)
+                options
+                if !isColumn { failure }
+                Spacer(minLength: 0)
+                spinner
+                if isColumn {
+                    submissionMenu
+                } else {
+                    refusals
+                    submissions
                 }
-                Spacer()
-                if isBusy {
-                    ProgressView().controlSize(.small)
-                }
-                #if os(iOS)
-                    // Too narrow for every button: the rarer actions go in a menu.
-                    if item.isOpen {
-                        Menu {
-                            if item.kind == .pullRequest, !isAuthor {
-                                Button("Request changes") { send(.requestChanges) }
-                                    .disabled(trimmed.isEmpty || isBusy)
-                            }
-                            closeButton
-                        } label: {
-                            Self.icon("ellipsis")
-                        }
-                        .buttonBorderShape(.circle)
-                        .accessibilityLabel("More")
-                        .disabled(isBusy)
-                    }
-                #else
-                    if item.isOpen {
-                        closeButton
-                    }
-                    if item.kind == .pullRequest, item.isOpen, !isAuthor {
-                        Button("Request changes") { send(.requestChanges) }
-                            .disabled(trimmed.isEmpty || isBusy)
-                            .help("Submit a review requesting changes; needs a comment")
-                    }
-                #endif
-                if item.kind == .pullRequest, item.isOpen, !isAuthor {
-                    Button { send(.approve) } label: { Self.title("Approve") }
-                        .disabled(isBusy)
-                        .help("Submit an approving review, with the text as its comment")
-                }
-                Button { send(.comment) } label: { Self.title("Comment") }
-                    .keyboardShortcut(.return, modifiers: .command)
-                    #if os(iOS)
-                        .buttonStyle(.glassProminent)
-                    #else
-                        .buttonStyle(.borderedProminent)
-                    #endif
-                    .disabled(trimmed.isEmpty || isBusy)
             }
             #if os(iOS)
                 // The system's own glass buttons, with the labels it gives them, on the
                 // composer's card.
                 .buttonStyle(.glass)
             #else
-                .controlSize(.small)
+                .controlSize(isColumn ? .regular : .small)
             #endif
+            if isColumn { failure }
         }
         #if os(iOS)
             .padding(.horizontal, 10)
@@ -191,6 +141,8 @@ struct ComposerView: View {
         #else
             .padding(8)
         #endif
+        // From the column's top, where what is read begins, down as the text grows.
+        .frame(maxHeight: isColumn ? .infinity : nil, alignment: .top)
         // Load the draft only when the item really changes: reassigning `text` while typing
         // would reset the cursor.
         .task(id: item.id) {
@@ -217,6 +169,120 @@ struct ComposerView: View {
         } message: { pending in
             Text(closeMessage(pending.reason))
         }
+    }
+
+    /// What is done with the text before it is sent.
+    @ViewBuilder private var options: some View {
+        #if os(iOS)
+            if let onDismiss {
+                Button(action: onDismiss) { Self.icon("chevron.down") }
+                    .buttonBorderShape(.circle)
+                    .accessibilityLabel("Hide Composer")
+            }
+            // A glass button like its neighbors; the symbol says whether it is on.
+            Button { isPreviewing.toggle() } label: { Self.icon(isPreviewing ? "eye.fill" : "eye") }
+                .buttonBorderShape(.circle)
+                .accessibilityLabel("Preview")
+                .disabled(trimmed.isEmpty)
+        #else
+            let preview = Toggle("Preview", systemImage: "eye", isOn: $isPreviewing)
+                .toggleStyle(.button)
+                .disabled(trimmed.isEmpty)
+            if isColumn { preview.labelStyle(.iconOnly).help("Preview") } else { preview.labelStyle(.titleOnly) }
+        #endif
+        draftedCommentButton
+    }
+
+    @ViewBuilder private var failure: some View {
+        if let error {
+            Text(error)
+                .foregroundStyle(.red)
+                .lineLimit(2)
+                .help(error)
+        }
+    }
+
+    @ViewBuilder private var spinner: some View {
+        if isBusy { ProgressView().controlSize(.small) }
+    }
+
+    /// Closing, and requesting changes: in a menu on iOS, where not every button fits.
+    @ViewBuilder private var refusals: some View {
+        if item.isOpen {
+            #if os(iOS)
+                Menu { refusalButtons } label: { Self.icon("ellipsis") }
+                    .buttonBorderShape(.circle)
+                    .accessibilityLabel("More")
+                    .disabled(isBusy)
+            #else
+                closeButton
+                if canReview { requestChangesButton }
+            #endif
+        }
+    }
+
+    @ViewBuilder private var refusalButtons: some View {
+        if canReview { requestChangesButton }
+        closeButton
+    }
+
+    private var requestChangesButton: some View {
+        Button("Request changes") { send(.requestChanges) }
+            .disabled(trimmed.isEmpty || isBusy)
+            .help("Submit a review requesting changes; needs a comment")
+    }
+
+    private var approveButton: some View {
+        Button { send(.approve) } label: { Self.title("Approve") }
+            .disabled(isBusy)
+            .help("Submit an approving review, with the text as its comment")
+    }
+
+    private var canReview: Bool { item.kind == .pullRequest && item.isOpen && !isAuthor }
+
+    /// Everything in one button, for a column: a click comments, its menu has the rest. With nothing
+    /// written there is nothing to click for, and all of it is the menu's.
+    @ViewBuilder private var submissionMenu: some View {
+        let isEmpty = trimmed.isEmpty
+        Group {
+            if isEmpty {
+                Menu("Comment") { otherSubmissions }
+            } else {
+                Menu("Comment") { otherSubmissions } primaryAction: { send(.comment) }
+                    .background {
+                        // A menu's own action takes no key.
+                        Button("Comment") { send(.comment) }
+                            .keyboardShortcut(.return, modifiers: .command)
+                            .hidden()
+                    }
+            }
+        }
+        .menuStyle(.button)
+        .buttonStyle(.borderedProminent)
+        .fixedSize()
+        .disabled(isBusy || isEmpty && !item.isOpen)
+        .help(isEmpty ? "Approve or close" : "Comment (⌘↩); its menu has the reviews and closing")
+    }
+
+    @ViewBuilder private var otherSubmissions: some View {
+        if canReview {
+            approveButton
+            requestChangesButton
+            Divider()
+        }
+        if item.isOpen { closeButton }
+    }
+
+    @ViewBuilder private var submissions: some View {
+        if canReview { approveButton }
+        Button { send(.comment) } label: { Self.title("Comment") }
+            .keyboardShortcut(.return, modifiers: .command)
+            #if os(iOS)
+                .buttonStyle(.glassProminent)
+            #else
+                .buttonStyle(.borderedProminent)
+            #endif
+            .disabled(trimmed.isEmpty || isBusy)
     }
 
     /// The text as the editor wraps it; a trailing newline still takes a line, as in the editor.
