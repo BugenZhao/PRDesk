@@ -50,6 +50,30 @@ final class FocusStageView: NSView {
     @available(*, unavailable)
     required init?(coder _: NSCoder) { fatalError() }
 
+    /// The title bar is clear here for the header's ground to show, and lets clicks through where
+    /// it has no control. They are taken for it: a drag moves the window by itself, a double-click
+    /// is for this to act on. (Handed back to the title bar, they came here again, for good.)
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard let hit = super.hitTest(point) else { return nil }
+        return isTitleBar(superview?.convert(point, to: nil) ?? point) ? self : hit
+    }
+
+    private func isTitleBar(_ point: NSPoint) -> Bool {
+        window.map { point.y > $0.contentLayoutRect.maxY } ?? false
+    }
+
+    override var mouseDownCanMoveWindow: Bool { true }
+
+    override func mouseUp(with event: NSEvent) {
+        guard event.clickCount == 2, isTitleBar(event.locationInWindow) else { return super.mouseUp(with: event) }
+        // What System Settings has a title bar's double-click do; unset, or to fill, it zooms.
+        switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
+        case "None": break
+        case "Minimize": window?.performMiniaturize(nil)
+        default: window?.performZoom(nil)
+        }
+    }
+
     private var isIn = false
     /// Counts the slides: one that another took over from doesn't get to say it is done.
     private var slides = 0
