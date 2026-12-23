@@ -64,6 +64,7 @@ struct DetailView: View {
             } actions: {
                 Button("Retry") { model.loadDetail(force: true) }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             DelayedProgressView()
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

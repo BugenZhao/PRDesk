@@ -226,8 +226,12 @@ struct DetailPane: View {
             } actions: {
                 Button("Retry") { model.loadDetail(force: true) }
             }
+            // In the middle of what the header, an overlay, leaves of the pane.
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .safeAreaPadding(.top, headerHeight)
         } else {
             DelayedProgressView()
+                .safeAreaPadding(.top, headerHeight)
         }
     }
 

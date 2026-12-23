@@ -46,6 +46,7 @@ struct CommitsView: View {
                     .task { model.loadDetail(force: true) }
             } else if history.commits.isEmpty {
                 ContentUnavailableView("No Commits", systemImage: "point.3.connected.trianglepath.dotted")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Group {
                     if let merge {
@@ -54,6 +55,9 @@ struct CommitsView: View {
                         diff(range)
                     }
                 }
+                // A note in the diff's place asks for its own height alone, and the bar and the
+                // header would be centered in the window with it.
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .pageBar {
                     // The bar on top, so the chevron stays where it was when the list opens.
                     toolbar(history, range: range)
