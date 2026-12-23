@@ -111,6 +111,7 @@ struct ComposerView: View {
                         }
                     }
                     .editorGround(focused: focused)
+                    .completesMentions(of: Mentions.people(item: item, detail: detail, viewer: model.viewer))
             }
 
             HStack(spacing: 8) {

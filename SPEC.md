@@ -870,6 +870,13 @@ the iPad to read rather than work out again (§9, Badges).
   selected, restoring each one's scroll position and expansion state on return. Deselecting
   (on a phone, going back to the list) is no step of its own and keeps what is forward; opening
   another item drops it
+- **Mentions**: an `@` in the comment box shows a name in gray after the caret, as the system's own
+  predictions do, with no list to choose from: the author's, and with letters typed the first
+  that begins with them. Those offered are who is involved: the author, then who spoke (the latest
+  first), the reviewers, the assignees and those asked for a review, without bots, teams and me.
+  Space or `⇥` takes it (on iOS a tap on it too), `↓` `↑` go to the next who fits, `esc` puts it
+  away, typing on ignores it, and `⌘Z` takes back the name alone. Only at a line's end, and not
+  while an input method composes
 - **Writes**: a Markdown comment box at the bottom (with preview, `⌘↩` sends); open items can be
   closed: PRs directly, issues as completed / not planned. With text in the box, it's posted as a
   comment first and then closed (Close with comment). Closing asks for confirmation and has no
