@@ -167,8 +167,16 @@ const PRDesk = (() => {
     document.documentElement.style.setProperty("--bars", `${topInset / zoom}px`);
   }
 
+  /** Where what is read begins for `element`: below the bars, and for something in a card below
+      the card's head too, which is held at the page's top over it. */
+  function readingTop(element) {
+    const head = element.closest(".card")?.querySelector(".head");
+    return topInset + (head && !element.contains(head) ? head.getBoundingClientRect().height : 0);
+  }
+
   function scrollToElement(element) {
-    const top = element.getBoundingClientRect().top + scrollY - 10 - topInset;
+    const gap = element.closest(".card, .file") === element ? 10 : 4;
+    const top = element.getBoundingClientRect().top + scrollY - gap - readingTop(element);
     scrollTo(0, Math.max(0, top));
   }
 
@@ -401,10 +409,14 @@ const PRDesk = (() => {
       if (entry) return entry;
     }
     goneToEntry = null;
-    // The last whose top is at the page's top or above it; from the end, where the newest are.
+    // The last whose top is where reading begins or above it (as `scrollToElement` leaves it);
+    // from the end, where the newest are. Nearer for what is in a card: a card gone to has its
+    // first heading or thread right below its head, and is itself the one.
     for (let index = outline.length - 1; index > 0; index--) {
       const element = elementOf(outline[index]);
-      if (element && element.getBoundingClientRect().top <= topInset + 12) return outline[index];
+      if (!element) continue;
+      const slack = element === timeline.blocks.get(outline[index].block) ? 12 : 7;
+      if (element.getBoundingClientRect().top <= readingTop(element) + slack) return outline[index];
     }
     // At the top the section and what it begins with are at one place: the latter.
     return outline.find((entry) => !entry.isSection) ?? null;
@@ -452,7 +464,7 @@ const PRDesk = (() => {
     const index = shown.indexOf(current);
     if (index < 0) return;
     const element = elementOf(current);
-    const isAtStart = current.id === goneToEntry || !element || element.getBoundingClientRect().top >= topInset - 1;
+    const isAtStart = current.id === goneToEntry || !element || element.getBoundingClientRect().top >= readingTop(element) - 1;
     const next = offset > 0 || isAtStart ? shown[index + offset] : current;
     if (next) goToEntry(next);
   }
