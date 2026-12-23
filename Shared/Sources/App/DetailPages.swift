@@ -12,6 +12,7 @@ final class DetailPages {
     /// The link to a comment the conversation has scrolled to: not again as the detail moves.
     private var revealedComment: ItemLink?
     private var latestReview: CommitsState?
+    private var latestConversation: ConversationState?
 
     /// Scrolls the conversation of `item` to the comment a link pointed to, once per link.
     func reveal(_ link: ItemLink?, in item: Item) {
@@ -30,6 +31,51 @@ final class DetailPages {
         latestReview = review
         return review
     }
+
+    /// The outline of an item's conversation, kept as `review(of:)` is.
+    func conversation(of item: Item) -> ConversationState {
+        if let latestConversation, latestConversation.itemID == item.id { return latestConversation }
+        let conversation = ConversationState(itemID: item.id, page: timeline)
+        latestConversation = conversation
+        return conversation
+    }
+}
+
+/// The conversation's outline for one item: the tree, and where the page is in it.
+@MainActor
+@Observable
+final class ConversationState {
+    let itemID: Item.ID
+    let page: WebDocument
+
+    var outline = ConversationOutline()
+    /// The entry being read: the one at the top of the page, which says so.
+    private(set) var currentEntry: String?
+    var filter = ConversationOutline.Filter.all
+    var folded: Set<String> = []
+    /// The outline is out in a popover or a sheet, where there is no room for it beside the page.
+    var showsOutline = false
+
+    init(itemID: Item.ID, page: WebDocument) {
+        self.itemID = itemID
+        self.page = page
+        page.entryReached = { [weak self] key, id in
+            guard let self, key == self.itemID, currentEntry != id else { return }
+            currentEntry = id
+        }
+        // The page may be at this item already, and says where it is only when that changes.
+        page.run("PRDesk.reportCurrentEntry(true)")
+    }
+
+    /// Goes to a node and opens the card it is in.
+    func open(_ id: String) {
+        guard let literal = WebDocument.jsonLiteral(id) else { return }
+        page.run("PRDesk.openEntry(\(literal))")
+    }
+
+    /// Goes to the next comment or thread in sight, or (-1) to the start of the one being read or
+    /// the one before it.
+    func step(_ offset: Int) { page.run("PRDesk.stepEntry(\(offset))") }
 }
 
 /// The Commits tab's state for one PR.

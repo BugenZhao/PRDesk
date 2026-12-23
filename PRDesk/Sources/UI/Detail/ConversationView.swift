@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The timeline: comment and review cards plus compact event lines, in one web page
-/// (`TimelineDocument`) under a native bar of options.
+/// (`TimelineDocument`) under a native bar of options, over the composer, with its outline beside.
 struct ConversationView: View {
     @Environment(AppModel.self) private var model
     let item: Item
@@ -12,10 +12,24 @@ struct ConversationView: View {
     let pages: DetailPages
     /// How wide the conversation is read, in the middle of a wider pane; nil for all of it.
     var readingWidth: CGFloat?
+    /// The outline's place is kept, and the outline, which takes the longest to make, comes later.
+    var holdsOutline = false
 
     private var page: WebDocument { pages.timeline }
+    private var state: ConversationState { pages.conversation(of: item) }
 
     @AppStorage("showAutomated") private var showAutomated = false
+    @AppStorage("showsOutline") private var showsOutline = true
+    @State private var width: CGFloat = 0
+    private var hasRoomForOutline: Bool { width >= CommitsState.widthForTree }
+    private var isOutlineBeside: Bool { showsOutline && hasRoomForOutline }
+
+    /// What the outline takes of the page's width: nothing where the margin beside what is read is
+    /// as wide, and the page then stays where it is with the outline or without.
+    private var outlineInset: CGFloat {
+        let margin = readingWidth.map { (width - $0) / 2 } ?? 0
+        return isOutlineBeside && margin < CommitsState.treeWidth ? CommitsState.treeWidth : 0
+    }
 
     var body: some View {
         let document = TimelineDocument(
@@ -24,14 +38,37 @@ struct ConversationView: View {
         VStack(spacing: 0) {
             toolbar(cardCount: document.cardCount)
                 .padding(.horizontal, 10)
-                .padding(.vertical, 5)
                 .frame(maxWidth: readingWidth ?? .infinity)
                 .frame(maxWidth: .infinity)
+                .padding(.leading, max(outlineInset, 26))
+                .padding(.trailing, readingWidth == nil ? 0 : 26)
+                .overlay(alignment: .leading) { outlineButton.padding(.leading, 10) }
+                .padding(.vertical, 5)
             Divider()
-            // In the page rather than around it: it scrolls from the margins too, and its scroll bar
-            // is at the pane's edge.
-            WebDocumentView(document: page, key: item.id, payload: document.payload, readingWidth: readingWidth)
+            VStack(spacing: 0) {
+                // In the page rather than around it: it scrolls from the margins too, and its scroll
+                // bar is at the pane's edge.
+                WebDocumentView(document: page, key: item.id, payload: document.payload, readingWidth: readingWidth)
+                Divider().padding(.leading, isOutlineBeside ? CommitsState.treeWidth - outlineInset : 0)
+                ComposerView(item: item, detail: detail)
+                    .frame(maxWidth: readingWidth ?? .infinity)
+                    .frame(maxWidth: .infinity)
+            }
+            .padding(.leading, outlineInset)
+            .overlay(alignment: .leading) {
+                if isOutlineBeside {
+                    HStack(spacing: 0) {
+                        Group {
+                            if holdsOutline { Color.clear } else { OutlineView(state: state).id(item.id) }
+                        }
+                        .frame(width: CommitsState.treeWidth)
+                        Divider()
+                    }
+                }
+            }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onChange(of: document.outline, initial: true) { _, outline in state.outline = outline }
         .onAppear {
             page.loginMenu = { [model] login in Self.loginMenu(login, model: model) }
             page.reactionMenu = { [model] subject in Self.reactionMenu(subject, model: model) }
@@ -39,6 +76,27 @@ struct ConversationView: View {
         }
         // A link that pointed to a comment of this item (e.g. Yab's tab in front) scrolls to it.
         .onChange(of: model.linkedComment, initial: true) { _, link in pages.reveal(link, in: item) }
+    }
+
+    /// The outline, beside the page where there is room, else in a popover; as the file tree's.
+    private var outlineButton: some View {
+        @Bindable var state = state
+        return Button {
+            if hasRoomForOutline { showsOutline.toggle() } else { state.showsOutline.toggle() }
+        } label: {
+            Image(systemName: "sidebar.left")
+                .foregroundStyle(isOutlineBeside ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondaryText))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .font(.caption)
+        .controlSize(.small)
+        .help(isOutlineBeside ? "Hide the outline" : "Show the outline")
+        .accessibilityLabel("Outline")
+        .popover(isPresented: $state.showsOutline, arrowEdge: .bottom) {
+            OutlineView(state: state) { state.showsOutline = false }
+                .frame(width: 340, height: 440)
+        }
     }
 
     private func toolbar(cardCount: Int) -> some View {

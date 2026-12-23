@@ -343,18 +343,21 @@ const PRDesk = (() => {
     const ids = new Set(data.blocks.map((block) => block.id));
     for (const id of [...timeline.blocks.keys()]) if (!ids.has(id)) timeline.blocks.delete(id);
     arrange(root, elements);
+    if (reset) goneToEntry = null;
+    outline = data.outline || [];
 
     const firstNew = data.firstNew && timeline.blocks.get(data.firstNew);
     if (reset) {
       timeline.awaitingNew = !firstNew && !prior;
       // New entries first; otherwise back where the item was left, but for a link to it.
-      if (firstNew) scrollToElement(firstNew); else scrollTo(0, prior && !data.fromTop ? prior.scroll : 0);
+      if (firstNew) goToBlock(firstNew); else scrollTo(0, prior && !data.fromTop ? prior.scroll : 0);
     } else if (firstNew && timeline.awaitingNew && !userScrolled) {
       timeline.awaitingNew = false;
-      scrollToElement(firstNew);
+      goToBlock(firstNew);
     } else if (stickToBottom) {
       scrollTo(0, document.documentElement.scrollHeight);
     }
+    reportCurrentEntry(reset);
   }
 
   function toggleCard(element) {
@@ -362,12 +365,96 @@ const PRDesk = (() => {
     applyExpansion(element);
     // Collapsing a card read from its middle would leave the view far below it.
     if (element.classList.contains("collapsed") && element.getBoundingClientRect().top < topInset) scrollToElement(element);
+    reportCurrentEntry();
   }
 
   function setAllCards(open) {
     timeline.expanded.clear();
     timeline.all = open;
     for (const element of timeline.blocks.values()) if (element.dataset.type === "card") applyExpansion(element);
+    reportCurrentEntry();
+  }
+
+  // MARK: The conversation's outline
+
+  /** What the tree beside the page lists, in the page's order (`ConversationOutline.Anchor`). */
+  let outline = [];
+  /** The entry gone to, the current one until the viewer scrolls: as `gotoFile`. */
+  let goneToEntry = null;
+  let goneToEntryY = 0;
+  let reportedEntry;
+
+  /** Where an entry is; null while the card it is in is collapsed, or a section around it. */
+  function elementOf(entry) {
+    const block = timeline.blocks.get(entry.block);
+    if (!block || (entry.comment == null && entry.heading == null)) return block ?? null;
+    if (block.classList.contains("collapsed")) return null;
+    const element = entry.comment != null
+      ? block.querySelector(`.rc[data-id="${CSS.escape(entry.comment)}"]`)
+      : block.querySelectorAll(".body > .md :is(h1, h2, h3, h4, h5, h6)")[entry.heading];
+    return element?.getClientRects().length ? element : null;
+  }
+
+  function currentEntry() {
+    if (goneToEntry && Math.abs(scrollY - goneToEntryY) < 2) {
+      const entry = outline.find((entry) => entry.id === goneToEntry);
+      if (entry) return entry;
+    }
+    goneToEntry = null;
+    // The last whose top is at the page's top or above it; from the end, where the newest are.
+    for (let index = outline.length - 1; index > 0; index--) {
+      const element = elementOf(outline[index]);
+      if (element && element.getBoundingClientRect().top <= topInset + 12) return outline[index];
+    }
+    // At the top the section and what it begins with are at one place: the latter.
+    return outline.find((entry) => !entry.isSection) ?? null;
+  }
+
+  function reportCurrentEntry(always) {
+    const id = currentEntry()?.id ?? null;
+    if (id === reportedEntry && !always) return;
+    reportedEntry = id;
+    post({ type: "currentEntry", key: timeline.key, id });
+  }
+
+  function goToEntry(entry) {
+    const element = elementOf(entry) ?? timeline.blocks.get(entry.block);
+    if (!element) return;
+    scrollToElement(element);
+    goneToEntry = entry.id;
+    goneToEntryY = scrollY;
+    reportCurrentEntry();
+  }
+
+  /** Goes to a block, and to its entry if the outline has it. */
+  function goToBlock(element) {
+    const entry = outline.find((entry) => entry.block === element.dataset.id && !entry.isSection);
+    if (entry) goToEntry(entry); else scrollToElement(element);
+  }
+
+  /** An entry asked for by name: gone to, its card open. */
+  function openEntry(id) {
+    const entry = outline.find((entry) => entry.id === id);
+    const block = entry && timeline.blocks.get(entry.block);
+    if (!block) return;
+    if (block.dataset.type === "card" && !isExpanded(block)) {
+      timeline.expanded.set(block.dataset.id, true);
+      applyExpansion(block);
+    }
+    goToEntry(entry);
+  }
+
+  /** The next comment or thread in sight, past the description's headings, or (-1) the start of
+      the entry being read, then the one before it. */
+  function stepEntry(offset) {
+    const current = currentEntry();
+    const shown = outline.filter((entry) => entry === current || (!entry.isSection && entry.heading == null && elementOf(entry)));
+    const index = shown.indexOf(current);
+    if (index < 0) return;
+    const element = elementOf(current);
+    const isAtStart = current.id === goneToEntry || !element || element.getBoundingClientRect().top >= topInset - 1;
+    const next = offset > 0 || isAtStart ? shown[index + offset] : current;
+    if (next) goToEntry(next);
   }
 
   // MARK: Files
@@ -1136,12 +1223,13 @@ const PRDesk = (() => {
     post({ type: "currentFile", key: files.key, path });
   }
 
-  if (document.documentElement.dataset.page === "files") {
+  {
+    const report = document.documentElement.dataset.page === "files" ? reportCurrentFile : () => reportCurrentEntry();
     let isWaiting = false;
     addEventListener("scroll", () => {
       if (isWaiting) return;
       isWaiting = true;
-      requestAnimationFrame(() => { isWaiting = false; reportCurrentFile(); });
+      requestAnimationFrame(() => { isWaiting = false; report(); });
     }, { passive: true });
   }
 
@@ -1335,6 +1423,9 @@ const PRDesk = (() => {
     renderTimeline,
     revealAnchor,
     setAllCards,
+    openEntry,
+    stepEntry,
+    reportCurrentEntry,
     renderFiles,
     setAllFiles,
     setStartFolded,

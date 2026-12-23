@@ -481,7 +481,8 @@ struct CommitsView: View {
             .frame(width: CommitsState.treeWidth)
             Divider()
         #else
-            ScrollingTree(state: state).frame(width: CommitsState.treeWidth)
+            ScrollingTree { FileTreeView(state: state, bottomRoom: $0, isColumn: true) }
+                .frame(width: CommitsState.treeWidth)
         #endif
     }
 
@@ -514,32 +515,6 @@ struct CommitsView: View {
         }
     }
 }
-
-#if os(iOS)
-    /// The tree's column beside a page that has the chrome over its top scroll away with it: from
-    /// below the chrome to the window's foot, under the bar there, and up with the chrome as that
-    /// leaves.
-    private struct ScrollingTree: View {
-        @Environment(PageScroll.self) private var scroll: PageScroll?
-        let state: CommitsState
-
-        var body: some View {
-            // By numbers: the page's insets are the pager's own padding, which a view here can
-            // read but not lay itself out under.
-            GeometryReader { proxy in
-                let away = min(scroll?.offset ?? 0, scroll?.chromeHeight ?? 0)
-                HStack(spacing: 0) {
-                    FileTreeView(state: state, bottomRoom: proxy.safeAreaInsets.bottom, isColumn: true)
-                    Divider()
-                }
-                // The page's: a sidebar of its, the files' cards standing out beside it.
-                .background(Color.pageGround)
-                .frame(height: proxy.size.height + away + proxy.safeAreaInsets.bottom)
-                .offset(y: -away)
-            }
-        }
-    }
-#endif
 
 private struct CommitRow: View {
     let commit: PRCommit

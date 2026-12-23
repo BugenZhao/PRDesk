@@ -534,7 +534,7 @@ well
 | `⌥⌘1` / `⌥⌘2` | Switch a PR's detail to Conversation / Commits |
 | `⌘B` | Show / hide the detail pane (kept across relaunches) |
 | `⌥⌘B` | Focus on Detail: the detail has the whole window, for reviewing; again, Back to List (§6, Focus). Also the button at the pane's top left. A double-click on the pane's divider widens it to what the list leaves it, and back |
-| In the focus | `esc` back to the list; `⇧J` / `⇧K` the list's next / previous item (`j` / `k` too, in Conversation); in Commits `j` / `k` the next / previous file, `v` marks the file viewed and goes to the next. The rest are as in the list |
+| In the focus | `esc` back to the list; `⇧J` / `⇧K` the list's next / previous item; `j` / `k` the next / previous comment or thread in Conversation, file in Commits, where `v` marks the file viewed and goes to the next. The rest are as in the list |
 | `⌃⌥⌘D` | Global: open the issue / PR of Yab's current tab in the desk (§6, back to the desk from the browser) |
 | `⌘V` | Outside text fields (in the list or the detail pages, or with nothing focused), open the issue / PR the link on the clipboard points to |
 | `⌥↑` / `⌥↓` | Move along the selected PR's stack to the next level (toward the base / the top, §6) |
@@ -695,7 +695,8 @@ the iPad to read rather than work out again (§9, Badges).
   - The header is two lines: the title, then the people, state and CI with the stack (`2 / 3`) and
     the labels folded into popovers where they don't fit, and the actions at the end. (Beside the
     list it is whole: that is where triage is done, which reads it)
-  - A conversation and its composer are 820 pt wide, in the middle
+  - A conversation and its composer are 820 pt wide, in the middle, the outline in the margin
+    before them (only in a window with less margin than it takes do they move aside)
   - Commits has its list of commits in a popover from the range's name, leaving the height to the
     diff
 - **Actions**: Status (Triage / Desk / Tray / Shelf / Attic), Priority (High / Medium / Low /
@@ -707,6 +708,22 @@ the iPad to read rather than work out again (§9, Badges).
 - **Conversation**:
   - The timeline includes comments, reviews (with summaries and diff hunks of inline comments),
     pushes, labels and state changes
+  - **Outline**: the conversation as a tree, as the file tree is to a diff. In the focus and in a
+    pane 900 pt wide or more it is beside the page, put away by the bar's first button (remembered);
+    in a narrower one that button has it in a popover. It is there however short the conversation:
+    - Under "opened" and each push (consecutive ones with nothing said in between are one, by the
+      last's name), and a merge, close or reopening, what was said after it. These only fold. An
+      item without a push (most issues) has no such level
+    - The description, each comment and each review, by its author's avatar and its first words,
+      past the quotes it begins with (a comment that is only a quote shows that). Picking one goes
+      to it and opens its card
+    - In a long description, its headings; in a review, its inline threads as `file:line`, dimmed
+      once resolved. One person's consecutive reviews of one thread each are one entry, and a
+      review that is only one thread is that thread
+    - Labels, mentions, review requests and commands to tooling aren't listed
+    - The entry at the top of the page is selected as it scrolls, or the folded one it is in. All
+      is open at first. New entries have a blue dot; All / Unresolved / New (those there are)
+      filter the tree alone, never the page, keeping what an entry is under
   - "Show automated" is off by default; when off, automated content is hidden:
     - events by bot and agent accounts (`[bot]` accounts, mergify, github-actions, vllm-agent and
       so on)
@@ -1071,10 +1088,10 @@ the composer's button: not there until there is somewhere to go, then both, the 
 go dimmed. In
 Commits a tap picks one commit (again for the preset) and a row's menu extends the selection to it.
 A diff's options (Wrap Lines, Expand All, Collapse All) are behind ••• at the end of its bar, which
-has to fit a phone. The file tree (§6) is behind a button at the leading end of the bar at the
-pane's foot, in both tabs (from Conversation it goes to Commits): it is beside the diff where the
-pane has the room (an iPad on its side with the list put away), going up with the header, else in
-a popover, or a sheet on a phone, which a file picked puts away. Show Whole File is in a file's ⋯.
+has to fit a phone. The outline and the file tree (§6) are behind a button at the leading end of
+the bar at the pane's foot, the one of the tab showing: beside the page where the pane has the room
+(an iPad on its side with the list put away), going up with the header, else in a popover, or a
+sheet on a phone, which a pick puts away. Show Whole File is in a file's ⋯.
 
 A pull request's Conversation and Commits are pages side by side: a swipe turns them, as do the
 tabs, and each keeps its own place. Commits loads when first shown or swiped towards.

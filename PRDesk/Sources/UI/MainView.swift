@@ -202,14 +202,20 @@ struct MainView: View {
 }
 
 extension MainView {
-    /// The focus's own keys: esc goes back to the list; in Commits, j and k go from file to file,
-    /// and v marks the one being read viewed and goes on to the next. The list's keep to ⇧J and ⇧K.
+    /// The focus's own keys: esc goes back to the list; j and k go from comment to comment, in
+    /// Commits from file to file, and v there marks the one being read viewed and goes on to the
+    /// next. The list's keep to ⇧J and ⇧K.
     private static func takeFocusKey(_ key: String, model: AppModel, pages: DetailPages) -> Bool {
         if key == "\u{1b}" {
             DetailFocus.shared.leave()
             return true
         }
-        guard model.detailTab == .commits, let item = model.selectedItem, item.kind == .pullRequest else { return false }
+        guard let item = model.selectedItem else { return false }
+        guard model.detailTab == .commits, item.kind == .pullRequest else {
+            guard key == "j" || key == "k" else { return false }
+            pages.conversation(of: item).step(key == "j" ? 1 : -1)
+            return true
+        }
         let review = pages.review(of: item)
         switch key {
         case "j": review.stepFile(1)
@@ -240,7 +246,7 @@ private struct StatusBar: View {
 
     private static let shortcuts = "j/k move · w/b/s/m desk/tray/shelf/attic · 1/2/3 priority · p pin · n read/unread · a add · c comment · o open · u author profile · t open session"
     /// With the focus on, the keys that are its own.
-    private static let focusShortcuts = "esc back to the list · ⇧J/⇧K next/previous item · ⌥↑/⌥↓ along the stack · in Commits: j/k next/previous file · v viewed, and on to the next"
+    private static let focusShortcuts = "esc back to the list · ⇧J/⇧K next/previous item · ⌥↑/⌥↓ along the stack · j/k next/previous comment or file · v file viewed, and on to the next"
     private static let filterHelp = "Filter with text, or tokens like status:triage is:pr turn:me author:x label:x ci:fail p:h org:redhat merged:>=10 is:first"
 
     private static let boardURL = URL(string: "https://github.com/orgs/\(BoardQuery.owner)/projects/\(BoardQuery.number)")!

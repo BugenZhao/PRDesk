@@ -27,6 +27,8 @@ struct TimelineDocument {
     /// JSON for `PRDesk.renderTimeline`.
     let payload: String
     let cardCount: Int
+    /// The conversation as a tree, whose nodes the page finds by the payload's `outline`.
+    let outline: ConversationOutline
 
     /// The newest this many cards start expanded; older ones show a one-line preview.
     private static let expandedTail = 5
@@ -63,12 +65,15 @@ struct TimelineDocument {
                 bodyText: detail.bodyText, reviewComments: [], reactions: detail.reactions, isNew: false, expanded: true
             ))
         }
+        var outline = ConversationOutline.Builder()
+        outline.description(login: item.author, at: item.createdAt, bodyHTML: detail.bodyHTML, bodyText: detail.bodyText)
         var firstNew: String?
-        for group in groups {
+        for (index, group) in groups.enumerated() {
             let isNew = group.entries.contains { builder.isNew($0) || builder.hasNewReply($0) }
             if isNew, firstNew == nil { firstNew = group.id }
             switch group {
             case let .card(entry):
+                outline.card(entry, isNew: builder.isNew(entry), isNewReply: builder.isNew)
                 blocks.append(builder.card(
                     id: entry.id, subjectID: entry.id, login: entry.actor, verb: entry.verb, verbClass: entry.verbClass,
                     at: entry.at, url: entry.url, bodyHTML: entry.bodyHTML ?? "", bodyText: entry.bodyText ?? "",
@@ -76,8 +81,16 @@ struct TimelineDocument {
                     expanded: isNew || expandedIDs.contains(entry.id), fixed: !entry.hasBody
                 ))
             case let .event(entry):
+                // Merging closes it too, which GitHub lists right after.
+                let isMergesClose = entry.kind == .closed && index > 0 && groups[index - 1].entries.last?.kind == .merged
+                if let title = entry.outlineTitle, !isMergesClose {
+                    outline.event(title, symbol: entry.symbol, isPush: entry.kind == .forcePush, at: entry.at, block: entry.id)
+                }
                 blocks.append(builder.event(entry, isNew: isNew))
             case let .commits(entries):
+                let last = entries[entries.count - 1]
+                let sha = (last.detail ?? "").prefix { $0 != " " }
+                outline.event("pushed \(sha)", symbol: "arrow.up.circle", isPush: true, at: last.at, block: group.id)
                 blocks.append(builder.commits(entries, id: group.id, isNew: isNew))
             case let .reviewRequests(entries):
                 blocks.append(builder.reviewRequests(entries, id: group.id, isNew: isNew))
@@ -87,9 +100,11 @@ struct TimelineDocument {
         }
 
         cardCount = cards.count
+        let anchors: [ConversationOutline.Anchor]
+        (self.outline, anchors) = outline.build()
         let document = Document(
             key: item.id, url: item.url, blocks: blocks,
-            firstNew: start == .firstNew ? firstNew : nil, fromTop: start == .top
+            outline: anchors, firstNew: start == .firstNew ? firstNew : nil, fromTop: start == .top
         )
         payload = (try? String(decoding: JSONEncoder().encode(document), as: UTF8.self)) ?? "{}"
     }
@@ -99,6 +114,8 @@ struct TimelineDocument {
         /// The item's own link, which tells links to it from links elsewhere.
         var url: String
         var blocks: [Block]
+        /// What the tree beside the page lists, in the page's order.
+        var outline: [ConversationOutline.Anchor]
         /// The entry to scroll to.
         var firstNew: String?
         /// Not back where the item was left, either.
@@ -251,7 +268,7 @@ struct TimelineDocument {
 
         private func reviewComment(_ comment: ReviewComment) -> String {
             let location = comment.line.map { "\(comment.path):\($0)" } ?? comment.path
-            var html = #"<div class="rc"><div class="rc-head">\#(symbol("doc.text"))"#
+            var html = #"<div class="rc" data-id="\#(comment.id.htmlEscaped)"><div class="rc-head">\#(symbol("doc.text"))"#
             html += #"<span class="rc-path" title="\#(location.htmlEscaped)"><bdi>\#(location.htmlEscaped)</bdi></span>"#
             if comment.isResolved == true { html += #"<span class="chip">Resolved</span>"# }
             if comment.outdated { html += #"<span class="chip">Outdated</span>"# }
@@ -477,6 +494,17 @@ private extension TimelineEntry {
         case .addedToStack, .removedFromStack: "square.stack.3d.up"
         case .reviewed, .approved, .changesRequested: "eye.circle"
         case .comment, .commit: "circle"
+        }
+    }
+
+    /// What the outline calls what came after it; nil for what it leaves out.
+    var outlineTitle: String? {
+        switch kind {
+        case .forcePush: "force-pushed\(detail.map { " \($0)" } ?? "")"
+        case .merged: "merged"
+        case .closed: "closed"
+        case .reopened: "reopened"
+        default: nil
         }
     }
 

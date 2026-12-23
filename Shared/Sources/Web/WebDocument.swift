@@ -39,6 +39,8 @@ final class WebDocument: NSObject {
 
     /// The file at the top of the page, by the document's key and path, as it changes.
     var fileReached: ((String, String?) -> Void)?
+    /// The conversation's entry being read, by the outline's id, with the key of the document.
+    var entryReached: ((String, String?) -> Void)?
 
     /// Fetches a changed file's text as the document of that key leaves it, by path, for the lines
     /// between the changes; nil when it can't.
@@ -291,6 +293,8 @@ extension WebDocument: WKScriptMessageHandler {
             if let key = body["key"] as? String, let path = body["path"] as? String { sendFileText(key: key, path: path) }
         case "currentFile":
             if let key = body["key"] as? String { fileReached?(key, body["path"] as? String) }
+        case "currentEntry":
+            if let key = body["key"] as? String { entryReached?(key, body["id"] as? String) }
         case "fileViewed":
             if let path = body["path"] as? String, let viewed = body["viewed"] as? Bool { setFileViewed?(path, viewed) }
         default:

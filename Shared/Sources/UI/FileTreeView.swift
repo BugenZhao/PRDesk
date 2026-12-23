@@ -81,7 +81,14 @@ struct FileTreeView: View {
 
     private func list(_ tree: FileTree, viewed: [String: FileViewedState]?) -> some View {
         ScrollViewReader { proxy in
-            rows(tree, viewed: viewed)
+            TreeList(
+                nodes: tree.nodes, selection: $selection, isColumn: isColumn,
+                isOpen: state.isOpen, toggle: state.toggle, isFolder: { $0.subnodes != nil },
+                // The one being read already: back to its head, and the tree is done with too.
+                pickAgain: { state.openFile($0.id); onPick() }
+            ) {
+                FileTreeLabel(node: $0, state: state, viewed: viewed, symbolWidth: TreeMetrics.symbolWidth(isColumn: isColumn))
+            }
                 .scrollContentBackground(.hidden)
                 .contentMargins(.bottom, bottomRoom, for: .scrollContent)
                 .onChange(of: selection) { _, selection in
@@ -101,140 +108,38 @@ struct FileTreeView: View {
         }
     }
 
-    #if os(macOS)
-        private var font: Font { .callout }
-
-        private func rows(_ tree: FileTree, viewed: [String: FileViewedState]?) -> some View {
-            List(selection: $selection) {
-                ForEach(tree.nodes) { FileTreeRow(node: $0, state: state, viewed: viewed) }
-                    .background(KeyboardRefusal())
-            }
-            .listStyle(.sidebar)
-            .environment(\.sidebarRowSize, .small)
-            .font(font)
-        }
-    #else
-        private var font: Font { isColumn ? .footnote : .subheadline }
-
-        /// Rows of our own, to look as the Mac's sidebar does. The system's sidebar list was tried:
-        /// here it has its arrows at the trailing end, large and black, and rows no less than 37 pt
-        /// high, whatever `sidebarRowSize` and `defaultMinListRowHeight` say.
-        private func rows(_ tree: FileTree, viewed: [String: FileViewedState]?) -> some View {
-            ScrollView {
-                LazyVStack(spacing: 0) {
-                    ForEach(tree.rows { state.isOpen($0) }) { row in
-                        Button { pick(row.node) } label: {
-                            FileTreeLabel(node: row.node, state: state, viewed: viewed, depth: row.depth, symbolWidth: isColumn ? 16 : 20)
-                                .frame(minHeight: isColumn ? 30 : 42)
-                        }
-                        .buttonStyle(FileTreeButtonStyle(isSelected: row.id == selection))
-                    }
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
-                .font(font)
-            }
-            .clipped()
-        }
-
-        private func pick(_ node: FileTree.Node) {
-            switch node {
-            case let .folder(folder): withAnimation(.snappy(duration: 0.2)) { state.toggle(folder) }
-            case let .file(file):
-                // The one being read already: back to its head, and the tree is done with too.
-                if selection == file.path { state.openFile(file.path); onPick() } else { selection = file.path }
-            }
-        }
-    #endif
+    private var font: Font { TreeMetrics.font(isColumn: isColumn) }
 }
 
-#if os(iOS)
-    private struct FileTreeButtonStyle: ButtonStyle {
-        let isSelected: Bool
-
-        func makeBody(configuration: Configuration) -> some View {
-            configuration.label
-                .padding(.horizontal, 6)
-                .background(
-                    Color(uiColor: isSelected ? .systemFill : configuration.isPressed ? .quaternarySystemFill : .clear),
-                    in: .rect(cornerRadius: 7, style: .continuous)
-                )
-                .contentShape(.rect)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-        }
-    }
-#endif
-
-#if os(macOS)
-    /// Behind a row of a list, keeps the list from taking the keyboard when clicked. The keys stay
-    /// with the diff (j, k), and the row selected, which only says where one is, stays gray instead
-    /// of the accent color. (`focusable(false)` on the list still let a click give it the keyboard.)
-    private struct KeyboardRefusal: NSViewRepresentable {
-        final class Finder: NSView {
-            override func viewDidMoveToWindow() {
-                super.viewDidMoveToWindow()
-                (enclosingScrollView?.documentView as? NSTableView)?.refusesFirstResponder = true
-            }
-        }
-
-        func makeNSView(context _: Context) -> Finder { Finder() }
-        func updateNSView(_: Finder, context _: Context) {}
-    }
-#endif
+extension FileTree.Node: TreeNode {
+    var subnodes: [Self]? { if case let .folder(folder) = self { folder.children } else { nil } }
+}
 
 private extension CommitsState {
     /// What the filter found shows wherever it is.
-    func isOpen(_ folder: FileTree.Folder) -> Bool {
-        !foldedFolders.contains(folder.path) || !fileFilter.isEmpty
+    func isOpen(_ folder: FileTree.Node) -> Bool {
+        !foldedFolders.contains(folder.id) || !fileFilter.isEmpty
     }
 
     /// Not while filtering, when every folder is open: it would show only once the filter is gone.
-    func toggle(_ folder: FileTree.Folder) {
+    func toggle(_ folder: FileTree.Node) {
         guard fileFilter.isEmpty else { return }
-        if foldedFolders.remove(folder.path) == nil { foldedFolders.insert(folder.path) }
+        if foldedFolders.remove(folder.id) == nil { foldedFolders.insert(folder.id) }
     }
 }
 
-#if os(macOS)
-    private struct FileTreeRow: View {
-        let node: FileTree.Node
-        let state: CommitsState
-        let viewed: [String: FileViewedState]?
-
-        var body: some View {
-            let label = FileTreeLabel(node: node, state: state, viewed: viewed)
-            switch node {
-            case let .folder(folder):
-                DisclosureGroup(isExpanded: Binding(get: { state.isOpen(folder) }, set: { if $0 != state.isOpen(folder) { state.toggle(folder) } })) {
-                    ForEach(folder.children) { FileTreeRow(node: $0, state: state, viewed: viewed) }
-                } label: {
-                    // The system's own click is on the triangle alone.
-                    label
-                        .contentShape(Rectangle())
-                        .simultaneousGesture(TapGesture().onEnded { state.toggle(folder) })
-                }
-            case let .file(file):
-                label.tag(file.path)
-            }
-        }
-    }
-#endif
-
-/// A row's own content, the same on both platforms; on iOS with the indent and the arrow, which the
-/// Mac's list has itself.
+/// A row's own content, the same on both platforms.
 private struct FileTreeLabel: View {
     let node: FileTree.Node
     let state: CommitsState
     let viewed: [String: FileViewedState]?
-    var depth = 0
-    var symbolWidth: CGFloat = 16
+    let symbolWidth: CGFloat
 
     var body: some View {
         switch node {
         case let .folder(folder):
-            let isOpen = state.isOpen(folder)
+            let isOpen = state.isOpen(node)
             HStack(spacing: 6) {
-                indent(isOpen: isOpen)
                 Image(systemName: "folder").foregroundStyle(.secondaryText).frame(width: symbolWidth).accessibilityHidden(true)
                 Text(folder.name)
                     .truncationMode(.head)
@@ -251,7 +156,6 @@ private struct FileTreeLabel: View {
         case let .file(file):
             let isViewed = viewed?[file.path] == .viewed
             HStack(spacing: 6) {
-                indent(isOpen: nil)
                 Image(systemName: Self.symbol(file)).foregroundStyle(Self.color(file)).frame(width: symbolWidth)
                     .accessibilityLabel(file.status.capitalized)
                 Text(file.name)
@@ -275,22 +179,6 @@ private struct FileTreeLabel: View {
             .lineLimit(1)
             .help(Self.help(file))
         }
-    }
-
-    /// The room for the levels above and the arrow, which a file has empty: its symbol is under
-    /// those of the folders beside it.
-    @ViewBuilder
-    private func indent(isOpen: Bool?) -> some View {
-        #if os(iOS)
-            Image(systemName: "chevron.right")
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(.secondaryText)
-                .rotationEffect(.degrees(isOpen == true ? 90 : 0))
-                .opacity(isOpen == nil ? 0 : 1)
-                .frame(width: 10)
-                .padding(.leading, CGFloat(depth) * 14)
-                .accessibilityHidden(true)
-        #endif
     }
 
     /// Nothing for a side with no lines: a file only added to has no "−0" to read past.

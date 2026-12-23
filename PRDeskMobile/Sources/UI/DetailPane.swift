@@ -179,13 +179,14 @@ struct DetailPane: View {
                     .disabled(!model.canGoForward)
             }
         }
-        // With both tabs, going to Commits from the other: an item that came and went with the tab
-        // would have the bar made again, and cut the tabs' own animation short.
-        if item.kind == .pullRequest {
-            ToolbarSpacer(.fixed, placement: .bottomBar)
-            ToolbarItem(placement: .bottomBar) {
-                FilesButton(state: pages.review(of: item), hasRoom: hasRoomForTree)
-            }
+        // One for both tabs, of the page showing: an item that came and went with the tab would have
+        // the bar made again, and cut the tabs' own animation short.
+        ToolbarSpacer(.fixed, placement: .bottomBar)
+        ToolbarItem(placement: .bottomBar) {
+            TreeButton(
+                conversation: pages.conversation(of: item), review: item.kind == .pullRequest ? pages.review(of: item) : nil,
+                hasRoom: hasRoomForTree
+            )
         }
         // Always there, and the bar hidden while the composer is open: taking the item out as
         // the keyboard came up left the pane laid out a hundred points too high.
@@ -209,6 +210,8 @@ struct DetailPane: View {
         if let detail = model.detail, detail.id == item.id {
             if item.kind == .issue {
                 conversation(item, detail)
+                    // As in the pager's pages: what isn't the web view keeps clear of the header.
+                    .safeAreaPadding(.top, headerHeight)
                     .environment(scrolls.conversation)
             } else {
                 DetailPager(item: item, detail: detail, pages: pages, scrolls: scrolls, bars: bars, headerHeight: headerHeight) {
@@ -231,7 +234,7 @@ struct DetailPane: View {
     /// The conversation, with the composer over its foot when open, which the page leaves room
     /// under its end for.
     private func conversation(_ item: Item, _ detail: ItemDetail) -> some View {
-        Conversation(item: item, detail: detail, page: pages.timeline, showAutomated: showAutomated)
+        Conversation(item: item, detail: detail, state: pages.conversation(of: item), showAutomated: showAutomated)
             .overlay(alignment: .bottom) {
                 if isComposing {
                     composer(item, detail)
@@ -553,31 +556,52 @@ private struct FirstPageEdgeYield: UIViewRepresentable {
     }
 }
 
-/// The changed files: their tree beside the diff where there is room for it, else in the system's
-/// popover out of the button (a sheet on a phone), which goes away once a file is picked.
-private struct FilesButton: View {
+/// The tree of the page showing, the conversation's outline or the changed files: beside the page
+/// where there is room for it, else in the system's popover out of the button (a sheet on a phone),
+/// which goes away once a row is picked.
+private struct TreeButton: View {
     @Environment(AppModel.self) private var model
-    @Bindable var state: CommitsState
+    @Bindable var conversation: ConversationState
+    /// Nil for an issue, which has a conversation alone.
+    let review: CommitsState?
     let hasRoom: Bool
-    @AppStorage("showsFileTree") private var showsTree = true
+    @AppStorage("showsFileTree") private var showsFiles = true
+    @AppStorage("showsOutline") private var showsOutline = true
 
     var body: some View {
-        Button("Files", systemImage: "list.bullet.indent") {
-            let isShowingCommits = model.detailTab == .commits
-            if hasRoom {
-                showsTree = !(showsTree && isShowingCommits)
-            } else {
-                state.showsFiles = true
+        // The tab is read when touched, not by the body, which would have the bar's item made again.
+        Button("Contents", systemImage: "list.bullet.indent") {
+            switch (review, model.detailTab) {
+            case let (review?, .commits):
+                if hasRoom { showsFiles.toggle() } else { review.showsFiles = true }
+            default:
+                if hasRoom { showsOutline.toggle() } else { conversation.showsOutline = true }
             }
-            model.detailTab = .commits
         }
-        .popover(isPresented: $state.showsFiles) {
-            FileTreeView(state: state) { state.showsFiles = false }
-                .padding(.top, 8)
-                .frame(minWidth: 340, idealWidth: 380, minHeight: 300, idealHeight: 560)
-                .presentationDetents([.medium, .large])
-                .presentationDragIndicator(.visible)
+        .popover(isPresented: isPresented) {
+            Group {
+                if let review, review.showsFiles {
+                    FileTreeView(state: review) { review.showsFiles = false }
+                } else {
+                    OutlineView(state: conversation) { conversation.showsOutline = false }
+                }
+            }
+            .padding(.top, 8)
+            .frame(minWidth: 340, idealWidth: 380, minHeight: 300, idealHeight: 560)
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
         }
+    }
+
+    private var isPresented: Binding<Bool> {
+        Binding(
+            get: { conversation.showsOutline || review?.showsFiles == true },
+            set: { isPresented in
+                guard !isPresented else { return }
+                conversation.showsOutline = false
+                review?.showsFiles = false
+            }
+        )
     }
 }
 
@@ -638,26 +662,38 @@ private struct RoundGlassIcon: View {
 }
 
 /// The timeline: comment and review cards plus compact event lines, in one web page
-/// (`TimelineDocument`). Its options are in the header's menu.
+/// (`TimelineDocument`), its outline beside it where there is room. Its options are in the header's menu.
 private struct Conversation: View {
     @Environment(AppModel.self) private var model
     let item: Item
     let detail: ItemDetail
-    let page: WebDocument
+    let state: ConversationState
     let showAutomated: Bool
+    @AppStorage("showsOutline") private var showsOutline = true
+    @State private var width: CGFloat = 0
+
+    private var page: WebDocument { state.page }
 
     var body: some View {
         let document = TimelineDocument(
             item: item, detail: detail, previousSeenAt: model.selectedItemPreviousSeenAt,
             start: model.selectedItemStart, showAutomated: showAutomated, people: model
         )
-        WebDocumentView(document: page, key: item.id, payload: document.payload)
-            // A link that pointed to a comment of this item scrolls to it.
-            .onChange(of: model.linkedComment, initial: true) { _, link in
-                if let link, let fragment = link.anchor, link.key == item.repoNumber {
-                    page.reveal(fragment: fragment, key: item.id)
-                }
+        HStack(spacing: 0) {
+            if showsOutline, width >= CommitsState.widthForTree {
+                ScrollingTree { OutlineView(state: state, bottomRoom: $0, isColumn: true).id(item.id) }
+                    .frame(width: CommitsState.treeWidth)
             }
+            WebDocumentView(document: page, key: item.id, payload: document.payload)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onChange(of: document.outline, initial: true) { _, outline in state.outline = outline }
+        // A link that pointed to a comment of this item scrolls to it.
+        .onChange(of: model.linkedComment, initial: true) { _, link in
+            if let link, let fragment = link.anchor, link.key == item.repoNumber {
+                page.reveal(fragment: fragment, key: item.id)
+            }
+        }
     }
 }
 

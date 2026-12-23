@@ -48,13 +48,10 @@ struct DetailView: View {
         if let detail = model.detail, detail.id == item.id {
             switch model.detailTab {
             case .conversation:
-                VStack(spacing: 0) {
-                    ConversationView(item: item, detail: detail, previousSeenAt: model.selectedItemPreviousSeenAt, pages: pages, readingWidth: isFocused ? Self.readingWidth : nil)
-                    Divider()
-                    ComposerView(item: item, detail: detail)
-                        .frame(maxWidth: isFocused ? Self.readingWidth : .infinity)
-                        .frame(maxWidth: .infinity)
-                }
+                ConversationView(
+                    item: item, detail: detail, previousSeenAt: model.selectedItemPreviousSeenAt, pages: pages,
+                    readingWidth: isFocused ? Self.readingWidth : nil, holdsOutline: isFocused && DetailFocus.shared.isArriving
+                )
             case .commits:
                 CommitsView(item: item, detail: detail, state: pages.review(of: item), isFocused: isFocused, holdsTree: isFocused && DetailFocus.shared.isArriving)
                     .id(item.id)
