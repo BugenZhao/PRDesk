@@ -28,13 +28,10 @@ struct ConversationView: View {
                 .frame(maxWidth: readingWidth ?? .infinity)
                 .frame(maxWidth: .infinity)
             Divider()
-            WebDocumentView(document: page, key: item.id, payload: document.payload)
+            // In the page rather than around it: it scrolls from the margins too, and its scroll bar
+            // is at the pane's edge.
+            WebDocumentView(document: page, key: item.id, payload: document.payload, readingWidth: readingWidth)
                 .background(readingWidth == nil ? .clear : Color.pageGround)
-        }
-        // In the page rather than around it: it scrolls from the margins too, and its scroll bar is
-        // at the pane's edge.
-        .onChange(of: readingWidth, initial: true) {
-            page.setting("width", "PRDesk.setReadingWidth(\(readingWidth.map { "\(Int($0))" } ?? "null"))")
         }
         .onAppear {
             page.loginMenu = { [model] login in Self.loginMenu(login, model: model) }

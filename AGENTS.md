@@ -515,14 +515,35 @@ are used off the main actor); no glass on content (cards, chips, rows).
 - The focus (`DetailFocus`) makes a second `DetailView` over the list; the pages and the Commits
   tab's state are the window's (`DetailPages`), so they move rather than start over. SwiftUI
   updates the view going away once more after making the new one: a representable that takes the
-  shared web view at every update took it back, and the focus was blank. It takes it only when
-  nobody has it (`WebDocumentHost`).
+  shared web view at every update took it back, and the focus was blank. A container takes it as
+  it comes into the window, and at an update only when it is in none (`WebDocumentContainer`).
+  Anything a view fetches as it appears is fetched again at every switch: keep what was asked for
+  in that state (`CommitsState.loadMarks`; the Viewed marks were read each time, and the thirteenth
+  switch within a minute set off `RequestGuard`).
+- Going into the focus and back (`FocusStage`), learned from recordings, frame by frame:
+  - One layer slides, by Core Animation, so it moves while the main thread is busy. What takes long
+    (the toolbar's items, the inspector, the file tree) changes 30 ms later (`hasWindow`): first,
+    it held up the start by 200 ms.
+  - What changes at once is under a `CATransition` on the layer around it: the window server keeps
+    the picture of before, web pages included. With `fillMode = .both`, or the new layout flashes
+    for a frame before the fade.
+  - A web view keeps what it has drawn when it goes straight from one superview to another in the
+    window. Removed first, or put into a view not in the window yet, it comes back empty for 100 ms.
+  - Don't count on `dismantleNSView` in a nested hosting view to hand anything over: it comes late
+    or never. `DetailFocus.left` gives the pages to the pane's containers itself (`claimAll`).
+  - Pressed again on the way, it turns round where it is; a slide taken over from still calls its
+    completion, which must do nothing (it hid the list). Check with presses 0 to 600 ms apart.
+  - The inspector writes its `isPresented` after the focus has put it away or back, some of it late:
+    taken for the viewer's, it hid the pane for good. And shown without its slide it makes the
+    window wider where the screen has room, whatever its item's `collapseBehavior`: a constraint
+    holds the window's width meanwhile (`DetailWidth`).
 - The focus's header has the inspector's own ground (`InspectorGround`: a split view's inspector
   item with nothing in it), which takes on the desktop's color. The user asked for that very one:
   no material looks like it (`.sidebar` is darker), nor does `NSGlassEffectView`'s public style.
   The pages below have an opaque one (`Color.pageGround`). The toolbar's own background is hidden
-  there, or it comes back white once a page scrolls. The list under the focus is hidden by AppKit
-  (`isHidden`): made transparent, it still followed the pointer and showed its tooltips.
+  there, or it comes back white once a page scrolls. The list and the pane under the focus are
+  hidden by AppKit once it is all over them (`DetailWidth.setCovered`): only out of sight, the list
+  still followed the pointer and showed its tooltips.
 - A diff's lines are flex rows, not grid ones: with the page at another width WebKit left a grid's
   rows as tall as they were (lines over each other, or apart) until something laid them out anew.
 - A SwiftUI `List` with `focusable(false)` still takes the keyboard when clicked on the Mac, and

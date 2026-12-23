@@ -11,6 +11,8 @@ struct CommitsView: View {
     /// The detail has the whole window (the Mac's focus): the commits are in a popover from the
     /// bar rather than over the diff.
     var isFocused = false
+    /// The file tree's place is kept, and the tree, which takes the longest to make, comes later.
+    var holdsTree = false
 
     @State private var showsRanges = false
     /// The tab's width, for whether the file tree fits beside the diff.
@@ -472,7 +474,10 @@ struct CommitsView: View {
     /// The file tree beside the diff.
     @ViewBuilder private var treeColumn: some View {
         #if os(macOS)
-            FileTreeView(state: state).frame(width: CommitsState.treeWidth)
+            Group {
+                if holdsTree { Color.clear } else { FileTreeView(state: state) }
+            }
+            .frame(width: CommitsState.treeWidth)
             Divider()
         #else
             ScrollingTree(state: state).frame(width: CommitsState.treeWidth)

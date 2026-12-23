@@ -18,6 +18,7 @@ final class DetailWidth {
     /// as it is shown.
     private var keptWidth: CGFloat?
     private var isRestoringWhenShown = false
+    private var windowHold: NSLayoutConstraint?
     /// A view in the pane, to find the split view from.
     fileprivate weak var anchor: NSView?
     fileprivate var range: ClosedRange<CGFloat> = 0 ... 0
@@ -25,6 +26,7 @@ final class DetailWidth {
     fileprivate var idealWidth: CGFloat = 0
     private var mouseMonitor: Any?
     private weak var observedSplitView: NSSplitView?
+    private weak var coveredSplitView: NSSplitView?
     private var resizeObserver: NSObjectProtocol?
     private var animation: DividerAnimation?
 
@@ -58,8 +60,19 @@ final class DetailWidth {
     }
 
     /// Gives the pane that width again once it is back.
+    ///
+    /// Shown without its slide, the pane would have the window grow by its width, where the screen has
+    /// the room, rather than take it from the list: the window's width is held meanwhile.
     func restoreWidthWhenShown() {
         isRestoringWhenShown = keptWidth != nil
+        guard isRestoringWhenShown, windowHold == nil, let content = pane()?.splitView.window?.contentView else { return }
+        windowHold = content.widthAnchor.constraint(equalToConstant: content.bounds.width)
+        windowHold?.isActive = true
+    }
+
+    func releaseWindow() {
+        windowHold?.isActive = false
+        windowHold = nil
     }
 
     /// Called as the anchor's layout settles.
@@ -77,9 +90,23 @@ final class DetailWidth {
               abs(pane.view.frame.maxX - pane.splitView.bounds.maxX) < 0.5 else { return }
         isRestoringWhenShown = false
         DispatchQueue.main.async { [weak self] in
-            guard let self, let width = self.keptWidth, let pane = self.pane() else { return }
-            self.place(width.clamped(to: self.range), pane)
+            guard let self else { return }
+            if let width = self.keptWidth, let pane = self.pane() { self.place(width.clamped(to: self.range), pane) }
+            self.releaseWindow()
         }
+    }
+
+    /// How much of the window's width the focus came from, and goes back to; none without a pane.
+    var widthUnderFocus: CGFloat {
+        guard UserDefaults.standard.object(forKey: "showsDetail") as? Bool ?? true else { return 0 }
+        return keptWidth ?? 0
+    }
+
+    /// Hides the list and the pane while the focus is all over them, by AppKit: only out of sight,
+    /// the list went on following the pointer, and showed its tooltips.
+    func setCovered(_ isCovered: Bool) {
+        if isCovered { coveredSplitView = observedSplitView }
+        coveredSplitView?.isHidden = isCovered
     }
 
     // MARK: The split view

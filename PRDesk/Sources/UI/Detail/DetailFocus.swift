@@ -11,7 +11,17 @@ import SwiftUI
 final class DetailFocus {
     static let shared = DetailFocus()
 
+    /// The detail is over the window: from the press until it has slid back.
     private(set) var isOn = false
+    /// The toolbar has the focus's controls, and the pane under it is put away (the toolbar's are
+    /// in the middle of the list's part while there is one). It changes a moment after the slide
+    /// has begun, either way: it takes as long as all the rest, and would hold up its start.
+    private(set) var hasWindow = false
+    @ObservationIgnored weak var stage: FocusStageView?
+    /// Under the slide's start, what isn't needed to begin it is still to be made.
+    var isArriving: Bool { isOn && !hasWindow && !isLeaving }
+    /// It is sliding back.
+    private(set) var isLeaving = false
 
     /// The keys the focus has for itself, tried before the list's; set by the window.
     @ObservationIgnored var keyHandler: ((_ key: String) -> Bool)?
@@ -20,28 +30,52 @@ final class DetailFocus {
     private init() {}
 
     func toggle() {
-        if isOn { leave() } else { enter() }
+        if isOn, !isLeaving { leave() } else { enter() }
     }
 
     func enter() {
-        guard !isOn else { return }
-        DetailWidth.shared.keepWidth()
+        guard !isOn else {
+            // Pressed again while it slid back: it turns round where it is.
+            guard isLeaving else { return }
+            isLeaving = false
+            DetailWidth.shared.releaseWindow()
+            stage?.slideIn()
+            changeWindow()
+            return
+        }
         watchKeys()
-        set(true)
+        DetailWidth.shared.keepWidth()
+        isOn = true
+        changeWindow()
     }
 
     func leave() {
-        guard isOn else { return }
+        guard isOn, !isLeaving else { return }
+        isLeaving = true
         DetailWidth.shared.restoreWidthWhenShown()
-        set(false)
+        changeWindow()
+        guard let stage else { return left() }
+        stage.slideOut { [self] in left() }
     }
 
-    /// At once: the inspector's slide would show the list growing under the detail, or end by
-    /// putting the divider elsewhere (`DetailWidth`).
-    private func set(_ isOn: Bool) {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) { self.isOn = isOn }
+    /// The focus's layout gives way to the pane's, under it by now, in a fade.
+    private func left() {
+        stage?.fadeWindow()
+        isLeaving = false
+        isOn = false
+        WebDocumentContainer.claimAll(leaving: stage)
+        stage = nil
+    }
+
+    /// Once the slide's first frame is on its way. At once, not with the inspector's own slide:
+    /// that would end by putting the divider elsewhere (`DetailWidth`).
+    private func changeWindow() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [self] in
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            stage?.fadeToolbar()
+            withTransaction(transaction) { hasWindow = isOn && !isLeaving }
+        }
     }
 
     /// The list and the pages take the single keys themselves. With the focus on, the keyboard may

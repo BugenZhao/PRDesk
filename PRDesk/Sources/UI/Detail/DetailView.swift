@@ -6,8 +6,6 @@ struct DetailView: View {
     @Environment(AppModel.self) private var model
     /// The pages live as long as the window, so switching items or tabs doesn't reload them.
     let pages: DetailPages
-    /// Whether the inspector is open; its toolbar items otherwise linger after it closes.
-    let isShown: Bool
     var isFocused = false
     /// How wide a conversation is read with the focus on; a window's width makes lines too long.
     private static let readingWidth: CGFloat = 820
@@ -43,7 +41,6 @@ struct DetailView: View {
                 page.hoverLink = { [model, linkPopover] hover in linkPopover.hover(hover, model: model) }
             }
         }
-        .modifier(DetailToolbar(isShown: isShown, isFocused: isFocused, showsTabs: isShown && model.selectedItem?.kind == .pullRequest, tab: $model.detailTab))
     }
 
     @ViewBuilder
@@ -60,7 +57,7 @@ struct DetailView: View {
                         .background(isFocused ? Color.pageGround : .clear)
                 }
             case .commits:
-                CommitsView(item: item, detail: detail, state: pages.review(of: item), isFocused: isFocused)
+                CommitsView(item: item, detail: detail, state: pages.review(of: item), isFocused: isFocused, holdsTree: isFocused && DetailFocus.shared.isArriving)
                     .id(item.id)
             }
         } else if case let .failed(message) = model.detailState {
@@ -79,25 +76,16 @@ struct DetailView: View {
     }
 }
 
-/// The Conversation / Commits tabs in the detail's part of the window toolbar. Its own
-/// modifier, so the toolbar is only rebuilt when the tabs come or go, not on every selection.
-private struct DetailToolbar: ViewModifier {
+/// The pane's part of the window toolbar. Its own modifier, so the toolbar is only rebuilt when the
+/// tabs come or go, not on every selection.
+struct PaneToolbar: ViewModifier {
+    @Environment(AppModel.self) private var model
+    /// Whether the inspector is open and not under the focus; its items otherwise linger.
     let isShown: Bool
-    let isFocused: Bool
-    let showsTabs: Bool
-    @Binding var tab: DetailView.DetailTab
 
     func body(content: Content) -> some View {
         content.toolbar {
-            if isFocused {
-                // Where the list's own controls were; the tabs in the window's middle.
-                ToolbarItem(placement: .navigation) {
-                    FocusButton()
-                }
-                if showsTabs {
-                    ToolbarItem(placement: .principal) { tabs }
-                }
-            } else if isShown {
+            if isShown {
                 // The focus's button at the pane's leading end; the tabs over the pane they
                 // switch, only for a PR; the detail toggle at the trailing end, the window's
                 // corner, where the list has it with the pane hidden.
@@ -105,8 +93,8 @@ private struct DetailToolbar: ViewModifier {
                     FocusButton()
                 }
                 ToolbarSpacer(.flexible)
-                if showsTabs {
-                    ToolbarItem { tabs }
+                if model.selectionIsPullRequest {
+                    ToolbarItem { DetailTabs() }
                     ToolbarSpacer(.flexible)
                 }
                 ToolbarItem {
@@ -115,9 +103,15 @@ private struct DetailToolbar: ViewModifier {
             }
         }
     }
+}
 
-    private var tabs: some View {
-        Picker("View", selection: $tab) {
+/// The Conversation / Commits tabs, over the pane or in the focus's toolbar.
+struct DetailTabs: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        Picker("View", selection: $model.detailTab) {
             Text("Conversation").tag(DetailView.DetailTab.conversation)
             Text("Commits").tag(DetailView.DetailTab.commits)
         }

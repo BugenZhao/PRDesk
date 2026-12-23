@@ -35,9 +35,14 @@ struct MainView: View {
 
     private var isFocused: Bool { DetailFocus.shared.isOn }
 
-    /// The pane beside the list: not under the focus, which has the detail to itself.
+    /// The pane beside the list: not under the focus.
     private var showsPane: Binding<Bool> {
-        Binding(get: { showsDetail && !isFocused }, set: { if !isFocused { showsDetail = $0 } })
+        Binding(
+            get: { showsDetail && !DetailFocus.shared.hasWindow },
+            // The inspector says so itself when the focus has put it away, and may say it late: only
+            // what the viewer does (the divider dragged to the edge) is the setting.
+            set: { if !DetailFocus.shared.isOn, !DetailFocus.shared.hasWindow { showsDetail = $0 } }
+        )
     }
 
     var body: some View {
@@ -86,36 +91,48 @@ struct MainView: View {
                 onAutoSelect: { model.autoSelect($0) },
                 onOpenLink: { model.open($0) },
                 onStepInStack: { model.stepInStack($0) },
-                listUndoManager: model.undoManager,
-                isHidden: isFocused
+                listUndoManager: model.undoManager
             )
-            .allowsHitTesting(!isFocused)
-            .accessibilityHidden(isFocused)
-            if isFocused {
-                DetailView(pages: pages, isShown: true, isFocused: true)
-                    // The ground the inspector gives it beside the list, for the header and the
-                    // toolbar, whose own, white, would be over it. The pages have an opaque one
-                    // over it (`pageGround`).
-                    .background { InspectorGround().ignoresSafeArea() }
-                    .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
-            }
+            // As wide as it was under the focus: not laid out for a width it isn't seen at.
+            .frame(width: isFocused ? listWidth : nil)
         }
+        // The window can still get narrower than that.
+        .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .frame(minWidth: Self.listMinWidth, maxHeight: .infinity)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if !isFocused { listWidth = $0 } }
         .inspector(isPresented: showsPane) {
             Group {
-                // One detail at a time: the pages are in one place.
-                if isFocused { Color.clear } else { DetailView(pages: pages, isShown: showsDetail) }
+                // Made again as the focus begins to go, for it to be there when it is gone.
+                if DetailFocus.shared.hasWindow { Color.clear } else { DetailView(pages: pages) }
             }
+            .modifier(PaneToolbar(isShown: showsPane.wrappedValue))
             .background(DetailWidth.Anchor(range: Self.detailMinWidth ... detailMaxWidth, idealWidth: Self.detailIdealWidth))
             .inspectorColumnWidth(min: Self.detailMinWidth, ideal: Self.detailIdealWidth, max: detailMaxWidth)
         }
+        .overlay {
+            if isFocused {
+                FocusStage {
+                    DetailView(pages: pages, isFocused: true)
+                        // The ground the inspector gives it beside the list, for the header and the
+                        // toolbar. The pages have an opaque one over it (`pageGround`).
+                        .background { InspectorGround().ignoresSafeArea() }
+                }
+                .ignoresSafeArea(edges: .top)
+            }
+        }
+        // The toolbar's own, white, would be over the header's.
+        .toolbarBackgroundVisibility(isFocused ? .hidden : .automatic, for: .windowToolbar)
         // Nothing left to focus on.
         .onChange(of: model.hasSelection) { if !model.hasSelection { DetailFocus.shared.leave() } }
         .onChange(of: isFocused) { if !isFocused { model.requestTableFocus() } }
         .toolbar {
-            // The list's own, gone with it under the focus.
-            if !isFocused {
+            if DetailFocus.shared.hasWindow {
+                // Where the list's own controls were; the tabs in the window's middle.
+                ToolbarItem(placement: .navigation) { FocusButton() }
+                if model.selectionIsPullRequest {
+                    ToolbarItem(placement: .principal) { DetailTabs() }
+                }
+            } else {
                 // At the list's leading end, so it moves with the list rather than sitting at the
                 // window's middle, which a wide detail pane takes.
                 ToolbarItem(placement: .navigation) {

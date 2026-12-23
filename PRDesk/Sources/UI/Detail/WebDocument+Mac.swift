@@ -122,23 +122,24 @@ final class DocumentWebView: WKWebView {
     }
 }
 
-/// Hosts a document's web view, which moves into the container made last: the detail going into the
-/// focus or out of it has the old one updated once more after the new one is made, and it took the
-/// web view back with it. An old one takes it again only once nobody has it.
+/// Hosts a document's web view, which moves into the container that came into the window last: the
+/// detail going into the focus has the old one updated once more after that, and it took the web
+/// view back with it. An old one takes it again only once it is in no window.
 struct WebDocumentView: NSViewRepresentable {
     let document: WebDocument
     let key: String
     let payload: String
+    /// How wide the page is read, in the middle of a wider container; nil for all of it.
+    var readingWidth: CGFloat?
 
     func makeNSView(context _: Context) -> WebDocumentContainer {
-        let container = WebDocumentContainer()
-        container.host(document)
+        let container = WebDocumentContainer(document: document, readingWidth: readingWidth)
         document.render(key: key, payload: payload)
         return container
     }
 
     func updateNSView(_ container: WebDocumentContainer, context _: Context) {
-        if document.webView.superview == nil { container.host(document) }
+        if document.webView.window == nil { container.claim() }
         document.render(key: key, payload: payload)
     }
 
@@ -154,16 +155,41 @@ struct WebDocumentView: NSViewRepresentable {
 
 /// The web view with the find bar above it when shown.
 final class WebDocumentContainer: NSView, @MainActor NSTextFinderBarContainer {
+    private let document: WebDocument
+    private let readingWidth: CGFloat?
     private weak var webView: NSView?
+
+    init(document: WebDocument, readingWidth: CGFloat?) {
+        self.document = document
+        self.readingWidth = readingWidth
+        super.init(frame: .zero)
+        Self.all.add(self)
+    }
+
+    @available(*, unavailable)
+    required init?(coder _: NSCoder) { fatalError() }
+
+    private static let all = NSHashTable<WebDocumentContainer>.weakObjects()
+
+    /// The pages go from the focus to the pane's containers: at once, or its view, made or kept
+    /// while the focus slid back, would have them only when something next updates it.
+    static func claimAll(leaving stage: NSView?) {
+        for container in all.allObjects where stage.map({ !container.isDescendant(of: $0) }) ?? true { container.claim() }
+    }
 
     override var isFlipped: Bool { true }
 
-    func host(_ document: WebDocument) {
+    /// Takes the web view, once in the window: moved from place to place in one window it keeps
+    /// what it has drawn; taken out of it on the way, it came back empty and drew itself again.
+    /// Going out of the focus, the pane's is made while the focus still slides, showing the page:
+    /// it waits for that (`claimAll`).
+    func claim() {
+        guard window != nil, !DetailFocus.shared.isLeaving else { return }
         let webView = document.webView
         guard webView.superview !== self else { return }
-        webView.removeFromSuperview()
         addSubview(webView)
         self.webView = webView
+        document.setting("width", "PRDesk.setReadingWidth(\(readingWidth.map { "\(Int($0))" } ?? "null"))")
         document.textFinder.findBarContainer = self
         arrange()
         takeKeyboard()
@@ -171,6 +197,7 @@ final class WebDocumentContainer: NSView, @MainActor NSTextFinderBarContainer {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
+        claim()
         takeKeyboard()
     }
 
@@ -184,7 +211,8 @@ final class WebDocumentContainer: NSView, @MainActor NSTextFinderBarContainer {
 
     /// Leaves the web view to the next container, unless it has moved on already.
     func release() {
-        if let webView, webView.superview === self { webView.removeFromSuperview() }
+        guard let webView, webView.superview === self else { return }
+        webView.removeFromSuperview()
     }
 
     var findBarView: NSView? {

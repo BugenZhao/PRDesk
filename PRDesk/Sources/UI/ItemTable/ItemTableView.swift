@@ -41,9 +41,6 @@ struct ItemTableView: NSViewRepresentable {
     var onStepInStack: (Int) -> Bool
     /// Undo for list actions, answering ⌘Z while the table has focus.
     var listUndoManager: UndoManager
-    /// Out of sight under the focus. AppKit's own hiding: made transparent by SwiftUI, the table
-    /// went on following the pointer, and its tooltips came up over the diff.
-    var isHidden = false
 
     func makeCoordinator() -> Coordinator {
         Coordinator(self)
@@ -138,11 +135,6 @@ struct ItemTableView: NSViewRepresentable {
     }
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
-        // First, as only a view in sight takes the keyboard.
-        if scroll.isHidden != isHidden {
-            scroll.isHidden = isHidden
-            context.coordinator.table?.resetToolTip()
-        }
         context.coordinator.update(self)
     }
 
