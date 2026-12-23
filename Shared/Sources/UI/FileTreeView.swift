@@ -11,8 +11,9 @@ struct FileTreeView: View {
     /// Called once a file is picked, for what the tree is in to go away.
     var onPick: () -> Void = {}
 
-    /// The row selected: the file being read, or where the arrow keys have gone, a folder too.
+    /// The row selected: the file being read, or a folder clicked.
     @State private var selection: String?
+    @FocusState private var isFiltering: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -35,6 +36,7 @@ struct FileTreeView: View {
         HStack(spacing: 5) {
             Image(systemName: "line.3.horizontal.decrease").foregroundStyle(.secondaryText)
             TextField("Filter Files", text: $state.fileFilter)
+                .focused($isFiltering)
                 .textFieldStyle(.plain)
                 .autocorrectionDisabled()
             #if os(iOS)
@@ -56,6 +58,9 @@ struct FileTreeView: View {
         ScrollViewReader { proxy in
             List(selection: $selection) {
                 ForEach(tree.nodes) { FileTreeRow(node: $0, state: state, viewed: viewed) }
+                #if os(macOS)
+                    .background(KeyboardRefusal())
+                #endif
                 #if os(iOS)
                     // A name in each and the indent say enough, closer together.
                     .listRowSeparator(.hidden)
@@ -74,6 +79,8 @@ struct FileTreeView: View {
             .onChange(of: selection) { _, selection in
                 guard let selection, selection != state.currentFile, !selection.hasSuffix("/") else { return }
                 state.openFile(selection)
+                // Or the keys for the diff would go into the field.
+                isFiltering = false
                 onPick()
             }
             .onChange(of: state.currentFile, initial: true) { _, current in
@@ -94,6 +101,23 @@ struct FileTreeView: View {
     #endif
 }
 
+#if os(macOS)
+    /// Behind a row of a list, keeps the list from taking the keyboard when clicked. The keys stay
+    /// with the diff (j, k), and the row selected, which only says where one is, stays gray instead
+    /// of the accent color. (`focusable(false)` on the list still let a click give it the keyboard.)
+    private struct KeyboardRefusal: NSViewRepresentable {
+        final class Finder: NSView {
+            override func viewDidMoveToWindow() {
+                super.viewDidMoveToWindow()
+                (enclosingScrollView?.documentView as? NSTableView)?.refusesFirstResponder = true
+            }
+        }
+
+        func makeNSView(context _: Context) -> Finder { Finder() }
+        func updateNSView(_: Finder, context _: Context) {}
+    }
+#endif
+
 private struct FileTreeRow: View {
     let node: FileTree.Node
     let state: CommitsState
@@ -111,10 +135,10 @@ private struct FileTreeRow: View {
                 ForEach(folder.children) { FileTreeRow(node: $0, state: state, viewed: viewed) }
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "folder").foregroundStyle(OnSelection(.secondaryText)).frame(width: 16).accessibilityHidden(true)
+                    Image(systemName: "folder").foregroundStyle(.secondaryText).frame(width: 16).accessibilityHidden(true)
                     Text(folder.name)
                         .truncationMode(.head)
-                        .foregroundStyle(OnSelection(folder.isTest ? .tertiaryText : .secondaryText, selected: 1))
+                        .foregroundStyle(folder.isTest ? .tertiaryText : .secondaryText)
                     Spacer(minLength: 4)
                     // Open, its files say it.
                     if !isOpen.wrappedValue { size(folder.additions, folder.deletions, isTest: false) }
@@ -131,11 +155,11 @@ private struct FileTreeRow: View {
         case let .file(file):
             let isViewed = viewed?[file.path] == .viewed
             HStack(spacing: 6) {
-                Image(systemName: Self.symbol(file)).foregroundStyle(OnSelection(Self.color(file))).frame(width: 16)
+                Image(systemName: Self.symbol(file)).foregroundStyle(Self.color(file)).frame(width: 16)
                     .accessibilityLabel(file.status.capitalized)
                 Text(file.name)
                     .truncationMode(.middle)
-                    .foregroundStyle(OnSelection(file.isTest ? AnyShapeStyle(.tertiaryText) : isViewed ? AnyShapeStyle(.secondaryText) : AnyShapeStyle(.primary), selected: 1))
+                    .foregroundStyle(file.isTest ? AnyShapeStyle(.tertiaryText) : isViewed ? AnyShapeStyle(.secondaryText) : AnyShapeStyle(.primary))
                 Spacer(minLength: 4)
                 if file.isTest {
                     size(file.additions, file.deletions, isTest: true)
@@ -145,7 +169,7 @@ private struct FileTreeRow: View {
                 if viewed != nil {
                     Image(systemName: "checkmark")
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(OnSelection(.secondaryText))
+                        .foregroundStyle(.secondaryText)
                         .opacity(isViewed ? 1 : 0)
                         .accessibilityLabel("Viewed")
                         .accessibilityHidden(!isViewed)
@@ -163,10 +187,10 @@ private struct FileTreeRow: View {
     private func size(_ additions: Int, _ deletions: Int, isTest: Bool) -> some View {
         HStack(spacing: 4) {
             if additions > 0 {
-                Text(verbatim: "+\(additions)").foregroundStyle(OnSelection(isTest ? AnyShapeStyle(.tertiaryText) : AnyShapeStyle(Color.diffAdded)))
+                Text(verbatim: "+\(additions)").foregroundStyle(isTest ? AnyShapeStyle(.tertiaryText) : AnyShapeStyle(Color.diffAdded))
             }
             if deletions > 0 {
-                Text(verbatim: "−\(deletions)").foregroundStyle(OnSelection(isTest ? AnyShapeStyle(.tertiaryText) : AnyShapeStyle(Color.diffRemoved)))
+                Text(verbatim: "−\(deletions)").foregroundStyle(isTest ? AnyShapeStyle(.tertiaryText) : AnyShapeStyle(Color.diffRemoved))
             }
         }
         .font(.caption.monospacedDigit())
@@ -199,21 +223,5 @@ private struct FileTreeRow: View {
         case "renamed", "copied": AnyShapeStyle(.blue)
         default: AnyShapeStyle(.orange)
         }
-    }
-}
-
-/// A row's own color, or white where the row is selected with the keyboard in the list: its ground
-/// is the accent color then, on which green, red and gray can hardly be read.
-private struct OnSelection: ShapeStyle {
-    let style: AnyShapeStyle
-    let selected: Double
-
-    init(_ style: some ShapeStyle, selected: Double = 0.85) {
-        self.style = AnyShapeStyle(style)
-        self.selected = selected
-    }
-
-    func resolve(in environment: EnvironmentValues) -> AnyShapeStyle {
-        environment.backgroundProminence == .increased ? AnyShapeStyle(.white.opacity(selected)) : style
     }
 }
