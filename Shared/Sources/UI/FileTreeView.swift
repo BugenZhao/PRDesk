@@ -111,10 +111,10 @@ private struct FileTreeRow: View {
                 ForEach(folder.children) { FileTreeRow(node: $0, state: state, viewed: viewed) }
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "folder").foregroundStyle(.secondaryText).frame(width: 16).accessibilityHidden(true)
+                    Image(systemName: "folder").foregroundStyle(OnSelection(.secondaryText)).frame(width: 16).accessibilityHidden(true)
                     Text(folder.name)
                         .truncationMode(.head)
-                        .foregroundStyle(folder.isTest ? .tertiaryText : .secondaryText)
+                        .foregroundStyle(OnSelection(folder.isTest ? .tertiaryText : .secondaryText, selected: 1))
                     Spacer(minLength: 4)
                     // Open, its files say it.
                     if !isOpen.wrappedValue { size(folder.additions, folder.deletions, isTest: false) }
@@ -131,11 +131,11 @@ private struct FileTreeRow: View {
         case let .file(file):
             let isViewed = viewed?[file.path] == .viewed
             HStack(spacing: 6) {
-                Image(systemName: Self.symbol(file)).foregroundStyle(Self.color(file)).frame(width: 16)
+                Image(systemName: Self.symbol(file)).foregroundStyle(OnSelection(Self.color(file))).frame(width: 16)
                     .accessibilityLabel(file.status.capitalized)
                 Text(file.name)
                     .truncationMode(.middle)
-                    .foregroundStyle(file.isTest ? AnyShapeStyle(.tertiaryText) : isViewed ? AnyShapeStyle(.secondaryText) : AnyShapeStyle(.primary))
+                    .foregroundStyle(OnSelection(file.isTest ? AnyShapeStyle(.tertiaryText) : isViewed ? AnyShapeStyle(.secondaryText) : AnyShapeStyle(.primary), selected: 1))
                 Spacer(minLength: 4)
                 if file.isTest {
                     size(file.additions, file.deletions, isTest: true)
@@ -145,7 +145,7 @@ private struct FileTreeRow: View {
                 if viewed != nil {
                     Image(systemName: "checkmark")
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondaryText)
+                        .foregroundStyle(OnSelection(.secondaryText))
                         .opacity(isViewed ? 1 : 0)
                         .accessibilityLabel("Viewed")
                         .accessibilityHidden(!isViewed)
@@ -163,10 +163,10 @@ private struct FileTreeRow: View {
     private func size(_ additions: Int, _ deletions: Int, isTest: Bool) -> some View {
         HStack(spacing: 4) {
             if additions > 0 {
-                Text(verbatim: "+\(additions)").foregroundStyle(isTest ? AnyShapeStyle(.tertiaryText) : AnyShapeStyle(Color.diffAdded))
+                Text(verbatim: "+\(additions)").foregroundStyle(OnSelection(isTest ? AnyShapeStyle(.tertiaryText) : AnyShapeStyle(Color.diffAdded)))
             }
             if deletions > 0 {
-                Text(verbatim: "−\(deletions)").foregroundStyle(isTest ? AnyShapeStyle(.tertiaryText) : AnyShapeStyle(Color.diffRemoved))
+                Text(verbatim: "−\(deletions)").foregroundStyle(OnSelection(isTest ? AnyShapeStyle(.tertiaryText) : AnyShapeStyle(Color.diffRemoved)))
             }
         }
         .font(.caption.monospacedDigit())
@@ -199,5 +199,21 @@ private struct FileTreeRow: View {
         case "renamed", "copied": AnyShapeStyle(.blue)
         default: AnyShapeStyle(.orange)
         }
+    }
+}
+
+/// A row's own color, or white where the row is selected with the keyboard in the list: its ground
+/// is the accent color then, on which green, red and gray can hardly be read.
+private struct OnSelection: ShapeStyle {
+    let style: AnyShapeStyle
+    let selected: Double
+
+    init(_ style: some ShapeStyle, selected: Double = 0.85) {
+        self.style = AnyShapeStyle(style)
+        self.selected = selected
+    }
+
+    func resolve(in environment: EnvironmentValues) -> AnyShapeStyle {
+        environment.backgroundProminence == .increased ? AnyShapeStyle(.white.opacity(selected)) : style
     }
 }
