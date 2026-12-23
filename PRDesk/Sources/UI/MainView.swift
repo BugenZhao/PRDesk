@@ -86,13 +86,17 @@ struct MainView: View {
                 onAutoSelect: { model.autoSelect($0) },
                 onOpenLink: { model.open($0) },
                 onStepInStack: { model.stepInStack($0) },
-                listUndoManager: model.undoManager
+                listUndoManager: model.undoManager,
+                isHidden: isFocused
             )
-            .opacity(isFocused ? 0 : 1)
             .allowsHitTesting(!isFocused)
             .accessibilityHidden(isFocused)
             if isFocused {
                 DetailView(pages: pages, isShown: true, isFocused: true)
+                    // The pane's ground, which the inspector gives it beside the list: the pages'
+                    // cards are white, and need it to stand out. The window's own, so that it is
+                    // under the toolbar too: a view's there brings out the toolbar's white one.
+                    .containerBackground(Color(nsColor: .underPageBackgroundColor), for: .window)
             }
         }
         .frame(minWidth: Self.listMinWidth, maxHeight: .infinity)
