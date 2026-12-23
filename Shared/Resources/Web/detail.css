@@ -205,6 +205,7 @@ html[data-platform="phone"] .reactions > .icon-link::after { content: ""; positi
 .commits { font-size: 11px; padding: 1px 10px; position: relative; }
 .commits > .row { padding: 0; }
 .commit { font: 11px/15px var(--mono); color: var(--secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 22px; }
+.sha { font-family: var(--mono); }
 .commits > .more { color: var(--tertiary); padding-left: 22px; }
 
 /* MARK: Files */

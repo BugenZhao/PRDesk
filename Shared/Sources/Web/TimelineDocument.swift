@@ -84,13 +84,13 @@ struct TimelineDocument {
                 // Merging closes it too, which GitHub lists right after.
                 let isMergesClose = entry.kind == .closed && index > 0 && groups[index - 1].entries.last?.kind == .merged
                 if let title = entry.outlineTitle, !isMergesClose {
-                    outline.event(title, symbol: entry.symbol, isPush: entry.kind == .forcePush, at: entry.at, block: entry.id)
+                    outline.event(title, sha: entry.kind == .forcePush ? entry.detail : nil, symbol: entry.symbol, isPush: entry.kind == .forcePush, at: entry.at, block: entry.id)
                 }
                 blocks.append(builder.event(entry, isNew: isNew))
             case let .commits(entries):
                 let last = entries[entries.count - 1]
                 let sha = (last.detail ?? "").prefix { $0 != " " }
-                outline.event("pushed \(sha)", symbol: "arrow.up.circle", isPush: true, at: last.at, block: group.id)
+                outline.event("pushed", sha: String(sha), symbol: "arrow.up.circle", isPush: true, at: last.at, block: group.id)
                 blocks.append(builder.commits(entries, id: group.id, isNew: isNew))
             case let .reviewRequests(entries):
                 blocks.append(builder.reviewRequests(entries, id: group.id, isNew: isNew))
@@ -306,6 +306,9 @@ struct TimelineDocument {
                 let title = (entry.detail ?? "").htmlEscaped
                 let link = entry.url.map { #"<a href="\#($0.htmlEscaped)">\#(title)</a>"# } ?? title
                 html += #"<span class="text">mentioned this in \#(link)</span>"#
+            case .forcePush:
+                let sha = entry.detail.map { #" to <span class="sha">\#($0.htmlEscaped)</span>"# } ?? ""
+                html += #"<span class="text">force-pushed\#(sha)</span>"#
             default:
                 html += #"<span class="text">\#(entry.eventText.htmlEscaped)</span>"#
             }
@@ -500,7 +503,7 @@ private extension TimelineEntry {
     /// What the outline calls what came after it; nil for what it leaves out.
     var outlineTitle: String? {
         switch kind {
-        case .forcePush: "force-pushed\(detail.map { " \($0)" } ?? "")"
+        case .forcePush: "force-pushed"
         case .merged: "merged"
         case .closed: "closed"
         case .reopened: "reopened"
@@ -510,7 +513,6 @@ private extension TimelineEntry {
 
     var eventText: String {
         switch kind {
-        case .forcePush: "force-pushed\(detail.map { " to \($0)" } ?? "")"
         case .merged: "merged this"
         case .closed: "closed this"
         case .reopened: "reopened this"

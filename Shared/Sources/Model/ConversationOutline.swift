@@ -26,6 +26,8 @@ struct ConversationOutline: Equatable, Sendable {
         let id: String
         var kind: Kind
         var title: String
+        /// The commit a push ended at, after the title.
+        var sha: String?
         /// The whole of what the title cuts short.
         var tooltip: String?
         var at: Date?
@@ -99,17 +101,18 @@ extension ConversationOutline {
 
         /// A push, a force push, or a change of the item's state, shown as `block`. Pushes with
         /// nothing said between them are one, by the last.
-        mutating func event(_ title: String, symbol: String, isPush: Bool, at: Date, block: String) {
+        mutating func event(_ title: String, sha: String? = nil, symbol: String, isPush: Bool, at: Date, block: String) {
             hasPush = hasPush || isPush
             if isPush, let last = sections.last, last.isPush, last.node.children.isEmpty {
                 sections[sections.count - 1].node.kind = .section(symbol: symbol)
                 sections[sections.count - 1].node.title = title
+                sections[sections.count - 1].node.sha = sha
                 sections[sections.count - 1].node.at = at
                 return
             }
             let id = "section-\(block)"
             sections.append(Section(
-                node: Node(id: id, kind: .section(symbol: symbol), title: title, at: at),
+                node: Node(id: id, kind: .section(symbol: symbol), title: title, sha: sha, at: at),
                 anchor: Anchor(id: id, block: block, isSection: true), isPush: isPush
             ))
         }

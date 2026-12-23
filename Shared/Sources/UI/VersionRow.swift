@@ -9,21 +9,21 @@ struct VersionRow: View {
 
     var body: some View {
         LabeledContent("Version") {
-            Text(text)
+            text
                 .foregroundStyle(.secondaryText)
                 .textSelection(.enabled)
         }
         .task { behind = await model.commitsBehindMain() }
     }
 
-    private var text: String {
-        guard let commit = AppVersion.commit else { return "Not an install" }
+    private var text: Text {
+        guard let commit = AppVersion.commit else { return Text("Not an install") }
         let lag = switch behind {
         case nil: ""
         case 0?: " · up to date"
         case 1?: " · 1 commit behind main"
         case let count?: " · \(count) commits behind main"
         }
-        return commit + lag
+        return Text("\(Text(verbatim: commit).monospaced())\(lag)")
     }
 }

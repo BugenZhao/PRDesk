@@ -81,7 +81,8 @@ private struct OutlineLabel: View {
             switch node.kind {
             case let .section(symbol):
                 icon(symbol)
-                Text(node.title).foregroundStyle(.secondaryText).frame(maxWidth: .infinity, alignment: .leading)
+                Text("\(node.title)\(node.sha.map { Text(" \(Text($0).monospaced())") } ?? Text(""))")
+                    .foregroundStyle(.secondaryText).frame(maxWidth: .infinity, alignment: .leading)
             case let .entry(login, verdict):
                 avatar(login)
                 title
@@ -147,7 +148,7 @@ private struct OutlineLabel: View {
         case .lone(_, true), .thread(true): "Resolved"
         default: nil
         }
-        return [[login, age].compactMap(\.self).joined(separator: ", "), node.tooltip ?? node.title, resolved]
+        return [[login, age].compactMap(\.self).joined(separator: ", "), node.tooltip ?? [node.title, node.sha].compactMap(\.self).joined(separator: " "), resolved]
             .compactMap(\.self).filter { !$0.isEmpty }.joined(separator: "\n")
     }
 }

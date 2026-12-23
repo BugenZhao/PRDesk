@@ -362,7 +362,7 @@ struct CommitsView: View {
                 .disabled(history.range(option) == nil)
             }
         } label: {
-            Text(title(history, range: range))
+            title(history, range: range)
         }
         #if os(macOS)
             .menuStyle(.borderlessButton)
@@ -375,7 +375,7 @@ struct CommitsView: View {
     private func rangeButton(_ history: CommitHistory, range: CommitRange) -> some View {
         Button { showsRanges.toggle() } label: {
             HStack(spacing: 4) {
-                Text(title(history, range: range))
+                title(history, range: range)
                 Text("· \(Self.count(history.commits.count, "commit"))").foregroundStyle(.secondaryText)
                 Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.tertiaryText)
             }
@@ -421,19 +421,20 @@ struct CommitsView: View {
     }
 
     /// What the diff shows: the preset, or what the selection covers.
-    private func title(_ history: CommitHistory, range: CommitRange) -> String {
-        guard !state.selection.isEmpty else { return (state.preset ?? .all).title }
+    private func title(_ history: CommitHistory, range: CommitRange) -> Text {
+        func sha(_ text: some StringProtocol) -> Text { Text(verbatim: String(text)).monospaced() }
+        guard !state.selection.isEmpty else { return Text((state.preset ?? .all).title) }
         switch range {
-        case let .commit(sha):
-            return "Commit \(history.commit(matching: sha)?.shortOid ?? String(sha.prefix(7)))"
+        case let .commit(oid):
+            return Text("Commit \(sha(history.commit(matching: oid)?.shortOid ?? String(oid.prefix(7))))")
         case let .compare(base, head):
             let indices = history.commits.indices.filter { state.selection.contains(history.commits[$0].oid) }
             if let low = indices.first, let high = indices.last {
-                return "\(high - low + 1) commits"
+                return Text("\(high - low + 1) commits")
             }
-            return "Force push \(base.prefix(7)) → \(head.prefix(7))"
+            return Text("Force push \(sha(base.prefix(7))) → \(sha(head.prefix(7)))")
         case .all:
-            return CommitHistory.Preset.all.title
+            return Text(CommitHistory.Preset.all.title)
         }
     }
 
