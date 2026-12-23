@@ -97,6 +97,8 @@ struct MainView: View {
                     // cards are white, and need it to stand out. The window's own, so that it is
                     // under the toolbar too: a view's there brings out the toolbar's white one.
                     .containerBackground(Color(nsColor: .underPageBackgroundColor), for: .window)
+                    // The toolbar's own, white, came back once the page was scrolled.
+                    .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
             }
         }
         .frame(minWidth: Self.listMinWidth, maxHeight: .infinity)
