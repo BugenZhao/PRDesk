@@ -271,16 +271,18 @@ html[data-platform="phone"] .fhead > :is(.vbox, .file-more)::after { content: ""
 .l.t > .n:nth-child(2) { box-shadow: inset -2px 0 var(--tertiary); }
 /* Lines left out between the changes, and the buttons that bring them out. */
 .l.g {
-  display: flex; align-items: center; gap: 6px; min-height: 20px; color: var(--secondary);
+  display: flex; min-height: 20px; color: var(--secondary);
   background: rgba(56, 139, 253, .09); -webkit-user-select: none; user-select: none;
 }
+.gap-body { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
 .l.g button { font: inherit; color: inherit; background: none; border: 0; padding: 2px 4px; border-radius: 4px; }
 .l.g button:hover { color: var(--label); background: rgba(56, 139, 253, .18); }
 .gap-steps { flex: none; display: flex; justify-content: flex-end; width: calc(2 * (var(--nw) + 10px)); }
 .gap-steps .sym { display: block; }
-.gap-all { flex: none; }
+/* Words of the app's, not lines of the file. */
+.l.g .gap-all, .gap-note { flex: none; font-family: -apple-system, system-ui; }
 .gap-heading { color: var(--tertiary); white-space: pre; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.gap-note { flex: none; color: -apple-system-orange; }
+.gap-note { color: -apple-system-orange; }
 .file.loading .l.g { opacity: .5; }
 .whole-act { display: none; }
 html:not([data-platform="phone"]) .file.expandable:not(.collapsed) .whole-act { display: inline-flex; }
@@ -312,7 +314,9 @@ html[data-platform="phone"] .gap-steps { width: auto; }
 .nowrap .diff:not(.split) .l > .n:nth-child(2) { left: calc(var(--nw) + 10px); }
 .nowrap .diff:not(.split) .l.a > .n { background: linear-gradient(rgba(46, 160, 67, .24), rgba(46, 160, 67, .24)), var(--text-bg); }
 .nowrap .diff:not(.split) .l.d > .n { background: linear-gradient(rgba(248, 81, 73, .24), rgba(248, 81, 73, .24)), var(--text-bg); }
-.nowrap .diff:not(.split) .l.g { position: sticky; left: 0; width: max-content; }
+/* Its ground as wide as the lines, its words in sight wherever they are scrolled to. */
+.nowrap .diff:not(.split) .gap-body { position: sticky; left: 0; flex: none; }
+.nowrap .diff:not(.split) .gap-heading { max-width: 36ch; }
 
 /* highlight.js, GitHub's colors. */
 .hljs-doctag, .hljs-keyword, .hljs-meta .hljs-keyword, .hljs-template-tag, .hljs-template-variable, .hljs-type, .hljs-variable.language_ { color: #cf222e; }

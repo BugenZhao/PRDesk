@@ -579,11 +579,11 @@ const PRDesk = (() => {
     const button = (how, symbol, title) => `<button class="gap-act" data-how="${how}" title="${title}"><i class="sym s-${symbol}"></i></button>`;
     const note = state === "failed" ? '<span class="gap-note">The file couldn’t be loaded</span>'
       : state === "changed" ? '<span class="gap-note">The file has changed since; refresh to see it</span>' : "";
-    return `<div class="l g" data-gap="${line.gap}"><span class="gap-steps">`
+    return `<div class="l g" data-gap="${line.gap}"><span class="gap-body"><span class="gap-steps">`
       + (steps && !line.isFirst ? button("top", "chevron-down", `Show ${expandStep} more lines from above`) : "")
       + (steps && !line.isLast ? button("foot", "chevron-up", `Show ${expandStep} more lines from below`) : "")
       + `</span><button class="gap-all" data-how="all" title="Show all of them">${count}</button>`
-      + `${note}<span class="gap-heading">${escapeHTML(line.heading)}</span></div>`;
+      + `${note}<span class="gap-heading">${escapeHTML(line.heading)}</span></span></div>`;
   }
 
   /**
