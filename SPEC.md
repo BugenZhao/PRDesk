@@ -718,7 +718,8 @@ the iPad to read rather than work out again (§9, Badges).
       past the quotes it begins with (a comment that is only a quote shows that). Picking one goes
       to it and opens its card
     - In a long description, its headings; in a review, its inline threads as `file:line`, dimmed
-      once resolved. One person's consecutive reviews of one thread each are one entry, and a
+      once resolved. One on code that has changed since (outdated) and not resolved has a small
+      clock and isn't dimmed: most such threads still wait for an answer. One person's consecutive reviews of one thread each are one entry, and a
       review that is only one thread is that thread
     - Labels, mentions, review requests and commands to tooling aren't listed
     - The entry at the top of the page is selected as it scrolls, or the folded one it is in. All
@@ -1107,8 +1108,9 @@ Commits a tap picks one commit (again for the preset) and a row's menu extends t
 A diff's options (Wrap Lines, Expand All, Collapse All) are behind ••• at the end of its bar, which
 has to fit a phone. The outline and the file tree (§6) are behind a button at the leading end of
 the bar at the pane's foot, the one of the tab showing: beside the page where the pane has the room
-(an iPad on its side with the list put away), going up with the header, else in a popover, or a
-sheet on a phone, which a pick puts away. Show Whole File is in a file's ⋯.
+(an iPad on its side with the list put away), going up with the header, else in a popover
+as tall as its rows need, up to the window's height, or a sheet on a phone (all of the height for more
+than 9 rows, else half; dragged between the two), which a pick puts away. Show Whole File is in a file's ⋯.
 
 A pull request's Conversation and Commits are pages side by side: a swipe turns them, as do the
 tabs, and each keeps its own place. Commits loads when first shown or swiped towards.

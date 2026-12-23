@@ -113,6 +113,8 @@ struct FileTreeView: View {
 
 extension FileTree.Node: TreeNode {
     var subnodes: [Self]? { if case let .folder(folder) = self { folder.children } else { nil } }
+    /// It and all that is in it.
+    var count: Int { (subnodes ?? []).reduce(1) { $0 + $1.count } }
 }
 
 private extension CommitsState {

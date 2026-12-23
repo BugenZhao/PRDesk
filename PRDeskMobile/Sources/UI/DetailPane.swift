@@ -591,10 +591,17 @@ private struct TreeButton: View {
                 }
             }
             .padding(.top, 8)
-            .frame(minWidth: 340, idealWidth: 380, minHeight: 300, idealHeight: 560)
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
+            .modifier(TreePresentation(rows: rows))
         }
+    }
+
+    /// How many the tree has, all open.
+    private var rows: Int {
+        if let review, review.showsFiles {
+            // With the filter over them; not known while they load.
+            return review.loaded.map { FileTree($0.changes, filter: "").nodes.reduce(1) { $0 + $1.count } } ?? 12
+        }
+        return conversation.outline.nodes.reduce(0) { $0 + $1.count }
     }
 
     private var isPresented: Binding<Bool> {
@@ -606,6 +613,27 @@ private struct TreeButton: View {
                 review?.showsFiles = false
             }
         )
+    }
+}
+
+/// A tree out in a popover is as tall as its rows, as far as the window has room (the system sees to
+/// that); a sheet on a phone starts at its full height when half of that doesn't hold them. The size
+/// it comes with stays while folders fold under the finger.
+private struct TreePresentation: ViewModifier {
+    @ScaledMetric(relativeTo: .subheadline) private var rowHeight: CGFloat = 42
+    @State private var detent: PresentationDetent
+    let rows: Int
+
+    init(rows: Int) {
+        self.rows = rows
+        _detent = State(initialValue: rows > 9 ? .large : .medium)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .frame(minWidth: 340, idealWidth: 380, minHeight: 200, idealHeight: CGFloat(rows) * max(rowHeight, 42) + 28)
+            .presentationDetents([.medium, .large], selection: $detent)
+            .presentationDragIndicator(.visible)
     }
 }
 

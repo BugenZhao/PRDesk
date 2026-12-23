@@ -103,12 +103,23 @@ private struct OutlineLabel: View {
             if node.isSection, let at = node.at {
                 Text(at.compactAge()).font(.caption.monospacedDigit()).foregroundStyle(.tertiaryText)
             }
+            // Resolved, it is over whatever became of the lines.
+            if node.isOutdated, !isResolved {
+                Image(systemName: "clock.arrow.circlepath").font(.caption2).foregroundStyle(.tertiaryText).accessibilityLabel("Outdated")
+            }
             if isNew {
                 Circle().fill(.blue).frame(width: 6, height: 6).accessibilityLabel("New")
             }
         }
         .lineLimit(1)
         .help(help)
+    }
+
+    private var isResolved: Bool {
+        switch node.kind {
+        case .lone(_, true), .thread(true): true
+        default: false
+        }
     }
 
     private func icon(_ symbol: String) -> some View {
@@ -145,11 +156,8 @@ private struct OutlineLabel: View {
         default: nil
         }
         let age = node.at.map { "\($0.compactAge()) ago" }
-        let resolved: String? = switch node.kind {
-        case .lone(_, true), .thread(true): "Resolved"
-        default: nil
-        }
-        return [[login, age].compactMap(\.self).joined(separator: ", "), node.tooltip ?? [node.title, node.sha].compactMap(\.self).joined(separator: " "), resolved]
+        let state = [isResolved ? "Resolved" : nil, node.isOutdated ? "Outdated: the code has changed since" : nil].compactMap(\.self).joined(separator: ", ")
+        return [[login, age].compactMap(\.self).joined(separator: ", "), node.tooltip ?? [node.title, node.sha].compactMap(\.self).joined(separator: " "), state]
             .compactMap(\.self).filter { !$0.isEmpty }.joined(separator: "\n")
     }
 }

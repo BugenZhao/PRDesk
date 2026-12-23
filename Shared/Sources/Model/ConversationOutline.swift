@@ -31,11 +31,16 @@ struct ConversationOutline: Equatable, Sendable {
         /// The whole of what the title cuts short.
         var tooltip: String?
         var at: Date?
+        /// A thread's lines have changed since: more often than not there is still an answer due.
+        var isOutdated = false
         /// When the newest of it was said, if that is since the item was last open.
         var newAt: Date?
         var children: [Node] = []
 
         var isSection: Bool { if case .section = kind { true } else { false } }
+
+        /// It and all that is in it.
+        var count: Int { children.reduce(1) { $0 + $1.count } }
     }
 
     /// Where a node is on the page (`detail.js`).
@@ -133,7 +138,7 @@ extension ConversationOutline {
                 return Node(
                     id: comment.id, kind: .thread(isResolved: comment.isResolved == true),
                     title: Self.place(comment), tooltip: comment.line.map { "\(comment.path):\($0)" } ?? comment.path,
-                    at: entry.at, newAt: ([newAt].compactMap(\.self) + replies).max()
+                    at: entry.at, isOutdated: comment.outdated, newAt: ([newAt].compactMap(\.self) + replies).max()
                 )
             }
             guard !sections.isEmpty else { return }
