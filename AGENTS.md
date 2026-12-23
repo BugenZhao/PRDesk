@@ -546,6 +546,10 @@ are used off the main actor); no glass on content (cards, chips, rows).
   still followed the pointer and showed its tooltips.
 - Hiding the toolbar's background makes the title bar clear, and a clear one lets clicks through
   where it has no control: double-clicks zoomed nothing in the focus. `FocusStageView` takes them.
+  It moves the window by saying `mouseDownCanMoveWindow` alone, which puts it in the region the
+  window server drags by; it must keep the press (`mouseDown`) to itself, or AppKit begins a second
+  move (`performDrag`) on top of the server's. With both, the user saw the window come away from the
+  pointer between displays; that couldn't be reproduced with the tools here, only the second move.
   Don't answer `hitTest` with the title bar: it asks what is below it, for good, and the app
   crashes at the click.
 - SwiftUI lays an `NSViewRepresentable`'s view out in the window the first time it is shown, and

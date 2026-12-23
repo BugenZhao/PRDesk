@@ -66,8 +66,8 @@ final class FocusStageView: NSView {
     required init?(coder _: NSCoder) { fatalError() }
 
     /// The title bar is clear here for the header's ground to show, and lets clicks through where
-    /// it has no control. They are taken for it: a drag moves the window by itself, a double-click
-    /// is for this to act on. (Handed back to the title bar, they came here again, for good.)
+    /// it has no control. A double-click is taken here for it. (Handed back to the title bar, clicks
+    /// came here again, for good.)
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let hit = super.hitTest(point) else { return nil }
         return isTitleBar(superview?.convert(point, to: nil) ?? point) ? self : hit
@@ -77,7 +77,15 @@ final class FocusStageView: NSView {
         window.map { point.y > $0.contentLayoutRect.maxY } ?? false
     }
 
+    /// What keeps the title bar in the region the window server moves the window by, as it does by
+    /// any title bar, without the app.
     override var mouseDownCanMoveWindow: Bool { true }
+
+    /// So a press goes no further: passed on, it reached the window, which began a move of its own on
+    /// top of the server's.
+    override func mouseDown(with event: NSEvent) {
+        if !isTitleBar(event.locationInWindow) { super.mouseDown(with: event) }
+    }
 
     override func mouseUp(with event: NSEvent) {
         guard event.clickCount == 2, isTitleBar(event.locationInWindow) else { return super.mouseUp(with: event) }
