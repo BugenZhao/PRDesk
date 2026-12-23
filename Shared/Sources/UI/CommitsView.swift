@@ -71,7 +71,7 @@ struct CommitsView: View {
             if merge == nil { await load(range) }
         }
         // The marks come on their own, so the diff doesn't wait for them; again after each push.
-        .task(id: "\(item.id)-\(item.updatedAt.timeIntervalSince1970)") { await model.loadViewedFiles(for: item) }
+        .onChange(of: "\(item.id)-\(item.updatedAt.timeIntervalSince1970)", initial: true) { state.loadMarks(of: item, model: model) }
         .onChange(of: wrapLines, initial: true) { page.setting("wrap", "PRDesk.setWrap(\(wrapLines))") }
         .onChange(of: layout, initial: true) { page.setting("layout", "PRDesk.setDiffMode('\(layout.rawValue)')") }
         .onChange(of: model.viewedFiles[item.id], initial: true) { sendViewed() }

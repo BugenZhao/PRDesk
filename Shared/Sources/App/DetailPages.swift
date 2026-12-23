@@ -71,9 +71,23 @@ final class CommitsState {
     /// moves, which would undo what was picked since.
     @ObservationIgnored var followedLink: ItemLink?
 
+    /// The PR's last update the Viewed marks were fetched for.
+    @ObservationIgnored private var marksVersion: Date?
+
     init(itemID: Item.ID, page: WebDocument) {
         self.itemID = itemID
         self.page = page
+    }
+
+    /// Fetches the PR's Viewed marks, again only after an update: the tab's view is made anew with
+    /// each move into the focus and out of it, and asked every time, which was a request each. The
+    /// fetch isn't the view's, or one gone meanwhile would drop it for the next to repeat.
+    func loadMarks(of item: Item, model: AppModel) {
+        guard marksVersion != item.updatedAt else { return }
+        marksVersion = item.updatedAt
+        Task {
+            if await !model.loadViewedFiles(for: item), marksVersion == item.updatedAt { marksVersion = nil }
+        }
     }
 
     // MARK: Files

@@ -1443,11 +1443,14 @@ final class AppModel {
     private(set) var viewedFiles: [Item.ID: [String: FileViewedState]] = [:]
 
     /// Fetches the viewer's "Viewed" marks on a PR's files; on failure the page offers none.
-    func loadViewedFiles(for item: Item) async {
+    @discardableResult
+    func loadViewedFiles(for item: Item) async -> Bool {
         do {
             viewedFiles[item.id] = try await engine.fetchViewedStates(pullRequestID: item.id)
+            return true
         } catch {
             logger.error("Loading viewed files of #\(item.number) failed: \(String(describing: error), privacy: .public)")
+            return false
         }
     }
 
