@@ -52,6 +52,7 @@ struct CommitsView: View {
                         diff(range)
                     }
                 }
+                .background(isFocused ? Color.pageGround : .clear)
                 .pageBar {
                     // The bar on top, so the chevron stays where it was when the list opens.
                     toolbar(history, range: range)

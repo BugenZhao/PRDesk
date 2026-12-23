@@ -56,6 +56,8 @@ struct DetailView: View {
                     Divider()
                     ComposerView(item: item, detail: detail)
                         .frame(maxWidth: isFocused ? Self.readingWidth : .infinity)
+                        .frame(maxWidth: .infinity)
+                        .background(isFocused ? Color.pageGround : .clear)
                 }
             case .commits:
                 CommitsView(item: item, detail: detail, state: pages.review(of: item), isFocused: isFocused)
@@ -71,6 +73,8 @@ struct DetailView: View {
             }
         } else {
             DelayedProgressView()
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(isFocused ? Color.pageGround : .clear)
         }
     }
 }

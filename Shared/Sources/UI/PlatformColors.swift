@@ -17,12 +17,16 @@ extension Color {
         #endif
     }
 
-    #if os(iOS)
-        /// The ground of the detail's pages on iOS, below the header: a grouped list's, so that
-        /// the pages' cards and diffs (a grouped list's cells in color) stand out on it as they
-        /// do on the Mac's window.
-        static var pageGround: Color { Color(uiColor: .systemGroupedBackground) }
-    #endif
+    /// The ground of the detail's pages, below the header, for the pages' cards and diffs to stand
+    /// out on: a grouped list's on iOS (they are its cells in color), and on the Mac, under the
+    /// focus, the one behind a document's pages. (Beside the list the pane has the inspector's.)
+    static var pageGround: Color {
+        #if os(macOS)
+            Color(nsColor: .underPageBackgroundColor)
+        #else
+            Color(uiColor: .systemGroupedBackground)
+        #endif
+    }
 
     static var separator: Color {
         #if os(macOS)

@@ -93,11 +93,10 @@ struct MainView: View {
             .accessibilityHidden(isFocused)
             if isFocused {
                 DetailView(pages: pages, isShown: true, isFocused: true)
-                    // The pane's ground, which the inspector gives it beside the list: the pages'
-                    // cards are white, and need it to stand out. The window's own, so that it is
-                    // under the toolbar too: a view's there brings out the toolbar's white one.
-                    .containerBackground(Color(nsColor: .underPageBackgroundColor), for: .window)
-                    // The toolbar's own, white, came back once the page was scrolled.
+                    // The ground the inspector gives it beside the list, for the header and the
+                    // toolbar, whose own, white, would be over it. The pages have an opaque one
+                    // over it (`pageGround`).
+                    .background { InspectorGround().ignoresSafeArea() }
                     .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
             }
         }
@@ -345,5 +344,28 @@ private struct SyncStatus: View {
                     .help("GitHub GraphQL points left this hour; resets \(rateLimit.resetAt.formatted(.relative(presentation: .named))). Below 500, syncing slows down.")
             }
         }
+    }
+}
+
+/// The ground the system gives an inspector: a glass that takes on the color of the desktop. No
+/// material or public style of `NSGlassEffectView` is the same, so it is a split view's inspector,
+/// with nothing in it and no other pane.
+private struct InspectorGround: NSViewControllerRepresentable {
+    func makeNSViewController(context _: Context) -> NSSplitViewController {
+        let content = NSViewController()
+        content.view = NSView()
+        let inspector = NSSplitViewItem(inspectorWithViewController: content)
+        inspector.canCollapse = false
+        inspector.minimumThickness = 0
+        inspector.maximumThickness = NSSplitViewItem.unspecifiedDimension
+        let split = NSSplitViewController()
+        split.addSplitViewItem(inspector)
+        return split
+    }
+
+    func updateNSViewController(_: NSSplitViewController, context _: Context) {}
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsViewController _: NSSplitViewController, context _: Context) -> CGSize? {
+        proposal.replacingUnspecifiedDimensions()
     }
 }

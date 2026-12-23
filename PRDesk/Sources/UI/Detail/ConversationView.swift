@@ -29,6 +29,7 @@ struct ConversationView: View {
                 .frame(maxWidth: .infinity)
             Divider()
             WebDocumentView(document: page, key: item.id, payload: document.payload)
+                .background(readingWidth == nil ? .clear : Color.pageGround)
         }
         // In the page rather than around it: it scrolls from the margins too, and its scroll bar is
         // at the pane's edge.

@@ -517,6 +517,14 @@ are used off the main actor); no glass on content (cards, chips, rows).
   updates the view going away once more after making the new one: a representable that takes the
   shared web view at every update took it back, and the focus was blank. It takes it only when
   nobody has it (`WebDocumentHost`).
+- The focus's header has the inspector's own ground (`InspectorGround`: a split view's inspector
+  item with nothing in it), which takes on the desktop's color. The user asked for that very one:
+  no material looks like it (`.sidebar` is darker), nor does `NSGlassEffectView`'s public style.
+  The pages below have an opaque one (`Color.pageGround`). The toolbar's own background is hidden
+  there, or it comes back white once a page scrolls. The list under the focus is hidden by AppKit
+  (`isHidden`): made transparent, it still followed the pointer and showed its tooltips.
+- A SwiftUI `List` with `focusable(false)` still takes the keyboard when clicked on the Mac, and
+  its selection goes to the accent color: the file tree sets `refusesFirstResponder` on the table.
 - `detail.js` leaves holding the place to WebKit where rows are added or files built above
   (`overflow-anchor` works there; a correction of our own on top moved the page twice). Only a
   file whose rows are all made anew needs it by hand (`rebuildDiff`).
