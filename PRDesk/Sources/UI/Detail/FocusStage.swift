@@ -39,8 +39,8 @@ struct FocusedDetail: View {
         DetailView(pages: pages, isFocused: width == nil)
             .frame(width: width)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // The ground the inspector gives it beside the list, for the header and the
-            // toolbar. The pages have an opaque one over it (`pageGround`).
+            // The ground the inspector gives it beside the list, for the header, the toolbar, the
+            // file tree and the composer. The pages have an opaque one over it (`pageGround`).
             .background { InspectorGround().ignoresSafeArea() }
     }
 }

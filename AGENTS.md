@@ -540,10 +540,12 @@ are used off the main actor); no glass on content (cards, chips, rows).
 - The focus's header has the inspector's own ground (`InspectorGround`: a split view's inspector
   item with nothing in it), which takes on the desktop's color. The user asked for that very one:
   no material looks like it (`.sidebar` is darker), nor does `NSGlassEffectView`'s public style.
-  The composer is on it too; the pages have an opaque one (`Color.pageGround`). The toolbar's own background is hidden
-  there, or it comes back white once a page scrolls. The list and the pane under the focus are
-  hidden by AppKit once it is all over them (`DetailWidth.setCovered`): only out of sight, the list
-  still followed the pointer and showed its tooltips.
+  The composer and the file tree are on it too (the user's pick of four such ranges, compared in
+  pictures); the pages have an opaque one (`Color.pageGround`). Its color shows only in a window
+  really in front on the screen: pictures of a window by itself come out gray. The toolbar's own
+  background is hidden there, or it comes back white once a page scrolls. The list and the pane
+  under the focus are hidden by AppKit once it is all over them (`DetailWidth.setCovered`): only out
+  of sight, the list still followed the pointer and showed its tooltips.
 - Hiding the toolbar's background makes the title bar clear, and a clear one lets clicks through
   where it has no control: double-clicks zoomed nothing in the focus. `FocusStageView` takes them.
   It moves the window by saying `mouseDownCanMoveWindow` alone, which puts it in the region the

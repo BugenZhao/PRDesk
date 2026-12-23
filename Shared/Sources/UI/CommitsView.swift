@@ -49,12 +49,11 @@ struct CommitsView: View {
             } else {
                 Group {
                     if let merge {
-                        mergeNote(merge)
+                        mergeNote(merge).background(ground)
                     } else {
                         diff(range)
                     }
                 }
-                .background(isFocused ? Color.pageGround : .clear)
                 .pageBar {
                     // The bar on top, so the chevron stays where it was when the list opens.
                     toolbar(history, range: range)
@@ -443,11 +442,12 @@ struct CommitsView: View {
     private func diff(_ range: CommitRange) -> some View {
         if let loaded = state.loaded, loaded.range == range {
             if loaded.files.isEmpty {
-                ContentUnavailableView("No Changes", systemImage: "doc")
+                ContentUnavailableView("No Changes", systemImage: "doc").background(ground)
             } else {
                 HStack(spacing: 0) {
                     if showsTree, hasRoomForTree { treeColumn }
                     WebDocumentView(document: page, key: "\(item.id)#\(range.key)", payload: loaded.payload)
+                        .background(ground)
                 }
             }
         } else if let error = state.error {
@@ -458,10 +458,15 @@ struct CommitsView: View {
             } actions: {
                 Button("Retry") { Task { await load(range) } }
             }
+            .background(ground)
         } else {
-            DelayedProgressView()
+            DelayedProgressView().background(ground)
         }
     }
+
+    /// Under the diff, for its files to stand out on. In the focus the file tree beside it is on the
+    /// inspector's ground, as the header is.
+    private var ground: Color { isFocused ? .pageGround : .clear }
 
     /// The commit a range's files are as of, the new side of its diff.
     private func head(of range: CommitRange) -> String? {
