@@ -296,6 +296,9 @@ html[data-platform="phone"] .l.g button { padding: 8px 10px; cursor: pointer; }
 html[data-platform="phone"] .gap-steps { width: auto; }
 
 /* Side by side: the old file's columns (`o`) and the new one's (`w`), always wrapped. */
+/* Half the row each, whatever is in them: sharing what is left (`flex: 1`) leaves out the padding,
+   which has the line's indentation, so the middle moved with it. */
+.split .l:not(.g) > .c { flex: none; box-sizing: border-box; width: calc(50% - var(--nw) - 10px); }
 .split .n.w { border-left: 0.5px solid var(--separator); }
 .split .c.a::before { content: "+"; }
 .split .c.d::before { content: "-"; }
