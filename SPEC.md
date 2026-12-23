@@ -749,7 +749,9 @@ the iPad to read rather than work out again (§9, Badges).
     is nothing else), generated files (by name: lock files, `_pb2.py`, `.min.js`, …), deleted and
     merely renamed ones, any of more than 400 changed lines, and those viewed. Long file names drop the directory part, file
     headers stick while scrolling; syntax highlighting by extension (highlight.js, the old and
-    new sides highlighted separately); copying leaves out line numbers and +/-; soft wrap can be
+    new sides highlighted separately); copying leaves out line numbers and +/-, and Copy as
+    Diff Block (right-clicking a selection, on the Mac) copies its lines whole with them, as a
+    Markdown `diff` code block (side by side, both sides' lines); soft wrap can be
     toggled, and all files expanded or collapsed; an expanded file's diff is generated only when
     it nears the screen, and filled in before ⌘F finds
   - **Around the changes**: what is left out between the hunks is a row saying how many lines and

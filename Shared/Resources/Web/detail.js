@@ -218,6 +218,7 @@ const PRDesk = (() => {
 
   addEventListener("contextmenu", (event) => {
     if (requestMenu(event.target, event.clientX, event.clientY)) event.preventDefault();
+    else if (document.documentElement.dataset.page === "files") post({ type: "diffSelection", block: selectedDiffBlock() });
   });
 
   // Under a finger, holding stands in for the right click. The click that follows the hold's end
@@ -659,6 +660,82 @@ const PRDesk = (() => {
     }
     parts.push("</div>");
     diff.innerHTML = parts.join("");
+  }
+
+  // MARK: Copying as a diff
+
+  /**
+   * The lines of a file the selection is in, whole: side by side, those of both files next to it.
+   * In runs, parted where lines between are left out.
+   */
+  function selectedLines(element, range) {
+    if (!isFileExpanded(element) || element._file.patch == null || !range.intersectsNode(element.children[1])) return [];
+    const diff = element.children[1];
+    const lines = composeLines(element);
+    const isSideBySide = diff.classList.contains("split");
+    const rows = isSideBySide ? pairLines(lines) : lines.map((_, i) => [i, i]);
+    const cell = isSideBySide ? `.c.${diff.dataset.side ?? "w"}` : ".c";
+    const elements = element._built ? diff.querySelectorAll(".l") : [];
+    const runs = [[]];
+    const picked = [];
+    // Side by side, a change's old lines come before its new ones, as in any diff.
+    const flush = () => {
+      runs[runs.length - 1].push(...[...new Set(picked.splice(0))].sort((a, b) => a - b).map((i) => lines[i]));
+    };
+    rows.forEach(([left, right], index) => {
+      if (lines[right ?? left].kind === "g") {
+        flush();
+        runs.push([]);
+      } else if (!element._built || isSelected(elements[index], cell, range)) {
+        picked.push(...[left, right].filter((i) => i !== null));
+      }
+    });
+    flush();
+    return runs.filter((run) => run.length);
+  }
+
+  /** Whether some of a row's text is selected; an empty line's, if the selection goes over it. */
+  function isSelected(row, cell, range) {
+    if (!range.intersectsNode(row)) return false;
+    const code = row.querySelector(cell);
+    const part = document.createRange();
+    part.selectNodeContents(code);
+    if (range.compareBoundaryPoints(Range.START_TO_START, part) > 0) part.setStart(range.startContainer, range.startOffset);
+    if (range.compareBoundaryPoints(Range.END_TO_END, part) < 0) part.setEnd(range.endContainer, range.endOffset);
+    return part.toString() !== "" || (code.textContent === "" && range.intersectsNode(code));
+  }
+
+  /**
+   * The selected lines as a Markdown code block with their +, - and space; null when none are.
+   * Lines apart from each other have their numbers over them (`@@`), and several files their names.
+   */
+  function selectedDiffBlock() {
+    const selection = getSelection();
+    if (selection.isCollapsed || !selection.rangeCount) return null;
+    const range = selection.getRangeAt(0);
+    const picked = [...files.elements.values()]
+      .map((element) => ({ file: element._file, runs: selectedLines(element, range) }))
+      .filter(({ runs }) => runs.length);
+    if (!picked.length) return null;
+    const signs = { a: "+", d: "-" };
+    const text = picked.flatMap(({ file, runs }) => [
+      ...(picked.length > 1 ? [`--- a/${file.previous ?? file.name}`, `+++ b/${file.name}`] : []),
+      ...runs.flatMap((run) => [
+        ...(runs.length > 1 ? [hunkHeader(run)] : []),
+        ...run.map((line) => (signs[line.kind] ?? " ") + line.text),
+      ]),
+    ]).join("\n");
+    // Longer than any fence in the code itself.
+    const fence = "`".repeat(Math.max(3, ...[...text.matchAll(/`{3,}/g)].map(([ticks]) => ticks.length + 1)));
+    return `${fence}diff\n${text}\n${fence}\n`;
+  }
+
+  function hunkHeader(run) {
+    const side = (kind, number) => {
+      const own = run.filter((line) => line.kind !== kind);
+      return `${own[0]?.[number] ?? 0},${own.length}`;
+    };
+    return `@@ -${side("a", "old")} +${side("d", "now")} @@`;
   }
 
   // MARK: The file around the changes

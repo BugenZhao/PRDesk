@@ -70,6 +70,9 @@ final class DocumentWebView: WKWebView {
         "WKMenuItemIdentifierDownloadMedia", "WKMenuItemIdentifierInspectElement",
     ]
 
+    /// The lines of a diff selected as the page was right-clicked, as a Markdown code block.
+    var diffBlock: String?
+
     /// Read-only, so the find bar offers no Replace.
     override var isEditable: Bool { false }
 
@@ -105,6 +108,12 @@ final class DocumentWebView: WKWebView {
 
     override func willOpenMenu(_ menu: NSMenu, with event: NSEvent) {
         super.willOpenMenu(menu, with: event)
+        // Said by the page as it is right-clicked, before the menu comes.
+        if let diffBlock {
+            let item = ClosureMenuItem("Copy as Diff Block") { Platform.copy(diffBlock) }
+            let copy = menu.items.firstIndex { $0.identifier?.rawValue == "WKMenuItemIdentifierCopy" }
+            menu.insertItem(item, at: copy.map { $0 + 1 } ?? 0)
+        }
         #if DEBUG
             let unwanted = Self.unwantedMenuItems.subtracting(["WKMenuItemIdentifierInspectElement"])
         #else

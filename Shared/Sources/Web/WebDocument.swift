@@ -278,6 +278,8 @@ extension WebDocument: WKScriptMessageHandler {
                 {
                     hoverLink?(LinkHover(repo: repo, number: number, rect: CGRect(origin: point, size: CGSize(width: width, height: height)), webView: webView))
                 }
+            case "diffSelection":
+                webView.diffBlock = body["block"] as? String
             case "linkLeave":
                 hoverLink?(nil)
         #endif
