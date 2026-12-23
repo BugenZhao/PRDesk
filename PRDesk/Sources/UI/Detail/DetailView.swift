@@ -54,7 +54,6 @@ struct DetailView: View {
                     ComposerView(item: item, detail: detail)
                         .frame(maxWidth: isFocused ? Self.readingWidth : .infinity)
                         .frame(maxWidth: .infinity)
-                        .background(isFocused ? Color.pageGround : .clear)
                 }
             case .commits:
                 CommitsView(item: item, detail: detail, state: pages.review(of: item), isFocused: isFocused, holdsTree: isFocused && DetailFocus.shared.isArriving)
