@@ -556,8 +556,10 @@ const PRDesk = (() => {
     if (file) goToFile(file);
   }
 
+  /** As the viewer left it; else open, unless the app has it start folded or it is viewed. */
   function isFileExpanded(element) {
-    return files.expanded.get(element.dataset.path) ?? files.all ?? false;
+    return files.expanded.get(element.dataset.path) ?? files.all
+      ?? !(element._file.folded || viewedState(element) === "VIEWED");
   }
 
   function applyFileExpansion(element) {
@@ -616,7 +618,7 @@ const PRDesk = (() => {
       files.key = data.key;
       files.elements.clear();
       files.expanded = prior ? new Map(prior.expanded) : new Map();
-      files.all = prior ? prior.all : data.expanded ?? null;
+      files.all = prior ? prior.all : null;
       root.replaceChildren();
     }
     const elements = data.files.map((file) => {
@@ -678,7 +680,12 @@ const PRDesk = (() => {
   /** The app's marks for item `key`, sent whenever they change. */
   function setViewedFiles(key, states) {
     files.viewed = { key, states };
-    holdingPlace(() => { for (const element of files.elements.values()) applyViewed(element); });
+    holdingPlace(() => {
+      for (const element of files.elements.values()) {
+        applyViewed(element);
+        applyFileExpansion(element);
+      }
+    });
   }
 
   /** Ticking "Viewed" folds the file, as on GitHub; clearing it unfolds it. */
@@ -770,6 +777,13 @@ const PRDesk = (() => {
     if (!current) return;
     const isAtStart = current === gotoFile || current.getBoundingClientRect().top >= topInset - 1;
     goToFile(offset < 0 ? (isAtStart ? current.previousElementSibling || current : current) : current.nextElementSibling);
+  }
+
+  /** A file asked for by name: gone to, and open. */
+  function openFile(element) {
+    if (!element) return;
+    if (!isFileExpanded(element)) setFileExpanded(element, true);
+    goToFile(element);
   }
 
   /** Marks the file being read viewed, which folds it, and goes to the next. */
@@ -935,7 +949,7 @@ const PRDesk = (() => {
     setAllFiles,
     buildExpandedFiles,
     setViewedFiles,
-    goToFile(path) { goToFile(files.elements.get(path)); },
+    openFile(path) { openFile(files.elements.get(path)); },
     stepFile,
     viewFileAndStep,
     mermaidLoaded() { resolveMermaid?.(); },

@@ -36,6 +36,9 @@ final class WebDocument: NSObject {
     /// Ticks or clears a file's "Viewed" mark, by path.
     var setFileViewed: ((String, Bool) -> Void)?
 
+    /// The file at the top of the page, by the document's key and path, as it changes.
+    var fileReached: ((String, String?) -> Void)?
+
     #if os(iOS)
         /// Shows a menu the page asks for at a point of the window, set by the view showing the page.
         var menuHandler: ((MenuRequest, CGPoint) -> Void)?
@@ -265,6 +268,8 @@ extension WebDocument: WKScriptMessageHandler {
             if let path = body["path"] as? String {
                 showMenu(.file(path: path, url: body["url"] as? String ?? "", viewed: body["viewed"] as? Bool), at: point, size: size)
             }
+        case "currentFile":
+            if let key = body["key"] as? String { fileReached?(key, body["path"] as? String) }
         case "fileViewed":
             if let path = body["path"] as? String, let viewed = body["viewed"] as? Bool { setFileViewed?(path, viewed) }
         default:

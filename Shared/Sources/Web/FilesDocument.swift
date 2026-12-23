@@ -8,8 +8,6 @@ enum FilesDocument {
         /// The PR's own link, which tells links to it from links elsewhere.
         var url: String
         var files: [File]
-        /// Whether files start expanded; collapsed when nil.
-        var expanded: Bool?
     }
 
     private struct File: Encodable {
@@ -21,6 +19,8 @@ enum FilesDocument {
         var deletions: Int
         var patch: String?
         var url: String
+        /// It starts folded (`FileFolding`).
+        var folded: Bool?
         /// The whole file is a test (`TestCode`).
         var test: Bool?
         /// Otherwise, its test lines: counts, and the patch's lines as `[start, end)` pairs.
@@ -32,6 +32,7 @@ enum FilesDocument {
     /// The page's JSON, with what of the change is tests.
     struct Rendered: Sendable {
         var payload: String
+        var changes: [ChangedFile] = []
         var testAdditions = 0
         var testDeletions = 0
     }
@@ -39,13 +40,14 @@ enum FilesDocument {
     /// JSON for `PRDesk.renderFiles`; built off the main thread, as patches can run to megabytes.
     /// - Parameters:
     ///   - filesURL: the GitHub page the files link to; the PR's Files changed by default.
-    ///   - expanded: whether files start expanded.
     @concurrent
-    static func payload(_ files: [PullFile], key: String, pullURL: String, filesURL: String? = nil, expanded: Bool? = nil) async -> Rendered {
+    static func payload(_ files: [PullFile], key: String, pullURL: String, filesURL: String? = nil) async -> Rendered {
         let filesURL = filesURL ?? "\(pullURL)/files"
         var rendered = Rendered(payload: "{}")
-        let document = Document(key: key, url: pullURL, files: files.map { file in
-            let split = TestCode.split(file)
+        let splits = files.map(TestCode.split)
+        rendered.changes = FileFolding.fold(zip(files, splits).map { ChangedFile($0, split: $1) }) { files[$0].patch }
+        let entries = files.indices.map { index in
+            let (file, split) = (files[index], splits[index])
             rendered.testAdditions += split.additions
             rendered.testDeletions += split.deletions
             let inline = !split.isTestFile && !split.lines.isEmpty
@@ -53,11 +55,13 @@ enum FilesDocument {
                 name: file.filename, previous: file.previousFilename, symbol: symbol(for: file.status),
                 additions: file.additions, deletions: file.deletions, patch: file.patch,
                 url: "\(filesURL)#diff-\(anchor(file.filename))",
+                folded: rendered.changes[index].startsFolded ? true : nil,
                 test: split.isTestFile ? true : nil,
                 testAdditions: inline ? split.additions : nil, testDeletions: inline ? split.deletions : nil,
                 testLines: inline ? split.lines.map { [$0.lowerBound, min($0.upperBound, Int(Int32.max))] } : nil
             )
-        }, expanded: expanded)
+        }
+        let document = Document(key: key, url: pullURL, files: entries)
         rendered.payload = (try? String(decoding: JSONEncoder().encode(document), as: UTF8.self)) ?? "{}"
         return rendered
     }

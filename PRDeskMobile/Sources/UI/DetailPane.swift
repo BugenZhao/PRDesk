@@ -27,6 +27,8 @@ struct DetailPane: View {
     /// The pane's height between the bars, and the keyboard when it is up.
     @State private var paneHeight: CGFloat = 0
     @State private var renameText: String?
+    /// The pane is wide enough for the file tree to be beside the diff.
+    @State private var hasRoomForTree = false
 
     typealias Tab = AppModel.DetailTab
 
@@ -115,6 +117,7 @@ struct DetailPane: View {
         }
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { bars = $0 }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { paneHeight = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= CommitsState.widthForTree } action: { hasRoomForTree = $0 }
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -174,6 +177,14 @@ struct DetailPane: View {
                     .disabled(!model.canGoBack)
                 Button("Forward", systemImage: "chevron.forward") { model.goForward() }
                     .disabled(!model.canGoForward)
+            }
+        }
+        // With both tabs, going to Commits from the other: an item that came and went with the tab
+        // would have the bar made again, and cut the tabs' own animation short.
+        if item.kind == .pullRequest {
+            ToolbarSpacer(.fixed, placement: .bottomBar)
+            ToolbarItem(placement: .bottomBar) {
+                FilesButton(state: pages.review(of: item), hasRoom: hasRoomForTree)
             }
         }
         // Always there, and the bar hidden while the composer is open: taking the item out as
@@ -538,6 +549,34 @@ private struct FirstPageEdgeYield: UIViewRepresentable {
         override func reset() {
             super.reset()
             pan?.isEnabled = true
+        }
+    }
+}
+
+/// The changed files: their tree beside the diff where there is room for it, else in the system's
+/// popover out of the button (a sheet on a phone), which goes away once a file is picked.
+private struct FilesButton: View {
+    @Environment(AppModel.self) private var model
+    @Bindable var state: CommitsState
+    let hasRoom: Bool
+    @AppStorage("showsFileTree") private var showsTree = true
+
+    var body: some View {
+        Button("Files", systemImage: "list.bullet.indent") {
+            let isShowingCommits = model.detailTab == .commits
+            if hasRoom {
+                showsTree = !(showsTree && isShowingCommits)
+            } else {
+                state.showsFiles = true
+            }
+            model.detailTab = .commits
+        }
+        .popover(isPresented: $state.showsFiles) {
+            FileTreeView(state: state) { state.showsFiles = false }
+                .padding(.top, 8)
+                .frame(minWidth: 340, idealWidth: 380, minHeight: 300, idealHeight: 560)
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
         }
     }
 }

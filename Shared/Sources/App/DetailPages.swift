@@ -39,6 +39,8 @@ final class CommitsState {
     struct Loaded {
         var range: CommitRange
         var files: [PullFile]
+        /// The same, for the file tree.
+        var changes: [ChangedFile]
         var payload: String
         /// The lines of tests among them (`TestCode`).
         var testAdditions: Int
@@ -57,6 +59,14 @@ final class CommitsState {
     /// Merges whose diff the user asked for anyway.
     var shownMerges: Set<String> = []
 
+    /// The file being read, by path: the one at the top of the page, which says so.
+    var currentFile: String?
+    /// The file tree's: what it is filtered by, and the folders folded.
+    var fileFilter = ""
+    var foldedFolders: Set<String> = []
+    /// The tree is out in a popover or a sheet, where there is no room for it beside the diff.
+    var showsFiles = false
+
     /// The link to one of the PR's commits (or its changes) last followed: not again as the detail
     /// moves, which would undo what was picked since.
     @ObservationIgnored var followedLink: ItemLink?
@@ -67,6 +77,20 @@ final class CommitsState {
     }
 
     // MARK: Files
+
+    /// How wide the tab has to be to have the file tree beside the diff, and how wide that is.
+    nonisolated static let widthForTree: CGFloat = 900
+    #if os(macOS)
+        static let treeWidth: CGFloat = 270
+    #else
+        static let treeWidth: CGFloat = 300
+    #endif
+
+    /// Goes to a file and opens it, folded or not: it was asked for.
+    func openFile(_ path: String) {
+        guard let literal = WebDocument.jsonLiteral(path) else { return }
+        page.run("PRDesk.openFile(\(literal))")
+    }
 
     /// Goes to the next file of the diff, or (-1) to the start of the one being read or the one
     /// before it.

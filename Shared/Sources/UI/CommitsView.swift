@@ -13,6 +13,9 @@ struct CommitsView: View {
     var isFocused = false
 
     @State private var showsRanges = false
+    /// The tab's width, for whether the file tree fits beside the diff.
+    @State private var width: CGFloat = 0
+    @AppStorage("showsFileTree") private var showsTree = true
     /// The commit list's width, for whether titles' tags are shortened.
     @State private var listWidth: CGFloat = 0
     @AppStorage("wrapDiffLines") private var wrapLines = true
@@ -20,8 +23,7 @@ struct CommitsView: View {
     @AppStorage("showsCommitList") private var showsList = false
 
     private var page: WebDocument { state.page }
-    /// Small diffs (a commit or two) start with their files expanded.
-    private static let expandedLimit = (files: 10, lines: 600)
+    private var hasRoomForTree: Bool { width >= CommitsState.widthForTree }
 
     private var history: CommitHistory {
         CommitHistory(
@@ -62,6 +64,7 @@ struct CommitsView: View {
                 }
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .task(id: [range.key, merge?.oid]) {
             if merge == nil { await load(range) }
         }
@@ -70,6 +73,9 @@ struct CommitsView: View {
         .onChange(of: wrapLines, initial: true) { page.setting("wrap", "PRDesk.setWrap(\(wrapLines))") }
         .onChange(of: model.viewedFiles[item.id], initial: true) { sendViewed() }
         .onChange(of: item.id, initial: true) {
+            page.fileReached = { [state] key, path in
+                if key.hasPrefix(state.itemID + "#"), state.currentFile != path { state.currentFile = path }
+            }
             page.setFileViewed = { [model, itemID = item.id] path, viewed in model.setFileViewed(viewed, path: path, in: itemID) }
         }
         .onChange(of: model.linkedCommit, initial: true) { selectLinkedCommit(history) }
@@ -257,6 +263,9 @@ struct CommitsView: View {
 
     private func toolbar(_ history: CommitHistory, range: CommitRange) -> some View {
         HStack(spacing: 6) {
+            #if os(macOS)
+                treeButton
+            #endif
             if isFocused {
                 rangeButton(history, range: range)
             } else {
@@ -295,6 +304,28 @@ struct CommitsView: View {
         .font(.caption.monospacedDigit())
         .controlSize(.small)
     }
+
+    #if os(macOS)
+        /// The file tree, beside the diff where there is room, else in a popover. (On iOS it is in
+        /// the bar at the pane's foot, as this one leaves with the page.)
+        private var treeButton: some View {
+            Button {
+                if hasRoomForTree { showsTree.toggle() } else { state.showsFiles.toggle() }
+            } label: {
+                Image(systemName: "sidebar.left")
+                    .foregroundStyle(hasRoomForTree && showsTree ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondaryText))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(.trailing, 4)
+            .help(hasRoomForTree && showsTree ? "Hide the file tree" : "Show the file tree")
+            .accessibilityLabel("Files")
+            .popover(isPresented: $state.showsFiles, arrowEdge: .bottom) {
+                FileTreeView(state: state) { state.showsFiles = false }
+                    .frame(width: 340, height: 440)
+            }
+        }
+    #endif
 
     /// Lists the commits over the diff, or folds them away.
     private func listToggle(_ history: CommitHistory) -> some View {
@@ -408,7 +439,10 @@ struct CommitsView: View {
             if loaded.files.isEmpty {
                 ContentUnavailableView("No Changes", systemImage: "doc")
             } else {
-                WebDocumentView(document: page, key: "\(item.id)#\(range.key)", payload: loaded.payload)
+                HStack(spacing: 0) {
+                    if showsTree, hasRoomForTree { treeColumn }
+                    WebDocumentView(document: page, key: "\(item.id)#\(range.key)", payload: loaded.payload)
+                }
             }
         } else if let error = state.error {
             ContentUnavailableView {
@@ -423,25 +457,32 @@ struct CommitsView: View {
         }
     }
 
+    /// The file tree beside the diff.
+    @ViewBuilder private var treeColumn: some View {
+        #if os(macOS)
+            FileTreeView(state: state).frame(width: CommitsState.treeWidth)
+            Divider()
+        #else
+            ScrollingTree(state: state).frame(width: CommitsState.treeWidth)
+        #endif
+    }
+
     private func load(_ range: CommitRange) async {
         state.error = nil
         let item = item
         do {
             let files = try await model.files(for: item, in: range)
-            let lines = files.reduce(0) { $0 + $1.additions + $1.deletions }
-            let isSmall = files.count <= Self.expandedLimit.files && lines <= Self.expandedLimit.lines
             let filesURL: String? = switch range {
             case .all: nil
             case let .commit(sha): "\(item.url)/commits/\(sha)"
             case let .compare(base, head): "\(item.url)/files/\(base)..\(head)"
             }
             let rendered = await FilesDocument.payload(
-                files, key: "\(item.id)#\(range.key)", pullURL: item.url, filesURL: filesURL,
-                expanded: range != .all && isSmall ? true : nil
+                files, key: "\(item.id)#\(range.key)", pullURL: item.url, filesURL: filesURL
             )
             guard !Task.isCancelled else { return }
             state.loaded = CommitsState.Loaded(
-                range: range, files: files, payload: rendered.payload,
+                range: range, files: files, changes: rendered.changes, payload: rendered.payload,
                 testAdditions: rendered.testAdditions, testDeletions: rendered.testDeletions
             )
         } catch {
@@ -450,6 +491,31 @@ struct CommitsView: View {
         }
     }
 }
+
+#if os(iOS)
+    /// The tree's column beside a page that has the chrome over its top scroll away with it: from
+    /// below the chrome to the window's foot, under the bar there, and up with the chrome as that
+    /// leaves.
+    private struct ScrollingTree: View {
+        @Environment(PageScroll.self) private var scroll: PageScroll?
+        let state: CommitsState
+
+        var body: some View {
+            // By numbers: the page's insets are the pager's own padding, which a view here can
+            // read but not lay itself out under.
+            GeometryReader { proxy in
+                let away = min(scroll?.offset ?? 0, scroll?.chromeHeight ?? 0)
+                HStack(spacing: 0) {
+                    FileTreeView(state: state, bottomRoom: proxy.safeAreaInsets.bottom)
+                    Divider()
+                }
+                .background(Color(uiColor: .systemBackground))
+                .frame(height: proxy.size.height + away + proxy.safeAreaInsets.bottom)
+                .offset(y: -away)
+            }
+        }
+    }
+#endif
 
 private struct CommitRow: View {
     let commit: PRCommit
