@@ -378,6 +378,7 @@ const PRDesk = (() => {
     elements: new Map(),
     expanded: new Map(),
     all: null,
+    startFolded: true,
     saved: new Map(),
     /** The viewer's "Viewed" marks by path, for the item `key`; null until known. */
     viewed: { key: null, states: null },
@@ -910,10 +911,29 @@ const PRDesk = (() => {
     if (file) goToFile(file);
   }
 
-  /** As the viewer left it; else open, unless the app has it start folded or it is viewed. */
+  /**
+   * As the viewer left it; else folded, or where the diff is what is being read (the Mac's focus)
+   * open, unless the app has it start folded or it is viewed.
+   */
   function isFileExpanded(element) {
     return files.expanded.get(element.dataset.path) ?? files.all
-      ?? !(element._file.folded || viewedState(element) === "VIEWED");
+      ?? !(files.startFolded || element._file.folded || viewedState(element) === "VIEWED");
+  }
+
+  /**
+   * Whether files start folded, which changes with the focus. The one being read stays where it
+   * is, and open if it is scrolled into.
+   */
+  function setStartFolded(folded) {
+    if (folded === files.startFolded) return;
+    const reading = scrollY > 0 ? currentFile() : null;
+    const top = reading?.getBoundingClientRect().top;
+    if (reading && isFileExpanded(reading) && top < topInset) files.expanded.set(reading.dataset.path, true);
+    files.startFolded = folded;
+    holdingPlace(() => {
+      for (const element of files.elements.values()) applyFileExpansion(element);
+      if (reading) scrollBy(0, reading.getBoundingClientRect().top - top);
+    });
   }
 
   function applyFileExpansion(element) {
@@ -968,7 +988,10 @@ const PRDesk = (() => {
     const prior = reset ? files.saved.get(data.key) : null;
     if (reset) {
       if (files.key !== null) {
-        remember(files.saved, files.key, { scroll: scrollY, expanded: new Map(files.expanded), all: files.all });
+        remember(files.saved, files.key, {
+          scroll: scrollY, reading: currentFile()?.dataset.path, startFolded: files.startFolded,
+          expanded: new Map(files.expanded), all: files.all,
+        });
       }
       files.key = data.key;
       files.elements.clear();
@@ -1007,6 +1030,8 @@ const PRDesk = (() => {
       gotoFile = null;
       reportedFile = null;
       scrollTo(0, prior ? prior.scroll : 0);
+      // Other files are open than were then: the place is only told by the file.
+      if (prior?.scroll && prior.startFolded !== files.startFolded) goToFile(files.elements.get(prior.reading));
     }
     reportCurrentFile();
   }
@@ -1312,6 +1337,7 @@ const PRDesk = (() => {
     setAllCards,
     renderFiles,
     setAllFiles,
+    setStartFolded,
     buildExpandedFiles,
     setViewedFiles,
     openFile(path) { openFile(files.elements.get(path)); },

@@ -75,6 +75,7 @@ struct CommitsView: View {
         .onChange(of: "\(item.id)-\(item.updatedAt.timeIntervalSince1970)", initial: true) { state.loadMarks(of: item, model: model) }
         .onChange(of: wrapLines, initial: true) { page.setting("wrap", "PRDesk.setWrap(\(wrapLines))") }
         .onChange(of: layout, initial: true) { page.setting("layout", "PRDesk.setDiffMode('\(layout.rawValue)')") }
+        .onChange(of: isFocused, initial: true) { page.setting("startFolded", "PRDesk.setStartFolded(\(!isFocused))") }
         .onChange(of: model.viewedFiles[item.id], initial: true) { sendViewed() }
         .onChange(of: item.id, initial: true) {
             page.fileReached = { [state] key, path in

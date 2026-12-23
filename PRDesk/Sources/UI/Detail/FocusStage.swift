@@ -36,7 +36,9 @@ struct FocusedDetail: View {
 
     var body: some View {
         let width = DetailFocus.shared.widthLeaving
-        DetailView(pages: pages, isFocused: width == nil)
+        // Updated once more as it goes away, with no width to leave at any longer: taken for the
+        // focus then, it told the pages, by now the pane's, that they were in it.
+        DetailView(pages: pages, isFocused: width == nil && DetailFocus.shared.isOn)
             .frame(width: width)
             .frame(maxWidth: .infinity, alignment: .leading)
             // The ground the inspector gives it beside the list, for the header, the toolbar, the

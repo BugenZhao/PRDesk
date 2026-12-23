@@ -746,9 +746,12 @@ the iPad to read rather than work out again (§9, Badges).
     button, which also puts the tree away. Each file has its +/− without tests, a test file all in
     gray, a check once viewed; a folder folded has the sum. The file being read is selected as the
     diff scrolls, picking one goes to it (and opens it), and a field filters them by path
-  - The diff: files start open except what a review seldom reads line by line: tests (unless there
-    is nothing else), generated files (by name: lock files, `_pb2.py`, `.min.js`, …), deleted and
-    merely renamed ones, any of more than 400 changed lines, and those viewed. Long file names drop the directory part, file
+  - The diff: files start folded, for an overview of the PR beside the list. In the Mac's focus,
+    where the diff is what is read, they start open except what a review seldom reads line by line:
+    tests (unless there is nothing else), generated files (by name: lock files, `_pb2.py`,
+    `.min.js`, …), deleted and merely renamed ones, any of more than 400 changed lines, and those
+    viewed. A file opened or folded by hand stays so in both, and the one being read stays in its
+    place, and open, on going from one to the other. Long file names drop the directory part, file
     headers stick while scrolling; syntax highlighting by extension (highlight.js, the old and
     new sides highlighted separately); copying leaves out line numbers and +/-, and Copy as
     Diff Block (right-clicking a selection, on the Mac) copies its lines whole with them, as a

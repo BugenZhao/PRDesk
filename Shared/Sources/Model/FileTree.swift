@@ -32,8 +32,8 @@ struct ChangedFile: Identifiable, Hashable, Sendable {
     }
 }
 
-/// Which files a diff starts with folded: what a review seldom reads line by line. The rest is open,
-/// as on GitHub, whose own limits are near these.
+/// Which files a diff starts with folded in the Mac's focus (elsewhere all are): what a review
+/// seldom reads line by line. The rest is open, as on GitHub, whose own limits are near these.
 enum FileFolding {
     /// Changed lines past which a file is folded. (Of the changed files that aren't tests in 22 of
     /// the desk's PRs, half have 12 or fewer and 98% no more than this.)
