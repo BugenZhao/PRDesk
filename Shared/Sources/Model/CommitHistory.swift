@@ -18,14 +18,15 @@ enum CommitRange: Hashable, Sendable {
         }
     }
 
-    /// The commit or commits, in short, as Git names them; for everything, the PR's `head`.
-    func revision(head: String?) -> String? {
+    /// What this is of a PR (`owner/repo#1`), in a line: all of it as of its `head` (`@ 0123abc`), one
+    /// commit alone (`commit 0123abc`), which can be that same one, or several (`@ base...head`).
+    func source(of pull: String, head: String?) -> String {
         /// A base can also be a branch.
         func short(_ name: String) -> String { name.wholeMatch(of: /[0-9a-f]{8,40}/) == nil ? name : String(name.prefix(7)) }
         return switch self {
-        case .all: head.map(short)
-        case let .commit(sha): short(sha)
-        case let .compare(base, head): "\(short(base))...\(short(head))"
+        case .all: head.map { "\(pull) @ \(short($0))" } ?? pull
+        case let .commit(sha): "\(pull) commit \(short(sha))"
+        case let .compare(base, head): "\(pull) @ \(short(base))...\(short(head))"
         }
     }
 }

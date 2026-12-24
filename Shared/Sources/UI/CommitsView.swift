@@ -522,7 +522,7 @@ struct CommitsView: View {
             }
             let rendered = await FilesDocument.payload(
                 files, key: "\(item.id)#\(range.key)", pullURL: item.url,
-                source: ["\(item.repo)#\(item.number)", range.revision(head: ends.head)].compactMap(\.self).joined(separator: " @ "),
+                source: range.source(of: "\(item.repo)#\(item.number)", head: ends.head),
                 filesURL: filesURL
             )
             guard !Task.isCancelled else { return }
