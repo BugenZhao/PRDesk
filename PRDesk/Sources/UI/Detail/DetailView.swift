@@ -232,7 +232,7 @@ private struct DetailHeader: View {
                     foldedLabels
                     Spacer(minLength: 0)
                 }
-                fittingControls
+                controls
             }
         }
         .lineLimit(1)
@@ -377,6 +377,11 @@ private struct DetailHeader: View {
                     .disabled(isLoading)
                 iconButton("Open", symbol: "arrow.up.right") { model.perform(.openInBrowser, on: item.id) }
                     .help("Open on GitHub (o)")
+                // The list, whose rows have it, is out of sight.
+                if isCompact {
+                    ItemMenuButton { iconLabel("More", icon: .symbol("ellipsis")) }
+                        .help("Everything a row's menu in the list has")
+                }
             }
         }
         .controlSize(.small)

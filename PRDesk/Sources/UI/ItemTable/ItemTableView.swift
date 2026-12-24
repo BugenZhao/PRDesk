@@ -12,14 +12,8 @@ struct ItemTableView: NSViewRepresentable {
     var focusRequest: Int
     var badges: (String) -> [Badge]
     var contribution: (String) -> Contribution?
-    /// The affiliation submenu for the authors of the right-clicked rows.
-    var affiliationMenu: ([String]) -> NSMenu
-    /// Whether an item has a PR at the other end of a parity pair (Go to Linked PR).
-    var hasLinkedPR: (Item) -> Bool
-    /// Whether a request to a Grok Bot applies to an item.
-    var canSendToBot: (BotRequest, Item) -> Bool
-    /// The people offered under Request Review (`AppModel.reviewers`), read as the menu opens.
-    var reviewers: () -> [String]
+    /// The rows' context menu, for the rows the closure gives as it opens.
+    var makeContextMenu: (@escaping () -> [ItemRow]) -> ItemContextMenu
     /// Changes when badge data or avatars change, which the rows themselves don't reflect.
     var badgeVersion: Int
     /// An action on the selected items (or the right-clicked one, if it is outside the selection).
@@ -110,7 +104,7 @@ struct ItemTableView: NSViewRepresentable {
         table.registerForDraggedTypes([.URL, .string])
         table.toolTipProvider = { [weak coordinator] row, column in coordinator?.toolTip(row: row, column: column) }
         table.listUndoManager = listUndoManager
-        table.menu = coordinator.makeContextMenu()
+        table.menu = coordinator.contextMenu.menu
         coordinator.table = table
         coordinator.startClock()
 
@@ -147,7 +141,7 @@ struct ItemTableView: NSViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate, NSMenuDelegate {
+    final class Coordinator: NSObject, NSTableViewDataSource, NSTableViewDelegate {
         weak var table: ItemNSTableView?
         private var parent: ItemTableView
         private var rows: [TableRow] = []
@@ -520,194 +514,8 @@ struct ItemTableView: NSViewRepresentable {
 
         // MARK: Context menu
 
-        private struct MenuAction {
-            var title: String
-            var action: ItemAction
-            /// An SF Symbol; Grok Bot requests have their emoji in the title instead.
-            var symbol: String?
-            /// The list's single-key shortcut, shown beside the item, or none.
-            var key: String
-            /// Shown instead of the item before it while ⌥ is held, with the shortcut ⌥`key`.
-            var isAlternate = false
-        }
-
-        /// The menu's commands that take an item, tagged by their index. In groups as the iPad's menu
-        /// (`ItemMenu`), laid out in `makeContextMenu`: where else the item is; what I make of it
-        /// (read, pin, then Status, Priority and Area as submenus); the PR on GitHub (draft or ready,
-        /// Request Review); what it is tied to (its linked PR, its author); the bots.
-        private static let menuActions: [MenuAction] = [
-            MenuAction(title: "Open on GitHub", action: .openInBrowser, symbol: "arrow.up.right", key: "o"),
-            MenuAction(title: "Open Agent Session", action: .openSession, symbol: "terminal", key: "t"),
-            MenuAction(title: "Mark as Read / Unread", action: .toggleRead, symbol: "envelope.open", key: "n"),
-            MenuAction(title: "Pin / Unpin", action: .togglePin, symbol: "pin", key: "p"),
-            MenuAction(title: "Desk", action: .triage(.working), symbol: "hammer", key: "w"),
-            MenuAction(title: "Tray", action: .triage(.backlog), symbol: "tray", key: "b"),
-            MenuAction(title: "Shelf", action: .triage(.skipped), symbol: "books.vertical", key: "s"),
-            MenuAction(title: "Attic", action: .triage(.muted), symbol: "shippingbox", key: "m"),
-            MenuAction(title: Priority.high.optionName, action: .priority(.high), symbol: Priority.high.symbol, key: "1"),
-            MenuAction(title: Priority.medium.optionName, action: .priority(.medium), symbol: Priority.medium.symbol, key: "2"),
-            MenuAction(title: Priority.low.optionName, action: .priority(.low), symbol: Priority.low.symbol, key: "3"),
-            MenuAction(title: "No Priority", action: .priority(nil), symbol: "xmark", key: "0"),
-            MenuAction(title: "Go to Linked PR", action: .openLinked, symbol: "arrow.left.arrow.right", key: "l"),
-            MenuAction(title: "Open Author's Profile", action: .openAuthorProfile, symbol: "person.crop.circle", key: "u"),
-            MenuAction(title: "👀 Investigate", action: .sendToBot(.investigate), key: ""),
-            MenuAction(title: "👀 Investigate…", action: .sendToBot(.investigate, withNote: true), key: "", isAlternate: true),
-            MenuAction(title: "🔥 Track", action: .sendToBot(.track), key: ""),
-            MenuAction(title: "🔥 Track…", action: .sendToBot(.track, withNote: true), key: "", isAlternate: true),
-            MenuAction(title: "🫴 Adopt", action: .sendToBot(.adopt), key: ""),
-            MenuAction(title: "🫴 Adopt…", action: .sendToBot(.adopt, withNote: true), key: "", isAlternate: true),
-            MenuAction(title: "🚀 Merge…", action: .sendToBot(.merge), key: "r"),
-        ]
-        /// `menuActions` by group.
-        private static let placeActions = 0 ..< 2
-        private static let markActions = 2 ..< 4
-        private static let statusActions = 4 ..< 8
-        private static let priorityActions = 8 ..< 12
-        private static let relatedActions = 12 ..< 14
-        private static let botActions = 14 ..< menuActions.count
-
-        private lazy var statusItem = Self.submenuItem("Status", symbol: "square.stack")
-        private lazy var priorityItem = Self.submenuItem("Priority", symbol: "exclamationmark")
-
-        private static func submenuItem(_ title: String, symbol: String) -> NSMenuItem {
-            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
-            let menu = NSMenu()
-            menu.autoenablesItems = false
-            item.submenu = menu
-            return item
-        }
-
-        /// Hidden with the draft toggle and Request Review, when no right-clicked row is an open PR.
-        private let pullRequestSeparator = NSMenuItem.separator()
-        /// The board's areas, then none; each item's tag is its index in `Area.allCases`, or -1.
-        private lazy var areaItem: NSMenuItem = {
-            let item = NSMenuItem(title: "Area", action: nil, keyEquivalent: "")
-            item.image = NSImage(systemSymbolName: "square.grid.2x2", accessibilityDescription: nil)
-            let menu = NSMenu()
-            for (index, area) in Area.allCases.enumerated() {
-                menu.addItem(areaMenuItem(area.name, tag: index))
-            }
-            menu.addItem(.separator())
-            menu.addItem(areaMenuItem("No Area", tag: -1))
-            menu.autoenablesItems = false
-            item.submenu = menu
-            return item
-        }()
-
-        private func areaMenuItem(_ title: String, tag: Int) -> NSMenuItem {
-            let item = NSMenuItem(title: title, action: #selector(performAreaAction(_:)), keyEquivalent: "")
-            item.tag = tag
-            item.target = self
-            return item
-        }
-
-        /// Its submenu is made when the menu opens, for the authors right-clicked.
-        private let affiliationItem: NSMenuItem = {
-            let item = NSMenuItem(title: "Author's Affiliation", action: nil, keyEquivalent: "")
-            item.image = NSImage(systemSymbolName: "building.2", accessibilityDescription: nil)
-            item.submenu = NSMenu()
-            return item
-        }()
-
-        /// Ready for Review or Convert to Draft (Resume or Park on a staging PR), as the first
-        /// right-clicked PR has it; hidden when none is an open PR. Set when the menu opens.
-        private lazy var draftItem: NSMenuItem = {
-            let item = NSMenuItem(title: "", action: #selector(toggleClickedDrafts), keyEquivalent: "")
-            item.target = self
-            return item
-        }()
-
-        /// The people the viewer hands PRs to, each checked where already asked, then Other…;
-        /// hidden when no right-clicked row is an open PR. Made when the menu opens.
-        private let reviewItem: NSMenuItem = {
-            let item = NSMenuItem(title: "Request Review", action: nil, keyEquivalent: "")
-            item.image = NSImage(systemSymbolName: "person.badge.plus", accessibilityDescription: nil)
-            item.submenu = NSMenu()
-            return item
-        }()
-
-        private func makeReviewMenu(for targets: [ItemRow]) -> NSMenu {
-            let menu = NSMenu()
-            menu.autoenablesItems = false
-            for login in parent.reviewers() {
-                let item = NSMenuItem(title: login, action: #selector(requestReviewOfLogin(_:)), keyEquivalent: "")
-                item.representedObject = login
-                item.target = self
-                // macOS 27 hides menu items' images unless told otherwise; a face is the point here.
-                if #available(macOS 27, *) { item.preferredImageVisibility = .visible }
-                if let avatar = AvatarCache.shared.cachedMenuAvatar(for: login) {
-                    item.image = avatar
-                } else {
-                    item.image = NSImage(systemSymbolName: "person.crop.circle", accessibilityDescription: nil)
-                    // Filled in once loaded, even while the menu is open.
-                    Task { @MainActor [weak item] in
-                        if let avatar = await AvatarCache.shared.menuAvatar(for: login) { item?.image = avatar }
-                    }
-                }
-                let open = targets.filter { $0.item.kind == .pullRequest && $0.item.isOpen }
-                let applies = open.filter { !sameLogin($0.item.author, login) }
-                let asked = applies.count(where: { row in row.item.reviewRequests.contains { sameLogin($0, login) } })
-                item.state = asked == 0 ? .off : asked == applies.count ? .on : .mixed
-                item.isEnabled = !applies.isEmpty
-                menu.addItem(item)
-            }
-            if !menu.items.isEmpty { menu.addItem(.separator()) }
-            let other = NSMenuItem(title: "Other…", action: #selector(requestReviewOfOther), keyEquivalent: "")
-            other.target = self
-            menu.addItem(other)
-            return menu
-        }
-
-        private func actionItem(_ index: Int) -> NSMenuItem {
-            let entry = Self.menuActions[index]
-            let item = NSMenuItem(title: entry.title, action: #selector(performMenuAction(_:)), keyEquivalent: entry.key)
-            item.keyEquivalentModifierMask = entry.isAlternate ? [.option] : []
-            item.isAlternate = entry.isAlternate
-            item.image = entry.symbol.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
-            item.tag = index
-            item.target = self
-            return item
-        }
-
-        func makeContextMenu() -> NSMenu {
-            let menu = NSMenu()
-            func add(_ indices: Range<Int>, to menu: NSMenu) {
-                for index in indices { menu.addItem(actionItem(index)) }
-            }
-            add(Self.placeActions, to: menu)
-            // An item of its own: its key has modifiers, and it goes through the table's Copy.
-            let copy = NSMenuItem(title: "Copy Link", action: #selector(copyClickedLinks), keyEquivalent: "c")
-            copy.keyEquivalentModifierMask = [.command, .shift]
-            copy.image = NSImage(systemSymbolName: "link", accessibilityDescription: nil)
-            copy.target = self
-            menu.addItem(copy)
-            menu.addItem(.separator())
-
-            add(Self.markActions, to: menu)
-            add(Self.statusActions, to: statusItem.submenu!)
-            menu.addItem(statusItem)
-            add(Self.priorityActions.dropLast(), to: priorityItem.submenu!)
-            priorityItem.submenu!.addItem(.separator())
-            add(Self.priorityActions.suffix(1), to: priorityItem.submenu!)
-            menu.addItem(priorityItem)
-            menu.addItem(areaItem)
-            menu.addItem(.separator())
-
-            menu.addItem(draftItem)
-            menu.addItem(reviewItem)
-            menu.addItem(pullRequestSeparator)
-
-            add(Self.relatedActions, to: menu)
-            menu.addItem(affiliationItem)
-            menu.addItem(.separator())
-
-            add(Self.botActions, to: menu)
-            menu.delegate = self
-            // Merge is disabled for rows it doesn't apply to; see `menuNeedsUpdate`.
-            menu.autoenablesItems = false
-            return menu
-        }
+        /// The rows' menu, for what `menuTargets` has as it opens.
+        lazy var contextMenu = parent.makeContextMenu { [weak self] in self?.menuTargets ?? [] }
 
         /// Rows a context-menu command applies to: the whole selection when the right-clicked row is
         /// part of it, as in Finder, otherwise just that row.
@@ -719,95 +527,6 @@ struct ItemTableView: NSViewRepresentable {
                 guard rows.indices.contains(index), case let .item(_, row) = rows[index], seen.insert(row.item.id).inserted else { return nil }
                 return row
             }
-        }
-
-        func menuNeedsUpdate(_ menu: NSMenu) {
-            let targets = menuTargets
-            for item in menu.items { item.isHidden = targets.isEmpty }
-            let authors = targets.compactMap(\.item.author)
-            affiliationItem.isHidden = authors.isEmpty
-            if !authors.isEmpty { affiliationItem.submenu = parent.affiliationMenu(authors) }
-            let openPRs = targets.filter { $0.item.kind == .pullRequest && $0.item.isOpen }
-            reviewItem.isHidden = openPRs.isEmpty
-            if !openPRs.isEmpty { reviewItem.submenu = makeReviewMenu(for: targets) }
-            let toggle = targets.lazy.compactMap(\.item.draftToggle).first
-            draftItem.isHidden = toggle == nil
-            pullRequestSeparator.isHidden = draftItem.isHidden && reviewItem.isHidden
-            if let toggle {
-                draftItem.title = toggle.title
-                draftItem.toolTip = toggle.help
-                draftItem.image = switch toggle.icon {
-                case let .asset(name): NSImage(named: name)
-                case let .symbol(name): NSImage(systemSymbolName: name, accessibilityDescription: nil)
-                }
-            }
-            // Check what all targets share; a dash when only some do.
-            func state(_ matches: (ItemRow) -> Bool) -> NSControl.StateValue {
-                let count = targets.count(where: matches)
-                return count == 0 ? .off : count == targets.count ? .on : .mixed
-            }
-            for item in areaItem.submenu?.items ?? [] where item.action == #selector(performAreaAction(_:)) {
-                let area = Self.area(tagged: item.tag)
-                item.state = state { $0.area == area }
-            }
-            let actionItems = menu.items + (statusItem.submenu?.items ?? []) + (priorityItem.submenu?.items ?? [])
-            for item in actionItems where item.action == #selector(performMenuAction(_:)) {
-                item.state = switch Self.menuActions[item.tag].action {
-                case let .triage(status): state { $0.listedTriage == status }
-                case let .priority(priority?): state { $0.priority == priority }
-                case let .sendToBot(request, _): state { $0.state.sentAt(request) != nil }
-                default: .off
-                }
-                switch Self.menuActions[item.tag].action {
-                case let .sendToBot(request, _): item.isEnabled = targets.contains { parent.canSendToBot(request, $0.item) }
-                case .openSession: item.isEnabled = targets.contains { $0.board?.sessionLinks.isEmpty == false }
-                case .openLinked: item.isEnabled = targets.contains { parent.hasLinkedPR($0.item) }
-                default: break
-                }
-            }
-        }
-
-        @objc private func performMenuAction(_ sender: NSMenuItem) {
-            let ids = menuTargets.map(\.item.id)
-            guard !ids.isEmpty else { return }
-            parent.onAction(Self.menuActions[sender.tag].action, ids)
-        }
-
-        private static func area(tagged tag: Int) -> Area? {
-            Area.allCases.indices.contains(tag) ? Area.allCases[tag] : nil
-        }
-
-        /// As the priorities: an area all of them have already is cleared; No Area clears any.
-        @objc private func performAreaAction(_ sender: NSMenuItem) {
-            let ids = menuTargets.map(\.item.id)
-            guard !ids.isEmpty else { return }
-            parent.onAction(.area(Self.area(tagged: sender.tag)), ids)
-        }
-
-        @objc private func requestReviewOfLogin(_ sender: NSMenuItem) {
-            guard let login = sender.representedObject as? String else { return }
-            let ids = menuTargets.map(\.item.id)
-            guard !ids.isEmpty else { return }
-            parent.onAction(.requestReview(login), ids)
-        }
-
-        /// Asks for a login (`AppModel.reviewerPrompt`), who then joins the people offered.
-        @objc private func requestReviewOfOther() {
-            let ids = menuTargets.map(\.item.id)
-            guard !ids.isEmpty else { return }
-            parent.onAction(.askReviewer, ids)
-        }
-
-        @objc private func toggleClickedDrafts() {
-            let ids = menuTargets.map(\.item.id)
-            guard !ids.isEmpty else { return }
-            parent.onAction(.toggleDraft, ids)
-        }
-
-        @objc private func copyClickedLinks() {
-            let ids = menuTargets.map(\.item.id)
-            guard !ids.isEmpty else { return }
-            parent.onAction(.copyLink, ids)
         }
 
         /// Edit > Copy Link while the table has focus: every selected item, not just the primary one.

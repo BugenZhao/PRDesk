@@ -548,7 +548,8 @@ right-clicked has it, which the others that way follow; Request Review), a group
 and closed PRs; what it is tied to (Go to Linked PR, the author's profile and affiliation, §5); the
 Grok Bot requests (§3.3). Status, Priority, Area and the requests
 already sent are checked (a dash when only some of the selection has them), and what doesn't
-apply is dimmed. The iPad's menu has the same groups (§9).
+apply is dimmed. The detail has the same menu in the focus, behind its ⋯. The iPad's menu has the same
+groups (§9).
 
 **Request Review** offers the people the viewer hands PRs to (Settings, shared by the devices
 (§9), in the order added), each checked where already asked; picking one asks them on every open PR selected
@@ -711,7 +712,8 @@ the iPad to read rather than work out again (§9, Badges).
   with nothing set, Add to Desk (`+ Desk`) on an item opened from a link, Pin (Ready for Review and
   Convert to Draft are in the row's context menu). At the trailing end: the agent session where the board
   has one (§3.3), Refresh (a spinner in its place while loading; everything shown is fetched again, the
-  diff and the Viewed marks too), and Open ↗; in a pane too narrow for
+  diff and the Viewed marks too), and Open ↗, and in the focus, where the list is out of sight, ⋯ with
+  all of a row's context menu; in a pane too narrow for
   the row these three and Add to Desk are in a ⋯ menu, and a priority is its symbol. Parity staging PRs get
   only Park / Resume, the same switch under the agent's names (§3.2), and none of the board's controls
 - **Conversation**:
