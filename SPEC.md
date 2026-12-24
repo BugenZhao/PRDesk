@@ -807,7 +807,8 @@ the iPad to read rather than work out again (§9, Badges).
     gray, a check once viewed; a folder folded has the sum. A folder has the check once all in it
     is viewed, and a light one, in the tests' gray, while only tests are left (how many, on hover);
     a filter doesn't change that. The file being read is selected as the
-    diff scrolls, picking one goes to it (and opens it), and a field filters them by path.
+    diff scrolls, picking one goes to it (and opens it), and a field filters them by path. Folding a
+    folder, here and in the outline, slides what is in it back under it, with the rows below
     Right-clicking (or holding) a file has its header's menu: Viewed, Show Whole File (which goes to
     it), Copy Path, Open on GitHub, Open in Zed; a folder has Copy Path
   - **Open in Zed** (the Mac): for the PRs read closely, where the definitions elsewhere matter; Viewed,

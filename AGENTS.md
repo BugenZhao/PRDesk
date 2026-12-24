@@ -604,6 +604,10 @@ are used off the main actor); no glass on content (cards, chips, rows).
   and rows of 37 pt at least, whatever `sidebarRowSize` says. In a column moved by an offset it also
   draws its rows over what is above it unless clipped. A popover on a bar's button gets the bar's
   `imageScale(.large)`.
+- Rows leaving a stack in an animated change fade where they were, and those below pass over them: the
+  trees' folders slide theirs by a `Transition` of our own (`FoldTransition`). A `LazyVStack` makes only
+  the rows in sight at the end of the change, so a long folder has a gap at its foot on the way. On the Mac
+  the system's outline list slides by itself, given that the change is made in `withAnimation`.
 - A test copy behind other windows has its pages hidden (`document.visibilityState`): rendering,
   `resize` and observers come up to a second late there. Pictures drawn in the process
   (`cacheDisplay`) show the system's selections and materials black or blank.
