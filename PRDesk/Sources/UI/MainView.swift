@@ -6,9 +6,12 @@ struct MainView: View {
     @AppStorage("showsDetail") private var showsDetail = true
     /// The window's content width, which caps the detail pane.
     @State private var width: CGFloat = 0
-    /// The list's width and the list switcher's, which leave the filter its room in the toolbar.
-    @State private var listWidth: CGFloat = 0
+    /// The list's width, to keep under the focus. Not observed: the window and its toolbar would be
+    /// looked at again at every step of the detail pane's divider.
+    @State private var listWidth = Unobserved<CGFloat>(0)
+    /// The list switcher's width, which with the list's leaves the filter its room in the toolbar.
     @State private var pickerWidth: CGFloat = 0
+    @State private var hasRoomForFilter = true
     /// The detail's pages, here so that they outlive its going from beside the list to the focus.
     @State private var pages = DetailPages()
 
@@ -21,10 +24,7 @@ struct MainView: View {
     /// so there are two, each its own item. The rest of the list's toolbar is the window's buttons
     /// before the switcher, Sync after the field and the gaps between them: 180 (measured; less
     /// and the toolbar overlaps the items rather than moving one into its overflow menu).
-    private var filterWidth: CGFloat {
-        guard listWidth > 0, pickerWidth > 0 else { return 220 }
-        return listWidth - pickerWidth - 180 >= 220 ? 220 : 120
-    }
+    private var filterWidth: CGFloat { hasRoomForFilter || pickerWidth == 0 ? 220 : 120 }
 
     /// The widest the detail pane may get: what leaves the list its minimum. A fixed maximum lets a
     /// drag of the divider past the list's minimum widen the window instead.
@@ -95,12 +95,15 @@ struct MainView: View {
                 listUndoManager: model.undoManager
             )
             // As wide as it was under the focus: not laid out for a width it isn't seen at.
-            .frame(width: isFocused ? listWidth : nil)
+            .frame(width: isFocused ? listWidth.value : nil)
         }
         // The window can still get narrower than that.
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
         .frame(minWidth: Self.listMinWidth, maxHeight: .infinity)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if !isFocused { listWidth = $0 } }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { if !isFocused { listWidth.value = $0 } }
+        .onGeometryChange(for: Bool.self) { [pickerWidth] in $0.size.width - pickerWidth - 180 >= 220 } action: {
+            if !isFocused { hasRoomForFilter = $0 }
+        }
         .inspector(isPresented: showsPane) {
             Group {
                 // Made again as the focus begins to go, for it to be there when it is gone.
@@ -226,6 +229,12 @@ extension MainView {
         }
         return true
     }
+}
+
+/// Something a view keeps without being updated when it changes.
+private final class Unobserved<Value> {
+    var value: Value
+    init(_ value: Value) { self.value = value }
 }
 
 /// Shows or hides the detail pane (⌘B).

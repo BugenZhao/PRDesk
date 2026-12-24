@@ -4,6 +4,9 @@ import SwiftUI
 /// The timeline: comment and review cards plus compact event lines, in one web page
 /// (`TimelineDocument`) under a native bar of options, over the composer, with its outline beside.
 /// In the focus the composer is beside it too, on the other side, where the window has the room.
+///
+/// The document takes long to make, all the more for a long conversation: it is made here, where
+/// nothing goes by the width, or it was made anew for every step of the pane's divider.
 struct ConversationView: View {
     @Environment(AppModel.self) private var model
     let item: Item
@@ -15,6 +18,33 @@ struct ConversationView: View {
     var readingWidth: CGFloat?
     /// The outline's place is kept, and the outline, which takes the longest to make, comes later.
     var holdsOutline = false
+
+    @AppStorage("showAutomated") private var showAutomated = false
+
+    /// The link last followed, if it is to this item.
+    private var opened: OpenedLink? { model.openedLink.flatMap { $0.link.key == item.repoNumber ? $0 : nil } }
+
+    var body: some View {
+        ConversationLayout(
+            document: TimelineDocument(
+                item: item, detail: detail, previousSeenAt: previousSeenAt, showAutomated: showAutomated,
+                linked: opened?.link.place, people: model
+            ),
+            item: item, detail: detail, pages: pages, opened: opened, readingWidth: readingWidth, holdsOutline: holdsOutline
+        )
+    }
+}
+
+/// The conversation's parts, laid out by the width there is.
+private struct ConversationLayout: View {
+    @Environment(AppModel.self) private var model
+    let document: TimelineDocument
+    let item: Item
+    let detail: ItemDetail
+    let pages: DetailPages
+    let opened: OpenedLink?
+    let readingWidth: CGFloat?
+    let holdsOutline: Bool
 
     private var page: WebDocument { pages.timeline }
     private var state: ConversationState { pages.conversation(of: item) }
@@ -48,14 +78,7 @@ struct ConversationView: View {
         return isOutlineBeside && margin < CommitsState.treeWidth ? CommitsState.treeWidth : 0
     }
 
-    /// The link last followed, if it is to this item.
-    private var opened: OpenedLink? { model.openedLink.flatMap { $0.link.key == item.repoNumber ? $0 : nil } }
-
     var body: some View {
-        let document = TimelineDocument(
-            item: item, detail: detail, previousSeenAt: previousSeenAt, showAutomated: showAutomated,
-            linked: opened?.link.place, people: model
-        )
         HStack(spacing: 0) {
             VStack(spacing: 0) {
                 toolbar(cardCount: document.cardCount)
@@ -96,7 +119,10 @@ struct ConversationView: View {
                 ComposerView(item: item, detail: detail, isColumn: true).frame(width: Self.composerWidth)
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        // In the pane only whether the outline fits is asked, and the steps between change nothing.
+        .onGeometryChange(for: CGFloat.self) { [readingWidth] in
+            readingWidth == nil ? ($0.size.width >= CommitsState.widthForTree ? CommitsState.widthForTree : 0) : $0.size.width
+        } action: { width = $0 }
         .onChange(of: document.outline, initial: true) { _, outline in state.outline = outline }
         .onAppear {
             page.loginMenu = { [model] login in Self.loginMenu(login, model: model) }

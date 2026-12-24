@@ -117,6 +117,32 @@ struct DetailTabs: View {
     }
 }
 
+/// A row that has less in it where all of it doesn't fit.
+///
+/// Not a `ViewThatFits`: that makes the views it tries anew whenever it is asked, which is several
+/// times at every step of the pane's divider, and took longer than everything else in the pane. Here
+/// the whole row is also there out of sight, for its width, which changes only with what is in it.
+private struct FoldingRow<Content: View>: View {
+    /// The row, folded or not.
+    @ViewBuilder let content: (Bool) -> Content
+    @State private var fullWidth: CGFloat = 0
+    @State private var isFolded = false
+
+    var body: some View {
+        content(isFolded)
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            .background(alignment: .leading) {
+                content(false)
+                    .fixedSize()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { fullWidth = $0 }
+                    .hidden()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+            .onGeometryChange(for: Bool.self) { [fullWidth] in $0.size.width < fullWidth - 0.5 } action: { isFolded = $0 }
+    }
+}
+
 private struct DetailHeader: View {
     @Environment(AppModel.self) private var model
     let item: Item
@@ -341,10 +367,7 @@ private struct DetailHeader: View {
     /// In a pane too narrow for the whole row, what is at its end is in a menu, and the priority is
     /// its symbol: that fits the narrowest pane whatever is set.
     private var fittingControls: some View {
-        ViewThatFits(in: .horizontal) {
-            controls(isFolded: false)
-            controls(isFolded: true)
-        }
+        FoldingRow { controls(isFolded: $0) }
     }
 
     private func controls(isFolded: Bool) -> some View {

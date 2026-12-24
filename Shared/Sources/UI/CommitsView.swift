@@ -15,8 +15,9 @@ struct CommitsView: View {
     var holdsTree = false
 
     @State private var showsRanges = false
-    /// The tab's width, for whether the file tree fits beside the diff.
-    @State private var width: CGFloat = 0
+    /// Whether the file tree fits beside the diff. Not the width, which would have all of this looked
+    /// at again at every step of a pane's divider.
+    @State private var hasRoomForTree = false
     @AppStorage("showsFileTree") private var showsTree = true
     /// The commit list's width, for whether titles' tags are shortened.
     @State private var listWidth: CGFloat = 0
@@ -26,7 +27,6 @@ struct CommitsView: View {
     @AppStorage("showsCommitList") private var showsList = false
 
     private var page: WebDocument { state.page }
-    private var hasRoomForTree: Bool { width >= CommitsState.widthForTree }
 
     private var history: CommitHistory {
         CommitHistory(
@@ -71,7 +71,7 @@ struct CommitsView: View {
                 }
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= CommitsState.widthForTree } action: { hasRoomForTree = $0 }
         // The range alone doesn't say it: the whole PR's stays "all" when more is pushed.
         .task(id: Shown(range: range, merge: merge?.oid, ends: range == .all ? ends : nil, refreshes: model.diffRefreshes)) {
             if merge == nil { await load(range) }

@@ -606,6 +606,14 @@ are used off the main actor); no glass on content (cards, chips, rows).
   widths, each its own item (`ToolbarItem(id:)`), by the room the list has beside the detail pane.
   Without the window's title the list's controls fit beside the widest detail pane (the list's
   560). `.primaryAction` items follow the `.navigation` ones unless a flexible spacer comes first.
+- Every step of the detail pane's divider lays the window out, and SwiftUI looks again at whatever
+  reads a width kept in `@State`. Keep what the layout asks (`onGeometryChange(for: Bool.self)`: does the
+  outline fit?), not the width, and make nothing costly in such a body: the conversation's
+  `TimelineDocument` was made anew at each step (15 ms). No `ViewThatFits` in the pane either: it makes
+  the views it tries anew each time it is asked, several times a step (14 ms for the row of controls;
+  `FoldingRow` instead). Measured by moving the divider from code in a Release build (`setPosition`,
+  layout, `CATransaction.flush`) and `sample`: about 23 ms a step, most of it the list's own drawing and
+  AppKit's layout; it was 47–73 with those two.
 - Never give views in the window a vertical `fixedSize` or a layout that grows tall at tiny widths:
   the window measures its minimum size with a very narrow proposal, and the result can force the
   window taller than the screen. `NSViewRepresentable`s should implement `sizeThatFits`.
