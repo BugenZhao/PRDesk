@@ -29,6 +29,7 @@ struct ItemTableView: NSViewRepresentable {
     var onFocusFilter: () -> Void
     var onFocusComposer: () -> Void
     var onToggleFocus: () -> Void
+    var onSwitchDetailTab: () -> Void
     /// Clears the list filter; false if there was none.
     var onClearFilter: () -> Bool
     /// Every selected row, told before `selection` (the one the detail shows) moves.
@@ -356,8 +357,9 @@ struct ItemTableView: NSViewRepresentable {
             case "k", "K": move(by: -1)
             case "/": parent.onFocusFilter()
             case "c": parent.onFocusComposer()
-            // Held down, it would go in and out.
+            // Held down, these would go back and forth.
             case "d": if !event.isARepeat { parent.onToggleFocus() }
+            case "f": if !event.isARepeat { parent.onSwitchDetailTab() }
             default:
                 let action: ItemAction? = switch key {
                 case "w": .triage(.working)

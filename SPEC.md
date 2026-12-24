@@ -531,7 +531,7 @@ well
 | `c` | Focus the comment box |
 | `⌘R` | Sync now |
 | `⌘1` / `⌘2` / `⌘3` | Switch to Dashboard / Parity / Inbox |
-| `⌥⌘1` / `⌥⌘2` | Switch a PR's detail to Conversation / Commits |
+| `f`, `⌥⌘1` / `⌥⌘2` | Switch a PR's detail between Conversation and Commits / to either, while typing too |
 | `⌘B` | Show / hide the detail pane (kept across relaunches) |
 | `d`, `⌘D` | Focus on Detail: the detail has the whole window, for reviewing; again, Back to List (§6, Focus); `⌘D` works while typing too. Also the button at the pane's top left. A double-click on the pane's divider widens it to what the list leaves it, and back |
 | In the focus | `d` or `esc` back to the list; `⇧J` / `⇧K` the list's next / previous item; `j` / `k` the next / previous comment or thread in Conversation, file in Commits, where `v` marks the file viewed and goes to the next. The rest are as in the list |
