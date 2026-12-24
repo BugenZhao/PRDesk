@@ -14,6 +14,17 @@ extension AppModel {
         }
     }
 
+    /// Opens a GitHub link another app handed over, as a pasted one. Any other isn't passed on to the
+    /// default browser, which may be the link router that sent it here.
+    func openExternal(_ url: URL) {
+        showWindow?()
+        guard let link = ItemLink(url.absoluteString) else {
+            linkError = "Not an issue or PR of \(ItemLink.repos.joined(separator: " or ")):\n\(url.absoluteString)"
+            return
+        }
+        open(link)
+    }
+
     /// Shows the issue or PR on the tab in front in Yab, bringing the window up.
     func showBrowserTab() {
         Task {

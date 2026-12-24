@@ -54,6 +54,7 @@ struct MainView: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .background(ItemHandoff())
+        .onOpenURL { model.openExternal($0) }
         .overlay { TestCopyFrame() }
         .navigationTitle(TestCopy.title)
     }

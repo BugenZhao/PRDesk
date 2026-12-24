@@ -24,6 +24,22 @@
 	<string>public.app-category.developer-tools</string>
 	<key>PRDeskCommit</key>
 	<string>$(PRDESK_COMMIT)</string>
+	<!-- Web links other apps hand over by name, as a link router set as the default browser does
+	     for the desk's repositories (SPEC §6). Not to be the default browser itself. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>Web address</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>http</string>
+				<string>https</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>com.bugenzhao.PRDesk.item</string>

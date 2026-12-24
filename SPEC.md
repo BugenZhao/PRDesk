@@ -880,6 +880,15 @@ the iPad to read rather than work out again (§9, Badges).
   Without Yab: `⌘V` to paste a link outside text fields, dropping a link on the list, or typing a
   link in the filter field and pressing `↩` does the same; `#123` in the filter field is fetched on
   `↩` only when nothing in the list matches, otherwise `↩` goes back to the list as usual
+- **Links from other apps** (Mac): macOS gives every web link to the default browser, and only
+  GitHub could give an app its links (universal links need a file on github.com). So a link router
+  set as the default browser (Finicky, `~/.finicky.js`) hands the issues and PRs of these two
+  repositories to the app and everything else to Yab. The app says it opens web links
+  (`CFBundleURLTypes`), brings its window up and opens the item by the rules for links above, also
+  when the link starts it; any other link gets an alert, and isn't passed on, as the router may
+  send it straight back. It isn't meant to be the default browser itself. The router's rule must
+  leave out links opened by PR Desk (its `opener`), or Open on GitHub comes back here, and name the
+  app by its path, as builds of it have the same bundle id
 - **Back / forward**: ⌘[ / ⌘] (and the mouse's side buttons) move between items that were
   selected, restoring each one's scroll position and expansion state on return. Deselecting
   (on a phone, going back to the list) is no step of its own and keeps what is forward; opening
