@@ -170,8 +170,8 @@ extension View {
 }
 
 extension View {
-    /// Tells the conversation while it is in front of the viewer, which is when new entries count as
-    /// read.
+    /// Tells the conversation's page while it is in front of the viewer, which is when what is new
+    /// counts as read.
     func tellsInSight(_ state: ConversationState, of item: Item) -> some View { modifier(TellsInSight(state: state, item: item)) }
 }
 
@@ -180,6 +180,7 @@ private struct TellsInSight: ViewModifier {
     let state: ConversationState
     let item: Item
     @State private var isActive = Platform.isFrontmost
+    @State private var viewer = UUID()
 
     func body(content: Content) -> some View {
         // On an iPad the page is there beside the Commits tab's, off the pane.
@@ -187,13 +188,8 @@ private struct TellsInSight: ViewModifier {
         content
             .onReceive(NotificationCenter.default.publisher(for: Platform.didBecomeActive)) { _ in isActive = true }
             .onReceive(NotificationCenter.default.publisher(for: Platform.willResignActive)) { _ in isActive = false }
-            .onChange(of: InSight(itemID: item.id, isInSight: isInSight), initial: true) { state.isInSight = isInSight }
-            .onDisappear { state.isInSight = false }
-    }
-
-    private struct InSight: Equatable {
-        var itemID: Item.ID
-        var isInSight: Bool
+            .onChange(of: isInSight, initial: true) { state.page.setInSight(isInSight, by: viewer) }
+            .onDisappear { state.page.setInSight(false, by: viewer) }
     }
 }
 

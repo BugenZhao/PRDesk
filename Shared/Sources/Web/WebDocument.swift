@@ -182,6 +182,17 @@ final class WebDocument: NSObject {
         }
     }
 
+    /// The views that have the page in front of the viewer. More than one for a moment, as the detail
+    /// moves: the one going away says so after the new one has come.
+    private var viewers: Set<UUID> = []
+
+    /// Tells the page whether a view has it in front of the viewer, not a tab beside it or behind
+    /// another app: what is new on it is only read then.
+    func setInSight(_ isInSight: Bool, by viewer: UUID) {
+        if isInSight { viewers.insert(viewer) } else { viewers.remove(viewer) }
+        setting("inSight", "PRDesk.setInSight(\(!viewers.isEmpty))")
+    }
+
     /// Runs a script that sets up the page, now and after any reload.
     func setting(_ name: String, _ script: String) {
         guard settings[name] != script else { return }

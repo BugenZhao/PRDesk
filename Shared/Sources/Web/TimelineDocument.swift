@@ -78,7 +78,8 @@ struct TimelineDocument {
         outline.description(login: item.author, at: item.createdAt, bodyHTML: detail.bodyHTML, bodyText: detail.bodyText)
         var firstNew: String?
         for (index, group) in groups.enumerated() {
-            let isNew = group.entries.contains { builder.isNew($0) || builder.hasNewReply($0) }
+            let newAt = group.entries.compactMap(builder.newAt).max()
+            let isNew = newAt != nil
             if isNew, firstNew == nil { firstNew = group.id }
             switch group {
             case let .card(entry):
@@ -106,6 +107,7 @@ struct TimelineDocument {
             case let .commands(entries):
                 blocks.append(builder.commands(entries, isNew: isNew))
             }
+            blocks[blocks.count - 1].newAt = newAt
         }
 
         cardCount = cards.count
@@ -151,6 +153,9 @@ struct TimelineDocument {
         var expanded: Bool?
         var fixed: Bool?
         var html: String?
+        /// When the newest of it was said, if that is since the item was last open: the page drops its
+        /// marks once it is read.
+        var newAt: Date?
 
         func with(id: String) -> Block {
             var block = self
@@ -240,8 +245,10 @@ struct TimelineDocument {
             return reply.at > previousSeenAt && !sameLogin(reply.actor, people.viewer)
         }
 
-        func hasNewReply(_ entry: TimelineEntry) -> Bool {
-            entry.reviewComments.contains { $0.replies?.contains(where: isNew) ?? false }
+        /// When the newest of an entry and its replies was said; nil with nothing new.
+        func newAt(_ entry: TimelineEntry) -> Date? {
+            let replies = entry.reviewComments.flatMap { $0.replies ?? [] }.filter(isNew).map(\.at)
+            return ((isNew(entry) ? [entry.at] : []) + replies).max()
         }
 
         func card(

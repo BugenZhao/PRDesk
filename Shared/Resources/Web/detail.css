@@ -101,6 +101,8 @@ a:hover { text-decoration: underline; }
   color: var(--secondary); background: color-mix(in srgb, currentColor 15%, transparent);
 }
 .chip.accent { color: var(--accent); }
+/* "New" goes once it has been read (`showNew` in detail.js). */
+:is(.card, .rc-reply):not(.new) > :is(.head, .rc-reply-head) > .chip.accent { display: none; }
 .label-chip {
   font-size: 10px; font-weight: 500; padding: 0 6px; border-radius: 999px; border: 0.5px solid; white-space: nowrap;
   overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto;
@@ -147,6 +149,7 @@ html[data-platform="phone"] .reactions > .icon-link::after { content: ""; positi
 
 .card {
   background: var(--card); border: 0.5px solid var(--separator); border-radius: 8px; padding: 10px;
+  transition: border-color .4s;
 }
 .card.new { border: 1.5px solid var(--accent); padding: 9px; }
 /* Held at the top while a long comment scrolls by, as a file's header is (below the bars on iOS),

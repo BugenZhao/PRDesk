@@ -43,10 +43,6 @@ final class ConversationState {
     var folded: Set<String> = []
     /// The new entries read since, and how new they were then: a later reply makes one new again.
     private var seen: [String: Date] = [:]
-    /// The conversation is what is in front of the viewer, not a tab beside it or behind another app.
-    @ObservationIgnored var isInSight = false {
-        didSet { if isInSight, !oldValue { page.run("PRDesk.watchNewEntries()") } }
-    }
     /// The outline is out in a popover or a sheet, where there is no room for it beside the page.
     var showsOutline = false
 
@@ -63,8 +59,8 @@ final class ConversationState {
             currentEntry = id
         }
         page.entriesSeen = { [weak self] key, entries in
-            guard let self, key == self.itemID, isInSight else { return }
-            for (id, date) in entries { markSeen(id, date) }
+            guard let self, key == self.itemID else { return }
+            for (id, date) in entries where seen[id].map({ $0 < date }) ?? true { seen[id] = date }
         }
         // The page may be at this item already, and says where it is only when that changes.
         page.run("PRDesk.reportCurrentEntry(true)")
@@ -76,18 +72,9 @@ final class ConversationState {
         return seen[node.id].map { $0 < newAt } ?? true
     }
 
-    private func markSeen(_ id: String, _ date: Date) {
-        if seen[id].map({ $0 < date }) ?? true { seen[id] = date }
-    }
-
-    /// Goes to a node and opens the card it is in.
+    /// Goes to a node and opens the card it is in; a new one then counts as read.
     func open(_ node: ConversationOutline.Node) {
-        if let newAt = node.newAt { markSeen(node.id, newAt) }
-        open(node.id)
-    }
-
-    private func open(_ id: String) {
-        guard let literal = WebDocument.jsonLiteral(id) else { return }
+        guard let literal = WebDocument.jsonLiteral(node.id) else { return }
         page.run("PRDesk.openEntry(\(literal))")
     }
 

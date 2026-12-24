@@ -730,8 +730,9 @@ the iPad to read rather than work out again (§9, Badges).
     - The entry at the top of the page is selected as it scrolls, or the folded one it is in. All
       is open at first
     - An entry new since the item was last open has a blue dot until it is read: picked, or on
-      screen for a second with the app in front. The page's own New marks stay until the item is
-      opened again, and a later reply brings the dot back
+      screen for a second (scrolling or not) with the app in front. Its marks on the page go with
+      it: a card's blue frame and New with the last dot of what is in it, a reply's New and an
+      event's blue bar by themselves. A later reply brings them back
   - "Show automated" is off by default; when off, automated content is hidden:
     - events by bot and agent accounts (`[bot]` accounts, mergify, github-actions, vllm-agent and
       so on)

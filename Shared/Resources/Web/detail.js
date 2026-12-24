@@ -263,6 +263,8 @@ const PRDesk = (() => {
     all: null,
     /** Set when the page opened without new entries, so new ones arriving later can be shown. */
     awaitingNew: false,
+    /** What was new and has been read since the item was opened: how new it was then, by its id. */
+    read: new Map(),
     /** Scroll and expansion of items shown before, restored on coming back to them. */
     saved: new Map(),
   };
@@ -285,6 +287,7 @@ const PRDesk = (() => {
     if (open && element._bodyStale) {
       element._bodyStale = false;
       element.children[2].replaceChildren(fragment(element._block.body));
+      showNew(element);
     }
   }
 
@@ -331,6 +334,9 @@ const PRDesk = (() => {
       timeline.blocks.clear();
       timeline.expanded = prior ? new Map(prior.expanded) : new Map();
       timeline.all = prior ? prior.all : null;
+      timeline.read.clear();
+      looks.clear();
+      pickedEntry = null;
       root.replaceChildren();
       userScrolled = false;
     }
@@ -352,6 +358,7 @@ const PRDesk = (() => {
     arrange(root, elements);
     if (reset) goneToEntry = null;
     outline = data.outline || [];
+    showAllNew();
 
     const firstNew = data.firstNew && timeline.blocks.get(data.firstNew);
     if (reset) {
@@ -421,37 +428,106 @@ const PRDesk = (() => {
     return outline.find((entry) => !entry.isSection) ?? null;
   }
 
-  /** The new entries on screen count as read once the page has been still for a moment (the app
-      drops their dots, if it is in front). */
-  let newEntriesTimer = null;
-  function watchNewEntries() {
-    clearTimeout(newEntriesTimer);
-    newEntriesTimer = null;
-    if (document.hidden || !outline.some((entry) => entry.newAt != null)) return;
-    newEntriesTimer = setTimeout(() => {
-      const seen = {};
-      for (const entry of outline) if (entry.newAt != null && isOnScreen(entry)) seen[entry.id] = entry.newAt;
-      if (Object.keys(seen).length) post({ type: "entriesSeen", key: timeline.key, seen });
-    }, 1000);
+  // MARK: What is new
+
+  /** Whether something new (an outline's entry, a block) hasn't been read since. */
+  const isUnread = ({ id, newAt }) => newAt != null && !(timeline.read.get(id) >= newAt);
+
+  /** Marks a block new, or no longer: a card for as long as an entry of it in the outline is, so
+      its frame goes with the last blue dot beside it. */
+  function showNew(element) {
+    const block = element._block;
+    if (block.newAt == null) return;
+    const entries = outline.filter((entry) => entry.block === block.id && entry.newAt != null);
+    element.classList.toggle(block.type === "card" ? "new" : "new-bar", (entries.length ? entries : [block]).some(isUnread));
+    for (const reply of element.querySelectorAll(".rc-reply.new")) {
+      if (timeline.read.has(reply.dataset.id)) reply.classList.remove("new");
+    }
   }
 
-  /** Whether what is new of an entry is on screen: some lines of it, or all of less. */
-  function isOnScreen(entry) {
-    let element = elementOf(entry);
-    if (!element) return false;
-    // A thread is as new as its replies, which can be far below its start.
+  function showAllNew() {
+    for (const element of timeline.blocks.values()) showNew(element);
+    hasUnread = root.querySelector(".card.new, .new-bar, .rc-reply.new") != null;
+  }
+
+  /** The conversation is what is in front of the viewer: only then is anything read. */
+  let isInSight = false;
+  function setInSight(inSight) {
+    isInSight = inSight;
+    watchNew();
+  }
+
+  /** Something new on the page is unread. */
+  let hasUnread = false;
+  let newTimer = null;
+  /** How many looks in a row have found something new on screen, by its id. */
+  let looks = new Map();
+  /** The entry last picked in the outline, which is read wherever its new part is. */
+  let pickedEntry = null;
+
+  /** What is new counts as read once it has been on screen for a second, the page scrolling or
+      not: looked for four times a second while there is any. */
+  function watchNew() {
+    if (newTimer != null || !hasUnread) return;
+    newTimer = setTimeout(() => {
+      newTimer = null;
+      const found = isInSight && !document.hidden ? unreadOnScreen() : [];
+      const before = looks;
+      looks = new Map(found.map(({ id }) => [id, (before.get(id) ?? 0) + 1]));
+      const read = found.filter(({ id }) => looks.get(id) > 4);
+      if (read.length) markRead(read);
+      if (found.length) watchNew();
+    }, 250);
+  }
+
+  function unreadOnScreen() {
+    const found = outline.filter((entry) => isUnread(entry) && (entry.id === pickedEntry || isOnScreen(newPartOf(entry))));
+    // Lines of events, which the outline doesn't have.
+    const listed = new Set(outline.filter((entry) => entry.newAt != null).map((entry) => entry.block));
+    for (const element of timeline.blocks.values()) {
+      if (!listed.has(element._block.id) && isUnread(element._block) && isOnScreen(element)) found.push(element._block);
+    }
+    for (const reply of root.querySelectorAll(".rc-reply.new")) if (isOnScreen(reply)) found.push({ id: reply.dataset.id, newAt: 0 });
+    return found;
+  }
+
+  function markRead(marks) {
+    const seen = {};
+    for (const mark of marks) {
+      // The replies before a thread's last are read with it.
+      const replies = outline.includes(mark) ? newRepliesIn(mark) : [];
+      timeline.read.set(mark.id, mark.newAt);
+      for (const reply of replies) timeline.read.set(reply.dataset.id, 0);
+      if (outline.includes(mark)) seen[mark.id] = mark.newAt;
+      if (mark.id === pickedEntry) pickedEntry = null;
+    }
+    showAllNew();
+    if (Object.keys(seen).length) post({ type: "entriesSeen", key: timeline.key, seen });
+  }
+
+  /** The new replies of an entry that is a thread, or a card that is only one. */
+  function newRepliesIn(entry) {
     const isThread = entry.comment != null || !outline.some((other) => other.block === entry.block && other.comment != null);
-    const replies = isThread ? [...element.querySelectorAll(".rc-reply.new")].filter((reply) => reply.getClientRects().length) : [];
-    element = replies.pop() ?? element;
+    return isThread ? [...(elementOf(entry)?.querySelectorAll(".rc-reply.new") ?? [])] : [];
+  }
+
+  /** What is new of an entry: a thread is as new as its last reply, which can be far below its start. */
+  function newPartOf(entry) {
+    return newRepliesIn(entry).filter((reply) => reply.getClientRects().length).pop() ?? elementOf(entry);
+  }
+
+  /** Whether some lines of an element are on screen, or all of less. */
+  function isOnScreen(element) {
+    if (!element?.getClientRects().length) return false;
     const rect = element.getBoundingClientRect();
     const bottom = innerHeight - (insets?.bottom ?? 0);
     return Math.min(rect.bottom, bottom) - Math.max(rect.top, readingTop(element)) >= Math.min(rect.height, 40) - 1;
   }
 
-  document.addEventListener("visibilitychange", watchNewEntries);
+  document.addEventListener("visibilitychange", watchNew);
 
   function reportCurrentEntry(always) {
-    watchNewEntries();
+    watchNew();
     const id = currentEntry()?.id ?? null;
     if (id === reportedEntry && !always) return;
     reportedEntry = id;
@@ -482,6 +558,7 @@ const PRDesk = (() => {
       timeline.expanded.set(block.dataset.id, true);
       applyExpansion(block);
     }
+    pickedEntry = entry.id;
     goToEntry(entry);
   }
 
@@ -1609,7 +1686,7 @@ const PRDesk = (() => {
     openEntry,
     stepEntry,
     reportCurrentEntry,
-    watchNewEntries,
+    setInSight,
     renderFiles,
     setAllFiles,
     setStartFolded,
