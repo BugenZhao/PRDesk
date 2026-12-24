@@ -26,6 +26,11 @@ an app that has them. The iOS target names its own (`PRDeskMobile/PRDeskMobile.e
 simulator's unsigned build leaves it out, and the device scripts sign without it, saying so, when
 no profile has iCloud.
 
+GitHub links clicked in other apps come to the Mac app through Finicky, the default browser
+(installed by hand; SPEC §6): its rules are `scripts/finicky.js`, which `~/.finicky.js` links to.
+Quit and reopen Finicky after an edit: it stops noticing them once the file has been replaced, as
+git and most editors do. The rules name the repositories and the app's path themselves.
+
 The iPad and iPhone are installed apart, with `scripts/install-devices.sh`: one Release build,
 installed on every paired device in reach (by cable, or over the network at home; an office's
 Wi-Fi usually keeps devices apart), the others named and left. A device on another network is
