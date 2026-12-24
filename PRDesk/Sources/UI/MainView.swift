@@ -82,6 +82,7 @@ struct MainView: View {
                 onToggleSection: { model.toggleCollapsed($0) },
                 onFocusFilter: { model.requestFilterFocus() },
                 onFocusComposer: { model.requestComposerFocus() },
+                onToggleFocus: { if DetailFocus.shared.isOn || model.hasSelection { DetailFocus.shared.toggle() } },
                 onClearFilter: {
                     guard !model.filterText.isEmpty else { return false }
                     model.filterText = ""
@@ -244,9 +245,9 @@ private struct StatusBar: View {
 
     static let height: CGFloat = 22
 
-    private static let shortcuts = "j/k move · w/b/s/m desk/tray/shelf/attic · 1/2/3 priority · p pin · n read/unread · a add · c comment · o open · u author profile · t open session"
+    private static let shortcuts = "j/k move · w/b/s/m desk/tray/shelf/attic · 1/2/3 priority · p pin · n read/unread · a add · d focus on detail · c comment · o open · u author profile · t open session"
     /// With the focus on, the keys that are its own.
-    private static let focusShortcuts = "esc back to the list · ⇧J/⇧K next/previous item · ⌥↑/⌥↓ along the stack · j/k next/previous comment or file · v file viewed, and on to the next"
+    private static let focusShortcuts = "d or esc back to the list · ⇧J/⇧K next/previous item · ⌥↑/⌥↓ along the stack · j/k next/previous comment or file · v file viewed, and on to the next"
     private static let filterHelp = "Filter with text, or tokens like status:triage is:pr turn:me author:x label:x ci:fail p:h org:redhat merged:>=10 is:first"
 
     private static let boardURL = URL(string: "https://github.com/orgs/\(BoardQuery.owner)/projects/\(BoardQuery.number)")!

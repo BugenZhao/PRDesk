@@ -533,8 +533,8 @@ well
 | `⌘1` / `⌘2` / `⌘3` | Switch to Dashboard / Parity / Inbox |
 | `⌥⌘1` / `⌥⌘2` | Switch a PR's detail to Conversation / Commits |
 | `⌘B` | Show / hide the detail pane (kept across relaunches) |
-| `⌥⌘B` | Focus on Detail: the detail has the whole window, for reviewing; again, Back to List (§6, Focus). Also the button at the pane's top left. A double-click on the pane's divider widens it to what the list leaves it, and back |
-| In the focus | `esc` back to the list; `⇧J` / `⇧K` the list's next / previous item; `j` / `k` the next / previous comment or thread in Conversation, file in Commits, where `v` marks the file viewed and goes to the next. The rest are as in the list |
+| `d`, `⌘D` | Focus on Detail: the detail has the whole window, for reviewing; again, Back to List (§6, Focus); `⌘D` works while typing too. Also the button at the pane's top left. A double-click on the pane's divider widens it to what the list leaves it, and back |
+| In the focus | `d` or `esc` back to the list; `⇧J` / `⇧K` the list's next / previous item; `j` / `k` the next / previous comment or thread in Conversation, file in Commits, where `v` marks the file viewed and goes to the next. The rest are as in the list |
 | `⌃⌥⌘D` | Global: open the issue / PR of Yab's current tab in the desk (§6, back to the desk from the browser) |
 | `⌘V` | Outside text fields (in the list or the detail pages, or with nothing focused), open the issue / PR the link on the clipboard points to |
 | `⌥↑` / `⌥↓` | Move along the selected PR's stack to the next level (toward the base / the top, §6) |
@@ -686,7 +686,7 @@ the iPad to read rather than work out again (§9, Badges).
   an open PR still on the branch, or still carrying the commits, of a merged or closed PR. The current PR is bold and highlighted;
   clicking another row opens it in the app. `⌥↑` / `⌥↓` (with the list or conversation focused)
   move along the stack toward the base / the top. The timeline shows stack join / leave events
-- **Focus** (`⌥⌘B`): reviewing is done with the detail over the whole window, the list kept
+- **Focus** (`d`, `⌘D`): reviewing is done with the detail over the whole window, the list kept
   underneath as it was. Never entered by itself; `esc` leaves it, as does having nothing selected,
   and the pane comes back as wide as it was. It slides out from the pane's place over the list, and
   back, laid out as the pane from the start of the way (a fade alone with Reduce Motion); pressed

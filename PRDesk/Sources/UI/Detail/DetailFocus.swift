@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Focus (⌥⌘B, the ⤢ button): the detail over the whole window, for reviewing, when the list isn't
+/// Focus (`d`, ⌘D, the ⤢ button): the detail over the whole window, for reviewing, when the list isn't
 /// what is being looked at. The list stays as it is underneath, with its selection and place, and
 /// its keys go on working (SPEC §6).
 ///
@@ -157,7 +157,7 @@ struct FocusButton: View {
             isOn ? "Back to List" : "Focus on Detail",
             systemImage: isOn ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
         ) { DetailFocus.shared.toggle() }
-            .help(isOn ? "Back to the list (⌥⌘B or esc)" : "Give the detail the whole window (⌥⌘B)")
+            .help(isOn ? "Back to the list (D, ⌘D or esc)" : "Give the detail the whole window (D or ⌘D)")
             .disabled(!isOn && !model.hasSelection)
     }
 }

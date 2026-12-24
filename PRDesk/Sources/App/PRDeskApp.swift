@@ -82,7 +82,7 @@ private struct AppCommands: Commands {
             }
             .keyboardShortcut("b")
             Button(isFocused ? "Back to List" : "Focus on Detail") { DetailFocus.shared.toggle() }
-                .keyboardShortcut("b", modifiers: [.command, .option])
+                .keyboardShortcut("d")
                 .disabled(!isFocused && !model.hasSelection)
             Divider()
             Button("Sync Now") {
