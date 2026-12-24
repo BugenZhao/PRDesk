@@ -95,7 +95,7 @@ a:hover { text-decoration: underline; }
 .login.unvouched { font-style: italic; }
 /* Names and avatars open the person's GitHub profile. */
 [data-login] { cursor: pointer; }
-.login[data-login]:hover { text-decoration: underline; }
+:is(.login, .named > span)[data-login]:hover { text-decoration: underline; }
 .chip {
   font-size: 10px; font-weight: 500; padding: 1px 5px; border-radius: 4px; white-space: nowrap; flex: none;
   color: var(--secondary); background: color-mix(in srgb, currentColor 15%, transparent);
@@ -202,7 +202,7 @@ html[data-platform="phone"] .reactions > .icon-link::after { content: ""; positi
 .row > .text { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; color: var(--secondary); }
 .row > .text a { color: var(--accent); }
 .row > .age { color: var(--tertiary); flex: none; }
-.row > .named { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.row > .named { display: inline-flex; align-items: center; gap: 4px; flex: none; }
 /* Several labels or people wrap, below the avatar rather than the symbol. */
 .row.wraps { flex-wrap: wrap; row-gap: 3px; padding-left: 30px; }
 .row.wraps > .sym { margin-left: -20px; }

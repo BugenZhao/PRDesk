@@ -420,12 +420,16 @@ struct TimelineDocument {
             return Block(id: id, type: "row", cls: isNew ? "row wraps new-bar" : "row wraps", html: html)
         }
 
-        /// Someone an event names, as its actor is; a team by its name alone.
+        /// Someone an event names: lighter than its actor, whose badges are enough for a line, with
+        /// theirs in the tooltip. A team is its name alone.
         private func named(_ login: String?) -> String {
             guard let login, !login.hasPrefix("team:") else {
                 return #"<span class="text">\#((login?.dropFirst(5)).map(String.init)?.htmlEscaped ?? "someone")</span>"#
             }
-            return #"<span class="named">\#(avatar(login, small: true))\#(person(login))</span>"#
+            let escaped = login.htmlEscaped
+            let facts = personFacts(contribution: people.contribution(for: login), badges: people.badges(for: login))
+            let title = facts.isEmpty ? "" : #" title="\#(facts.joined(separator: "\n").htmlEscaped)""#
+            return #"<span class="named"\#(title)>\#(avatar(login, small: true))<span data-login="\#(escaped)">\#(escaped)</span></span>"#
         }
 
         // MARK: Parts
