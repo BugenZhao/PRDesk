@@ -221,15 +221,36 @@ final class WebDocumentContainer: NSView, @MainActor NSTextFinderBarContainer {
 
     /// With the focus on, the page has the keyboard when nothing else on screen does, so space and
     /// the arrows scroll it: as the focus begins (the list, out of sight, had it), and with each
-    /// tab and item after.
+    /// tab and item after. Beside the list it has it from the other tab's page, which leaves it with
+    /// nothing: the single keys then did nothing until a click.
     private func takeKeyboard() {
-        guard DetailFocus.shared.isOn, let webView, let window, webView.superview === self else { return }
-        if window.firstResponder === window || window.firstResponder is ItemNSTableView { window.makeFirstResponder(webView) }
+        guard let webView, let window, webView.superview === self else { return }
+        let responder = window.firstResponder
+        let isFree = responder === window
+        if DetailFocus.shared.isOn ? isFree || responder is ItemNSTableView
+            : isFree && Self.hasLeftKeyboard || responder !== webView && responder is DocumentWebView
+        {
+            window.makeFirstResponder(webView)
+        }
+        Self.hasLeftKeyboard = false
+    }
+
+    /// A page went with the keyboard, which the next one takes.
+    private static var hasLeftKeyboard = false
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        if newWindow == nil { leaveKeyboard() }
+    }
+
+    private func leaveKeyboard() {
+        if let webView, webView.superview === self, let window, window.firstResponder === webView { Self.hasLeftKeyboard = true }
     }
 
     /// Leaves the web view to the next container, unless it has moved on already.
     func release() {
         guard let webView, webView.superview === self else { return }
+        leaveKeyboard()
         webView.removeFromSuperview()
     }
 
