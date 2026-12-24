@@ -55,15 +55,6 @@ struct Item: Codable, Hashable, Identifiable, Sendable {
         /// For `command`: what it did.
         var command: ToolCommand? = nil
 
-        /// Accounts that act for tools rather than people, besides GitHub's `[bot]` logins.
-        private static let automationLogins: Set = [
-            "mergify", "github-actions", "claude", "copilot-pull-request-reviewer", "dependabot", "vllm-agent",
-        ]
-
-        static func isAutomationLogin(_ login: String) -> Bool {
-            login.hasSuffix("[bot]") || automationLogins.contains(login.lowercased())
-        }
-
         /// A note a script posted under a person's account ("[AUTOMATED] …"): automation, hidden as
         /// a bot's would be.
         static func isAutomatedNote(_ body: String) -> Bool {

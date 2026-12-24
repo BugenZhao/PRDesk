@@ -215,7 +215,14 @@ html[data-platform="phone"] .reactions > .icon-link::after { content: ""; positi
 .new-bar::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }
 .commits { font-size: 11px; padding: 1px 10px; position: relative; }
 .commits > .row { padding: 0; }
-.commit { line-height: 15px; color: var(--secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-left: 40px; }
+.commit { display: flex; align-items: center; gap: 6px; line-height: 15px; color: var(--secondary); white-space: nowrap; padding-left: 40px; }
+.commit > .text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* As `CoAuthorStack`: each avatar cut out of the one before, whatever ground is behind. */
+.coauthors { display: inline-flex; align-items: center; flex: none; color: var(--secondary); }
+.coauthors > .avatar + .avatar { margin-left: -4px; }
+.coauthors > .avatar:has(+ .avatar) { -webkit-mask: radial-gradient(circle at 17px 7px, transparent 8.5px, #000 9px); }
+.coauthors > .count { font-size: 10px; font-variant-numeric: tabular-nums; }
+.coauthors > .avatar + .count { margin-left: 3px; }
 .sha { font-family: var(--mono); }
 /* What a link led to. */
 .linked { animation: linked 2.4s ease-in; border-radius: 6px; outline: 2px solid transparent; outline-offset: 2px; }

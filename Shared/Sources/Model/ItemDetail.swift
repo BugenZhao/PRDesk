@@ -55,7 +55,7 @@ struct TimelineEntry: Codable, Equatable, Identifiable, Sendable {
     /// A person's comment of nothing but commands to tooling ("/ci run"), shown as a one-line event.
     /// Worked out from the text, so details cached before (which flagged it automated) show it too.
     var command: ToolCommand? {
-        guard kind == .comment, let bodyText, !Item.Event.isAutomationLogin(actor ?? "") else { return nil }
+        guard kind == .comment, let bodyText, !Automation.isAccount(actor ?? "") else { return nil }
         return ToolCommand(body: bodyText)
     }
 
@@ -215,6 +215,30 @@ struct PRCommit: Codable, Equatable, Identifiable, Sendable {
     var deletions: Int
     /// The whole message; nil in details cached before it was fetched.
     var message: String? = nil
+    /// The people who made it with its author, those with an account first; without agents. nil in
+    /// details cached before they were fetched.
+    var coAuthors: [CoAuthor]? = nil
+
+    struct CoAuthor: Codable, Equatable, Hashable, Sendable {
+        var login: String?
+        var name: String?
+
+        var label: String { login ?? name ?? "Unknown" }
+    }
+
+    /// The co-authors a line has room for, by avatar, and how many more there are: some commits have
+    /// a dozen, and those without an account have no avatar.
+    var coAuthorLine: (logins: [String], more: Int)? {
+        guard let coAuthors, !coAuthors.isEmpty else { return nil }
+        let logins = coAuthors.compactMap(\.login).prefix(3)
+        return (Array(logins), coAuthors.count - logins.count)
+    }
+
+    /// All of them, for a tooltip.
+    var coAuthorNames: String {
+        let names = (coAuthors ?? []).map(\.label)
+        return (names.count == 1 ? "Co-author: " : "\(names.count) co-authors: ") + names.joined(separator: ", ")
+    }
 
     var id: String { oid }
 

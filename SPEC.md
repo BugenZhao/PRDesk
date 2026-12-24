@@ -727,7 +727,8 @@ the iPad to read rather than work out again (§9, Badges).
       it is another than the line above says (the time is in the tooltip). What is new begins with a
       name again
     - A push of one commit is one line, with its sha and title; of several, a line for each below. A
-      force push to the commit pushed right before it is the same push: "force-pushed 2 commits"
+      force push to the commit pushed right before it is the same push: "force-pushed 2 commits".
+      A commit's co-authors are at its line's end, as in the Commits tab
   - **Outline**: the conversation as a tree, as the file tree is to a diff. In the focus and in a
     pane 900 pt wide or more it is beside the page, put away by the bar's first button (remembered);
     in a narrower one that button has it in a popover. It is there however short the conversation:
@@ -749,8 +750,8 @@ the iPad to read rather than work out again (§9, Badges).
       it: a card's blue frame and New with the last dot of what is in it, a reply's New and an
       event's blue bar by themselves. A later reply brings them back
   - "Show automated" is off by default; when off, automated content is hidden:
-    - events by bot and agent accounts (`[bot]` accounts, mergify, github-actions, vllm-agent and
-      so on)
+    - events by bot and agent accounts (`[bot]` accounts, mergify, github-actions, vllm-agent,
+      claude, codex and so on: `Automation`, the one list of them, which co-authors go by too)
     - a script's notes under a person's account (`[AUTOMATED] …`)
   - The list's summary, Turn and unread ignore these accounts' actions (the list doesn't read
     `[AUTOMATED]`, so such notes still count as taking part there)
@@ -783,6 +784,12 @@ the iPad to read rather than work out again (§9, Badges).
   the commits, above the head they left, in orange. Merges (more than one parent) show a merge
   icon instead of the CI dot and a gray headline; selected alone, a merge's diff (everything it
   brought in) isn't loaded: a note offers Show Diff Anyway and Open on GitHub
+  - **Co-authors**: the people a commit was made with, before its age: up to three avatars, each over the
+    one before, and "+9" for the rest, so a dozen take no more room than four. Without the author
+    and without agents (by account, by an address like `noreply@…`, or by name where no account is
+    behind it), and each person once. Those without a GitHub account are only counted. All the
+    names are in the tooltip, and with their avatars on the card that holding a commit shows on the
+    iPad and iPhone. Details cached before this have none until they are fetched again
   - **File tree**: the changed files by folder (one that holds only another in one row with it),
     beside the diff where the tab is 900 pt wide or more, else in a popover from the bar's first
     button, which also puts the tree away. Each file has its +/− without tests, a test file all in

@@ -20,6 +20,59 @@ struct AvatarView: View {
     }
 }
 
+/// A commit's co-authors in a line: up to three avatars, each cut out of the one before, and how many
+/// more there are. As wide for a dozen as for four.
+struct CoAuthorStack: View {
+    let commit: PRCommit
+
+    private static let size: CGFloat = 14
+    private static let step: CGFloat = 10
+
+    var body: some View {
+        if let (logins, more) = commit.coAuthorLine {
+            HStack(spacing: 3) {
+                if !logins.isEmpty {
+                    HStack(spacing: Self.step - Self.size) {
+                        ForEach(Array(logins.enumerated()), id: \.element) { index, login in
+                            AvatarView(login: login, size: Self.size)
+                                .clipShape(CutCircle(cut: index < logins.count - 1 ? Self.step : nil))
+                        }
+                    }
+                }
+                if more > 0 {
+                    Text("+\(more)")
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondaryText)
+                }
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .contentShape(Rectangle())
+            .help(commit.coAuthorNames)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(commit.coAuthorNames)
+        }
+    }
+
+    /// The room it takes; 0 for a commit with no co-author.
+    static func width(for commit: PRCommit, measure: (String) -> CGFloat) -> CGFloat {
+        guard let (logins, more) = commit.coAuthorLine else { return 0 }
+        let avatars = logins.isEmpty ? 0 : size + step * CGFloat(logins.count - 1)
+        return avatars + (more > 0 ? measure("+\(more)") + (logins.isEmpty ? 0 : 3) : 0)
+    }
+
+    /// A circle without the next one's place, a rim included, which is that far to the right: what is
+    /// behind shows there, whatever it is.
+    private struct CutCircle: Shape {
+        let cut: CGFloat?
+
+        func path(in rect: CGRect) -> Path {
+            let circle = Path(ellipseIn: rect)
+            guard let cut else { return circle }
+            return circle.subtracting(Path(ellipseIn: rect.offsetBy(dx: cut, dy: 0).insetBy(dx: -1.5, dy: -1.5)))
+        }
+    }
+}
+
 /// A login, in italics for a first-timer nothing vouches for. Click to open their GitHub profile;
 /// right-click to set their affiliation. Under a finger, where nothing hovers, a tap shows the
 /// person's menu instead (`PersonMenuView`, as a page's names do): what hovering says on the Mac,

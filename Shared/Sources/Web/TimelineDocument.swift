@@ -431,15 +431,15 @@ struct TimelineDocument {
             let count = push.commits.count
             var html = lead(push.symbol, actor: push.commits[0].actor, follows: follows)
             if count == 1 {
-                let (title, line) = commit(push.commits[0])
-                html += #"<span class="text" title="\#(title)">\#(push.verb) \#(line)</span>"# + age(push.at, cls: "age")
+                let (title, line, coAuthors) = commit(push.commits[0])
+                html += #"<span class="text" title="\#(title)">\#(push.verb) \#(line)</span>"# + coAuthors + age(push.at, cls: "age")
                 return row(id: id, html: html, follows: follows, isNew: isNew)
             }
             html += #"<span class="text">\#(push.verb) \#(count) commits</span>"# + age(push.at, cls: "age")
             html = #"<div class="row\#(follows ? " follows" : "")">\#(html)</div>"#
             for entry in push.commits.suffix(6) {
-                let (title, line) = commit(entry)
-                html += #"<div class="commit" title="\#(title)">\#(line)</div>"#
+                let (title, line, coAuthors) = commit(entry)
+                html += #"<div class="commit"><span class="text" title="\#(title)">\#(line)</span>\#(coAuthors)</div>"#
             }
             if count > 6 {
                 html += #"<div class="more">and \#(count - 6) earlier</div>"#
@@ -447,15 +447,25 @@ struct TimelineDocument {
             return Block(id: id, type: "row", cls: isNew ? "commits new-bar" : "commits", html: html)
         }
 
-        /// A commit's sha and title, and for the tooltip its whole message.
-        private func commit(_ entry: TimelineEntry) -> (title: String, line: String) {
+        /// A commit's sha and title, for the tooltip its whole message, and who it was made with.
+        private func commit(_ entry: TimelineEntry) -> (title: String, line: String, coAuthors: String) {
             let sha = entry.commitSha
             let known = commits[sha]
             let message = known?.messageTitle ?? (entry.detail ?? "").dropFirst(sha.count).trimmingCharacters(in: .whitespaces)
             return (
                 "\(sha) \(known?.tooltipMessage() ?? message)".htmlEscaped,
-                #"<span class="sha">\#(sha.htmlEscaped)</span> \#(message.htmlEscaped)"#
+                #"<span class="sha">\#(sha.htmlEscaped)</span> \#(message.htmlEscaped)"#,
+                known.map(coAuthors) ?? ""
             )
+        }
+
+        /// As `CoAuthorStack`.
+        private func coAuthors(_ commit: PRCommit) -> String {
+            guard let (logins, more) = commit.coAuthorLine else { return "" }
+            var html = #"<span class="coauthors" title="\#(commit.coAuthorNames.htmlEscaped)">"#
+            html += logins.map { avatar($0, small: true) }.joined()
+            if more > 0 { html += #"<span class="count">+\#(more)</span>"# }
+            return html + "</span>"
         }
 
         /// "requested review from a b c and 5 others", every name in the tooltip; on as many lines as

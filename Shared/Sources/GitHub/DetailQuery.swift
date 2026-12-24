@@ -152,6 +152,7 @@ enum DetailQuery {
                 oid abbreviatedOid messageHeadline message committedDate url additions deletions
                 parents(first: 1) { totalCount nodes { oid } }
                 author { user { login } name }
+                authors(first: 30) { nodes { name email user { login } } }
                 statusCheckRollup { state }
               }
             }
@@ -171,6 +172,8 @@ enum DetailQuery {
             struct Commit: Decodable, Sendable {
                 struct Rollup: Decodable, Sendable { let state: String }
                 struct Parent: Decodable, Sendable { let oid: String }
+                struct Author: Decodable, Sendable { let name: String?; let email: String?; let user: ItemQuery.Login? }
+                struct Authors: Decodable, Sendable { let nodes: [Author?]? }
                 struct Parents: Decodable, Sendable { let totalCount: Int; let nodes: [Parent?]? }
                 let oid: String
                 let abbreviatedOid: String
@@ -182,6 +185,7 @@ enum DetailQuery {
                 let deletions: Int
                 let parents: Parents
                 let author: DetailQuery.Node.Commit.Author?
+                let authors: Authors
                 let statusCheckRollup: Rollup?
             }
 
@@ -194,8 +198,23 @@ enum DetailQuery {
                     parentOid: commit.parents.nodes?.first??.oid, parentCount: commit.parents.totalCount,
                     author: commit.author?.user?.login, authorName: commit.author?.name,
                     ciState: commit.statusCheckRollup?.state, additions: commit.additions, deletions: commit.deletions,
-                    message: commit.message
+                    message: commit.message, coAuthors: coAuthors
                 )
+            }
+
+            /// The commit's authors but its first, without agents, each once: someone may be there by
+            /// their account and by a name only (from a second address).
+            private var coAuthors: [PRCommit.CoAuthor] {
+                let people = (commit.authors.nodes ?? []).compactMap(\.self)
+                    .filter { !Automation.isAuthor(login: $0.user?.login, name: $0.name, email: $0.email) }
+                var seen = Set([commit.author?.user?.login, commit.author?.name].compactMap { $0?.lowercased() })
+                var coAuthors: [PRCommit.CoAuthor] = []
+                for person in people.filter({ $0.user != nil }) + people.filter({ $0.user == nil }) {
+                    guard let key = (person.user?.login ?? person.name)?.lowercased(), seen.insert(key).inserted else { continue }
+                    if let name = person.name?.lowercased() { seen.insert(name) }
+                    coAuthors.append(PRCommit.CoAuthor(login: person.user?.login, name: person.name))
+                }
+                return coAuthors
             }
         }
 
@@ -553,7 +572,7 @@ enum DetailQuery {
             case "PullRequestCommit":
                 guard let commit else { return nil }
                 let login = commit.author?.user?.login
-                return TimelineEntry(id: id, kind: .commit, actor: login ?? commit.author?.name, isAutomated: login.map(Item.Event.isAutomationLogin) ?? false,
+                return TimelineEntry(id: id, kind: .commit, actor: login ?? commit.author?.name, isAutomated: login.map(Automation.isAccount) ?? false,
                                      at: commit.committedDate, url: url, detail: "\(commit.abbreviatedOid) \(commit.messageHeadline)")
             case "HeadRefForcePushedEvent":
                 var entry = make(.forcePush, at: createdAt, detail: afterCommit?.abbreviatedOid)

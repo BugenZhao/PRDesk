@@ -19,7 +19,7 @@ enum Mentions {
             + item.reviewRequests.filter { !$0.hasPrefix("team:") }
         var seen: Set<String> = []
         return logins.compactMap(\.self).filter { login in
-            !sameLogin(login, viewer) && !Item.Event.isAutomationLogin(login) && seen.insert(login.lowercased()).inserted
+            !sameLogin(login, viewer) && !Automation.isAccount(login) && seen.insert(login.lowercased()).inserted
         }
     }
 

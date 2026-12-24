@@ -255,16 +255,19 @@ struct CommitsView: View {
         let body = PlatformFont.preferredFont(forTextStyle: CommitRow.textStyle)
         let mono = PlatformFont.monospacedSystemFont(ofSize: body.pointSize, weight: .regular)
         let caption = PlatformFont.preferredFont(forTextStyle: CommitRow.badgeStyle)
+        let caption2 = PlatformFont.preferredFont(forTextStyle: .caption2)
         let digits = PlatformFont.monospacedDigitSystemFont(ofSize: body.pointSize, weight: .regular)
         func measure(_ text: String, _ font: PlatformFont) -> CGFloat {
             ceil((text as NSString).size(withAttributes: [.font: font]).width)
         }
         func needed(_ commit: PRCommit, isNew: Bool, pushes: Int) -> CGFloat {
             let title = TitleMarkup.pieces(commit.messageTitle).reduce(0) { $0 + measure($1.text, $1.isCode ? mono : body) }
-            // The row's insets, then CI dot, avatar, sha, title, "new", pushes and age with
-            // their gaps.
+            // The row's insets, then CI dot, avatar, sha, title, co-authors, "new", pushes and age
+            // with their gaps.
             var needed = 2 * 12 + 7 + 6 + 16 + 6 + measure(commit.shortOid, mono) + 6
                 + title + 4 + measure(commit.committedAt.compactAge(), digits)
+            let coAuthors = CoAuthorStack.width(for: commit) { measure($0, caption2) }
+            if coAuthors > 0 { needed += coAuthors + 6 }
             if isNew { needed += measure("new", caption) + 10 + 6 }
             if pushes > 0 { needed += measure(pushes > 1 ? "\(pushes)" : "", caption) + body.pointSize + 6 }
             return needed
@@ -618,6 +621,7 @@ private struct CommitRow: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 4)
+            CoAuthorStack(commit: commit)
             if !pushes.isEmpty {
                 HStack(spacing: 1) {
                     Image(systemName: "arrow.triangle.branch")
@@ -697,7 +701,7 @@ private struct PushButtons: View {
         }
     }
 
-    /// A commit's whole message, over its row's menu: who made it, the headline, and the body
+    /// A commit's whole message, over its row's menu: who made it, the headline, who with, and the body
     /// (its paragraphs reflowed), cut short where the room ends.
     private struct CommitMessageCard: View {
         let commit: PRCommit
@@ -725,6 +729,23 @@ private struct PushButtons: View {
                     .font(.headline)
                     .lineLimit(4)
                     .layoutPriority(1)
+                if let coAuthors = commit.coAuthors, !coAuthors.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(coAuthors.count == 1 ? "Co-author" : "\(coAuthors.count) co-authors")
+                            .foregroundStyle(.secondaryText)
+                        FlowLayout(spacing: 6) {
+                            ForEach(coAuthors, id: \.self) { person in
+                                HStack(spacing: 4) {
+                                    if let login = person.login { AvatarView(login: login, size: 16) }
+                                    Text(person.label)
+                                }
+                                .padding(.trailing, 4)
+                            }
+                        }
+                    }
+                    .font(.footnote)
+                    .layoutPriority(1)
+                }
                 let body = commit.reflowedBody
                 if !body.isEmpty {
                     Text(body)

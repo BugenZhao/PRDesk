@@ -347,7 +347,7 @@ enum ItemQuery {
             case login
         }
 
-        var isAutomated: Bool { typename == "Bot" || Item.Event.isAutomationLogin(login) }
+        var isAutomated: Bool { typename == "Bot" || Automation.isAccount(login) }
     }
 
     struct Label: Decodable, Sendable {
@@ -493,7 +493,7 @@ enum ItemQuery {
             case "PullRequestCommit":
                 guard let commit else { return nil }
                 let login = commit.author?.user?.login
-                return Item.Event(kind: .commit, actor: login, isAutomated: login.map(Item.Event.isAutomationLogin) ?? false, at: commit.committedDate, target: nil)
+                return Item.Event(kind: .commit, actor: login, isAutomated: login.map(Automation.isAccount) ?? false, at: commit.committedDate, target: nil)
             case "HeadRefForcePushedEvent": return make(.forcePush, at: createdAt)
             case "MergedEvent": return make(.merged, at: createdAt)
             case "ClosedEvent": return make(.closed, at: createdAt)
