@@ -803,7 +803,8 @@ the iPad to read rather than work out again (§9, Badges).
     shows from the oldest to the newest of them; selecting a force push shows what it changed.
     A range starting from a commit no longer on the branch gets a warning that a rebase onto the
     base branch shows up in it too
-  - All changes has GitHub's Viewed checkbox on the file headers (just the box, no text; also in
+  - All changes has GitHub's Viewed checkbox on the file headers (just the box, no text, before
+    the name on the Mac, where the header's whole height takes the click, and at the end on iOS; also in
     the file header's context menu), synced with the GitHub website: checking collapses the
     file, unchecking expands it again; a file changed by a new push since it was checked gets an
     orange box; the bar shows how many are viewed. Clicks take effect locally first and revert if

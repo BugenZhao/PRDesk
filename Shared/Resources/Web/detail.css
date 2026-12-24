@@ -244,6 +244,12 @@ html[data-platform="phone"] .reactions > .icon-link::after { content: ""; positi
 .vbox > .s-checkmark-square-fill, .file[data-viewed="VIEWED"] .vbox > .s-square { display: none; }
 .file[data-viewed="VIEWED"] .vbox > .s-checkmark-square-fill { display: inline-block; color: var(--accent); }
 .file[data-viewed="DISMISSED"] .vbox { color: -apple-system-orange; }
+/* On the Mac it is before the name, near the code being read rather than across the page from it,
+   and takes clicks over the header's height, from the arrow to the file's symbol. */
+html:not([data-platform="phone"]) .fhead > .chev { order: -2; }
+html:not([data-platform="phone"]) .vbox { order: -1; position: relative; margin: -2px 0; }
+html:not([data-platform="phone"]) .vbox::after { content: ""; position: absolute; inset: -5px -6px; }
+html:not([data-platform="phone"]) .vbox > .sym { width: 15px; height: 15px; vertical-align: top; }
 .no-diff { font-size: 11px; color: var(--secondary); padding: 8px; }
 /* Under a finger the header is a finger's height, its link is in the ⋯'s menu (where ↗ beside
    the Viewed box left the app at a slip), and Viewed and ⋯ are each 44 points to hit. */
