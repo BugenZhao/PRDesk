@@ -26,7 +26,23 @@ const PRDesk = (() => {
       if (element.textContent !== text) element.textContent = text;
     }
   }
-  setInterval(() => refreshAges(document), 60_000);
+  setInterval(() => { refreshAges(document); foldAges(); }, 60_000);
+
+  /** In a run of one person's events an age is said once, until it is another; the lines without
+      one have their time in the tooltip. */
+  function foldAges() {
+    let above = null;
+    for (const element of root.children) {
+      const row = element.matches(".commits") ? element.firstElementChild : element;
+      const age = row?.matches(".row") ? row.querySelector(":scope > .age") : null;
+      const isSame = age != null && row.matches(".follows") && age.textContent === above;
+      if (age) {
+        age.classList.toggle("same", isSame);
+        if (isSame) row.title = age.title; else row.removeAttribute("title");
+      }
+      above = age?.textContent ?? null;
+    }
+  }
 
   /** Parses HTML without loading anything yet, so images can be made lazy first. */
   function fragment(html) {
@@ -356,6 +372,7 @@ const PRDesk = (() => {
     const ids = new Set(data.blocks.map((block) => block.id));
     for (const id of [...timeline.blocks.keys()]) if (!ids.has(id)) timeline.blocks.delete(id);
     arrange(root, elements);
+    foldAges();
     if (reset) goneToEntry = null;
     outline = data.outline || [];
     showAllNew();

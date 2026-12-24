@@ -77,9 +77,14 @@ struct TimelineDocument {
         var outline = ConversationOutline.Builder()
         outline.description(login: item.author, at: item.createdAt, bodyHTML: detail.bodyHTML, bodyText: detail.bodyText)
         var firstNew: String?
+        var wasNew = false
         for (index, group) in groups.enumerated() {
             let newAt = group.entries.compactMap(builder.newAt).max()
             let isNew = newAt != nil
+            // What is new says whose it is, whatever is above it.
+            let follows = index > 0 && group.isRow && groups[index - 1].isRow && isNew == wasNew
+                && sameLogin(groups[index - 1].entries[0].actor, group.entries[0].actor)
+            wasNew = isNew
             if isNew, firstNew == nil { firstNew = group.id }
             switch group {
             case let .card(entry):
@@ -96,18 +101,17 @@ struct TimelineDocument {
                 if let title = entry.outlineTitle, !isMergesClose {
                     outline.event(title, sha: entry.kind == .forcePush ? entry.detail : nil, symbol: entry.symbol, isPush: entry.kind == .forcePush, at: entry.at, block: entry.id)
                 }
-                blocks.append(builder.event(entry, isNew: isNew))
+                blocks.append(builder.event(entry, follows: follows, isNew: isNew))
             case let .commits(entries):
-                let last = entries[entries.count - 1]
-                let sha = (last.detail ?? "").prefix { $0 != " " }
-                outline.event("pushed", sha: String(sha), symbol: "arrow.up.circle", isPush: true, at: last.at, block: group.id)
-                blocks.append(builder.commits(entries, id: group.id, isNew: isNew))
+                let push = Push(entries)
+                outline.event(push.verb, sha: push.sha, symbol: push.symbol, isPush: true, at: push.at, block: group.id)
+                blocks.append(builder.push(push, id: group.id, follows: follows, isNew: isNew))
             case let .reviewRequests(entries):
-                blocks.append(builder.reviewRequests(entries, id: group.id, isNew: isNew))
+                blocks.append(builder.reviewRequests(entries, id: group.id, follows: follows, isNew: isNew))
             case let .labels(entries):
-                blocks.append(builder.labels(entries, isNew: isNew))
+                blocks.append(builder.labels(entries, follows: follows, isNew: isNew))
             case let .commands(entries):
-                blocks.append(builder.commands(entries, isNew: isNew))
+                blocks.append(builder.commands(entries, follows: follows, isNew: isNew))
             }
             blocks[blocks.count - 1].newAt = newAt
         }
@@ -171,6 +175,7 @@ struct TimelineDocument {
     private enum Group {
         case card(TimelineEntry)
         case event(TimelineEntry)
+        /// Commits pushed together, and the force push that brought them (`Push`).
         case commits([TimelineEntry])
         case reviewRequests([TimelineEntry])
         /// Labels added and removed in one go.
@@ -193,23 +198,50 @@ struct TimelineDocument {
             case let .commits(entries), let .reviewRequests(entries), let .labels(entries), let .commands(entries): entries
             }
         }
+
+        var isRow: Bool {
+            if case .card = self { false } else { true }
+        }
+    }
+
+    /// Commits pushed together. GitHub lists a force push after the commits it brought, as an event
+    /// of its own to the head that the last of them is: the two are one.
+    private struct Push {
+        var commits: [TimelineEntry]
+        var isForced: Bool
+        var at: Date
+
+        init(_ entries: [TimelineEntry]) {
+            commits = entries.filter { $0.kind == .commit }
+            isForced = commits.count < entries.count
+            at = entries[entries.count - 1].at
+        }
+
+        var verb: String { isForced ? "force-pushed" : "pushed" }
+        var symbol: String { isForced ? "arrow.triangle.2.circlepath" : "arrow.up.circle" }
+        var sha: String { commits[commits.count - 1].commitSha }
     }
 
     /// Labels changed further apart than this are lines of their own, each with its time.
     private static let labelsApart: TimeInterval = 60 * 60
 
-    /// Groups consecutive commits, consecutive review requests, consecutive changes of labels, and
+    /// Groups consecutive commits (with the force push to them), consecutive review requests, consecutive changes of labels, and
     /// consecutive alike commands, by the same person.
     private static func group(_ entries: [TimelineEntry]) -> [Group] {
         var groups: [Group] = []
         for entry in entries {
             if entry.kind == .commit {
-                if case var .commits(group) = groups.last, sameLogin(group[0].actor, entry.actor) {
+                if case var .commits(group) = groups.last, sameLogin(group[0].actor, entry.actor), group.last?.kind == .commit {
                     group.append(entry)
                     groups[groups.count - 1] = .commits(group)
                 } else {
                     groups.append(.commits([entry]))
                 }
+            } else if entry.kind == .forcePush, case var .commits(group) = groups.last, sameLogin(group[0].actor, entry.actor),
+                      let last = group.last, last.kind == .commit, last.commitSha == entry.detail
+            {
+                group.append(entry)
+                groups[groups.count - 1] = .commits(group)
             } else if entry.kind == .reviewRequested {
                 if case var .reviewRequests(group) = groups.last, sameLogin(group[0].actor, entry.actor) {
                     group.append(entry)
@@ -335,8 +367,18 @@ struct TimelineDocument {
             return html + footBar(reply.reactions, subjectID: reply.id, url: reply.url) + "</div>"
         }
 
-        func event(_ entry: TimelineEntry, isNew: Bool) -> Block {
-            var html = symbol(entry.symbol, cls: entry.verbClass) + avatar(entry.actor, small: true) + person(entry.actor)
+        /// How a row begins: what was done, and who did it, unless the row above says so already
+        /// (`follows`): then what they did is below the name.
+        private func lead(_ name: String, cls: String = "c-secondary", actor: String?, follows: Bool) -> String {
+            symbol(name, cls: cls) + (follows ? "" : avatar(actor, small: true) + person(actor))
+        }
+
+        private func row(id: String, cls: String = "row", html: String, follows: Bool, isNew: Bool) -> Block {
+            Block(id: id, type: "row", cls: cls + (follows ? " follows" : "") + (isNew ? " new-bar" : ""), html: html)
+        }
+
+        func event(_ entry: TimelineEntry, follows: Bool, isNew: Bool) -> Block {
+            var html = lead(entry.symbol, cls: entry.verbClass, actor: entry.actor, follows: follows)
             switch entry.kind {
             case .crossReferenced:
                 let title = (entry.detail ?? "").htmlEscaped
@@ -351,13 +393,13 @@ struct TimelineDocument {
                 html += #"<span class="text">\#(entry.eventText.htmlEscaped)</span>"#
             }
             html += age(entry.at, cls: "age")
-            return Block(id: entry.id, type: "row", cls: isNew ? "row new-bar" : "row", html: html)
+            return row(id: entry.id, html: html, follows: follows, isNew: isNew)
         }
 
         /// "added a b and removed c", in the order it was done; on as many lines as it takes.
-        func labels(_ entries: [TimelineEntry], isNew: Bool) -> Block {
+        func labels(_ entries: [TimelineEntry], follows: Bool, isNew: Bool) -> Block {
             let first = entries[0]
-            var html = symbol(first.symbol, cls: first.verbClass) + avatar(first.actor, small: true) + person(first.actor)
+            var html = lead(first.symbol, cls: first.verbClass, actor: first.actor, follows: follows)
             var kind: TimelineEntry.Kind?
             for entry in entries {
                 if entry.kind != kind {
@@ -367,36 +409,37 @@ struct TimelineDocument {
                 html += labelChip(name: entry.detail ?? "", hex: entry.color ?? "")
             }
             html += age(entries[entries.count - 1].at, cls: "age")
-            return Block(id: first.id, type: "row", cls: isNew ? "row wraps new-bar" : "row wraps", html: html)
+            return row(id: first.id, cls: "row wraps", html: html, follows: follows, isNew: isNew)
         }
 
         /// "ran CI", "retried CI 4 times"; the commands as written on hover.
-        func commands(_ entries: [TimelineEntry], isNew: Bool) -> Block {
+        func commands(_ entries: [TimelineEntry], follows: Bool, isNew: Bool) -> Block {
             let first = entries[0]
             let command = first.command
             let times = entries.count > 1 ? " \(entries.count) times" : ""
             var seen = Set<String>()
             let written = entries.compactMap { $0.bodyText?.trimmingCharacters(in: .whitespacesAndNewlines) }
                 .filter { seen.insert($0).inserted }.joined(separator: "\n")
-            var html = symbol(command?.symbol ?? "circle", cls: "c-secondary") + avatar(first.actor, small: true) + person(first.actor)
+            var html = lead(command?.symbol ?? "circle", actor: first.actor, follows: follows)
             html += #"<span class="text" title="\#(written.htmlEscaped)">\#(((command?.phrase ?? "commented") + times).htmlEscaped)</span>"#
             html += age(entries[entries.count - 1].at, cls: "age")
-            return Block(id: first.id, type: "row", cls: isNew ? "row new-bar" : "row", html: html)
+            return row(id: first.id, html: html, follows: follows, isNew: isNew)
         }
 
-        func commits(_ entries: [TimelineEntry], id: String, isNew: Bool) -> Block {
-            let count = entries.count
-            var html = #"<div class="row">\#(symbol("arrow.up.circle", cls: "c-secondary"))"#
-            html += avatar(entries[0].actor, small: true) + person(entries[0].actor)
-            html += #"<span class="text">pushed \#(count) commit\#(count == 1 ? "" : "s")</span>"#
-            html += age(entries[count - 1].at, cls: "age") + "</div>"
-            for entry in entries.suffix(6) {
-                let detail = entry.detail ?? ""
-                let sha = detail.prefix { $0 != " " }
-                let commit = commits[String(sha)]
-                let line = commit.map { "\(sha) \($0.messageTitle)" } ?? detail
-                let title = commit.map { "\(sha) \($0.tooltipMessage())" } ?? detail
-                html += #"<div class="commit" title="\#(title.htmlEscaped)">\#(line.htmlEscaped)</div>"#
+        /// "pushed 1a2b3c4 Its title", or "pushed 3 commits" with a line for each below.
+        func push(_ push: Push, id: String, follows: Bool, isNew: Bool) -> Block {
+            let count = push.commits.count
+            var html = lead(push.symbol, actor: push.commits[0].actor, follows: follows)
+            if count == 1 {
+                let (title, line) = commit(push.commits[0])
+                html += #"<span class="text" title="\#(title)">\#(push.verb) \#(line)</span>"# + age(push.at, cls: "age")
+                return row(id: id, html: html, follows: follows, isNew: isNew)
+            }
+            html += #"<span class="text">\#(push.verb) \#(count) commits</span>"# + age(push.at, cls: "age")
+            html = #"<div class="row\#(follows ? " follows" : "")">\#(html)</div>"#
+            for entry in push.commits.suffix(6) {
+                let (title, line) = commit(entry)
+                html += #"<div class="commit" title="\#(title)">\#(line)</div>"#
             }
             if count > 6 {
                 html += #"<div class="more">and \#(count - 6) earlier</div>"#
@@ -404,12 +447,23 @@ struct TimelineDocument {
             return Block(id: id, type: "row", cls: isNew ? "commits new-bar" : "commits", html: html)
         }
 
+        /// A commit's sha and title, and for the tooltip its whole message.
+        private func commit(_ entry: TimelineEntry) -> (title: String, line: String) {
+            let sha = entry.commitSha
+            let known = commits[sha]
+            let message = known?.messageTitle ?? (entry.detail ?? "").dropFirst(sha.count).trimmingCharacters(in: .whitespaces)
+            return (
+                "\(sha) \(known?.tooltipMessage() ?? message)".htmlEscaped,
+                #"<span class="sha">\#(sha.htmlEscaped)</span> \#(message.htmlEscaped)"#
+            )
+        }
+
         /// "requested review from a b c and 5 others", every name in the tooltip; on as many lines as
         /// it takes.
-        func reviewRequests(_ entries: [TimelineEntry], id: String, isNew: Bool) -> Block {
+        func reviewRequests(_ entries: [TimelineEntry], id: String, follows: Bool, isNew: Bool) -> Block {
             let names = entries.map(\.detail)
             let shown = names.count > 4 ? 3 : names.count
-            var html = symbol(entries[0].symbol, cls: "c-secondary") + avatar(entries[0].actor, small: true) + person(entries[0].actor)
+            var html = lead(entries[0].symbol, actor: entries[0].actor, follows: follows)
             html += #"<span class="text">requested review from</span>"#
             html += names.prefix(shown).map(named).joined()
             if names.count > shown {
@@ -417,7 +471,7 @@ struct TimelineDocument {
                 html += #"<span class="text" title="\#(all.htmlEscaped)">and \#(names.count - shown) others</span>"#
             }
             html += age(entries[entries.count - 1].at, cls: "age")
-            return Block(id: id, type: "row", cls: isNew ? "row wraps new-bar" : "row wraps", html: html)
+            return row(id: id, cls: "row wraps", html: html, follows: follows, isNew: isNew)
         }
 
         /// Someone an event names: lighter than its actor, whose badges are enough for a line, with
@@ -532,6 +586,9 @@ struct TimelineDocument {
 }
 
 private extension TimelineEntry {
+    /// The short sha a pushed commit's line begins with.
+    var commitSha: String { String((detail ?? "").prefix { $0 != " " }) }
+
     var verb: String {
         switch kind {
         case .comment: "commented"

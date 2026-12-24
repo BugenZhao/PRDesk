@@ -722,6 +722,12 @@ the iPad to read rather than work out again (§9, Badges).
     hour of the last, are one line ("added a b and removed c"). Those asked for a review or assigned have
     their avatar and name, lighter than the event's own author, with their badges in the tooltip: four
     at most, or three and how many others
+    - What one person did in a row, with nothing said in between, names them once, on its first line;
+      the lines below have their symbol and what was done, under the name, and an age only where
+      it is another than the line above says (the time is in the tooltip). What is new begins with a
+      name again
+    - A push of one commit is one line, with its sha and title; of several, a line for each below. A
+      force push to the commit pushed right before it is the same push: "force-pushed 2 commits"
   - **Outline**: the conversation as a tree, as the file tree is to a diff. In the focus and in a
     pane 900 pt wide or more it is beside the page, put away by the bar's first button (remembered);
     in a narrower one that button has it in a popover. It is there however short the conversation:
