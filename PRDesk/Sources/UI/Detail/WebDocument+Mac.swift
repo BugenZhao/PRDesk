@@ -14,6 +14,15 @@ extension WebDocument {
         if action == .showFindInterface { document.textFinder.findBarContainer?.isFindBarVisible = true }
     }
 
+    /// Copies the lines selected in the diff on screen as a Markdown code block, wherever the keyboard
+    /// is (the comment it is for, say); beeps with none.
+    static func copyDiffBlock() {
+        guard let page = documents.allObjects.first(where: { $0.kind == .files && $0.loadedWebView?.window != nil }) else { return NSSound.beep() }
+        page.webView.evaluateJavaScript("PRDesk.selectedDiffBlock()") { block, _ in
+            if let block = block as? String { Platform.copy(block) } else { NSSound.beep() }
+        }
+    }
+
     /// Sets up a new web view: no background of its own, and the find bar's client.
     func prepare(_ webView: DocumentWebView) {
         webView.setValue(false, forKey: "drawsBackground")
@@ -111,6 +120,8 @@ final class DocumentWebView: WKWebView {
         // Said by the page as it is right-clicked, before the menu comes.
         if let diffBlock {
             let item = ClosureMenuItem("Copy as Diff Block") { Platform.copy(diffBlock) }
+            item.keyEquivalent = "c"
+            item.keyEquivalentModifierMask = [.command, .option]
             let copy = menu.items.firstIndex { $0.identifier?.rawValue == "WKMenuItemIdentifierCopy" }
             menu.insertItem(item, at: copy.map { $0 + 1 } ?? 0)
         }

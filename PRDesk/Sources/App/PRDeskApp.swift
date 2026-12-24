@@ -129,6 +129,10 @@ private struct AppCommands: Commands {
             }
             .keyboardShortcut("c", modifiers: [.command, .shift])
             .disabled(!model.hasSelection)
+            // The lines selected in the diff, for a comment.
+            Button("Copy as Diff Block") { WebDocument.copyDiffBlock() }
+                .keyboardShortcut("c", modifiers: [.command, .option])
+                .disabled(!model.selectionIsPullRequest || model.detailTab != .commits)
         }
         // In the conversation or files of the detail pane, wherever focus is.
         CommandGroup(after: .textEditing) {

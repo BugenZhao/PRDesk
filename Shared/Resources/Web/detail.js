@@ -1695,6 +1695,7 @@ const PRDesk = (() => {
     openFile(path) { openFile(files.elements.get(path)); },
     stepFile,
     viewFileAndStep,
+    selectedDiffBlock,
     mermaidLoaded() { resolveMermaid?.(); },
     setFileText,
     toggleWholeFile(path) { toggleWholeFile(files.elements.get(path)); },

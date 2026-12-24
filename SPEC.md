@@ -529,6 +529,7 @@ well
 | `l` | Go to the linked PR: the other end of a parity pair (§3.2), whichever tab it is in: a staging PR's adopted or promoted upstream PR, or an upstream PR's staging PR; else a fork PR's twin upstream, or its fork PR (§3.4) (also Go to Linked PR in the row's context menu) |
 | `a` | Add to Desk: keep an item opened from a link (§6), in Triage |
 | `c` | Focus the comment box |
+| `⌥⌘C` | In Commits, copy the diff's selected lines as a Markdown `diff` block (§6), wherever the keyboard is |
 | `⌘R` | Sync now |
 | `⌘1` / `⌘2` / `⌘3` | Switch to Dashboard / Parity / Inbox |
 | `f`, `⌥⌘1` / `⌥⌘2` | Switch a PR's detail between Conversation and Commits / to either, while typing too |
@@ -782,7 +783,7 @@ the iPad to read rather than work out again (§9, Badges).
     place, and open, on going from one to the other. Long file names drop the directory part, file
     headers stick while scrolling; syntax highlighting by extension (highlight.js, the old and
     new sides highlighted separately); copying leaves out line numbers and +/-, and Copy as
-    Diff Block (right-clicking a selection, on the Mac) copies its lines whole with them, as a
+    Diff Block (`⌥⌘C`, or right-clicking a selection, on the Mac) copies its lines whole with them, as a
     Markdown `diff` code block under the file's name (side by side, both sides' lines); soft wrap can be
     toggled, and all files expanded or collapsed; an expanded file's diff is generated only when
     it nears the screen, and filled in before ⌘F finds
