@@ -297,7 +297,8 @@ html[data-platform="phone"] .fhead > :is(.vbox, .file-more)::after { content: ""
 .gap-steps .sym { display: block; }
 /* Words of the app's, not lines of the file. */
 .l.g .gap-all, .gap-note { flex: none; font-family: -apple-system, system-ui; }
-.gap-heading { color: var(--tertiary); white-space: pre; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* Code, which says where one is: darker than the count beside it. */
+.gap-heading { color: var(--label); white-space: pre; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .gap-note { color: -apple-system-orange; }
 .file.loading .l.g { opacity: .5; }
 .whole-act { display: none; }
