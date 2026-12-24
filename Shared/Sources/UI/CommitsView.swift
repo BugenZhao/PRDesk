@@ -521,7 +521,9 @@ struct CommitsView: View {
             case let .compare(base, head): "\(item.url)/files/\(base)..\(head)"
             }
             let rendered = await FilesDocument.payload(
-                files, key: "\(item.id)#\(range.key)", pullURL: item.url, filesURL: filesURL
+                files, key: "\(item.id)#\(range.key)", pullURL: item.url,
+                source: ["\(item.repo)#\(item.number)", range.revision(head: ends.head)].compactMap(\.self).joined(separator: " @ "),
+                filesURL: filesURL
             )
             guard !Task.isCancelled else { return }
             let head = head(of: range)

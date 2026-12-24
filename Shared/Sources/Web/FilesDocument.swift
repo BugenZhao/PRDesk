@@ -7,6 +7,8 @@ enum FilesDocument {
         var key: String
         /// The PR's own link, which tells links to it from links elsewhere.
         var url: String
+        /// The PR and what of it is shown, over the lines copied as a diff.
+        var source: String
         var files: [File]
     }
 
@@ -39,9 +41,10 @@ enum FilesDocument {
 
     /// JSON for `PRDesk.renderFiles`; built off the main thread, as patches can run to megabytes.
     /// - Parameters:
+    ///   - source: the PR and what of it these are, as text (`owner/repo#1 @ 0123abc`).
     ///   - filesURL: the GitHub page the files link to; the PR's Files changed by default.
     @concurrent
-    static func payload(_ files: [PullFile], key: String, pullURL: String, filesURL: String? = nil) async -> Rendered {
+    static func payload(_ files: [PullFile], key: String, pullURL: String, source: String, filesURL: String? = nil) async -> Rendered {
         let filesURL = filesURL ?? "\(pullURL)/files"
         var rendered = Rendered(payload: "{}")
         let splits = files.map(TestCode.split)
@@ -61,7 +64,7 @@ enum FilesDocument {
                 testLines: inline ? split.lines.map { [$0.lowerBound, min($0.upperBound, Int(Int32.max))] } : nil
             )
         }
-        let document = Document(key: key, url: pullURL, files: entries)
+        let document = Document(key: key, url: pullURL, source: source, files: entries)
         rendered.payload = (try? String(decoding: JSONEncoder().encode(document), as: UTF8.self)) ?? "{}"
         return rendered
     }

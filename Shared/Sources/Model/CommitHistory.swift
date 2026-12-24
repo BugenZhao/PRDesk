@@ -17,6 +17,17 @@ enum CommitRange: Hashable, Sendable {
         case let .compare(base, head): "\(base)...\(head)"
         }
     }
+
+    /// The commit or commits, in short, as Git names them; for everything, the PR's `head`.
+    func revision(head: String?) -> String? {
+        /// A base can also be a branch.
+        func short(_ name: String) -> String { name.wholeMatch(of: /[0-9a-f]{8,40}/) == nil ? name : String(name.prefix(7)) }
+        return switch self {
+        case .all: head.map(short)
+        case let .commit(sha): short(sha)
+        case let .compare(base, head): "\(short(base))...\(short(head))"
+        }
+    }
 }
 
 /// A PR's commits and force pushes as the Commits tab lists them, and the ranges it offers.

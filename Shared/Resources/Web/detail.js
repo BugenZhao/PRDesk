@@ -973,7 +973,9 @@ const PRDesk = (() => {
 
   /**
    * The selected lines as a Markdown code block with their +, - and space, under their file's name;
-   * null when none are. Lines apart from each other have their numbers over them (`@@`).
+   * null when none are. Lines apart from each other have their numbers over them (`@@`). First comes
+   * the PR and commit they are from: a patch may have any text before its files, and in a code block
+   * GitHub makes no link of it, nor a mention in that PR.
    */
   function selectedDiffBlock() {
     const selection = getSelection();
@@ -984,14 +986,14 @@ const PRDesk = (() => {
       .filter(({ runs }) => runs.length);
     if (!picked.length) return null;
     const signs = { a: "+", d: "-" };
-    const text = picked.flatMap(({ file, runs }) => [
+    const text = [files.source, ...picked.flatMap(({ file, runs }) => [
       `--- a/${file.previous ?? file.name}`,
       `+++ b/${file.name}`,
       ...runs.flatMap((run) => [
         ...(runs.length > 1 ? [hunkHeader(run)] : []),
         ...run.map((line) => (signs[line.kind] ?? " ") + line.text),
       ]),
-    ]).join("\n");
+    ])].join("\n");
     // Longer than any fence in the code itself.
     const fence = "`".repeat(Math.max(3, ...[...text.matchAll(/`{3,}/g)].map(([ticks]) => ticks.length + 1)));
     return `${fence}diff\n${text}\n${fence}\n`;
@@ -1257,6 +1259,7 @@ const PRDesk = (() => {
 
   function renderFiles(data) {
     files.url = data.url;
+    files.source = data.source;
     const reset = data.key !== files.key;
     const prior = reset ? files.saved.get(data.key) : null;
     if (reset) {
