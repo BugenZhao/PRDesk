@@ -15,6 +15,8 @@ struct ItemDetail: Codable, Equatable, Sendable {
     var checks: [Check]
     /// A PR's latest commits, oldest first; nil in details cached before they were fetched.
     var commits: [PRCommit]? = nil
+    /// A merged PR's commit on the base branch: who it is by, without agents.
+    var mergeAuthors: [CoAuthor]? = nil
     /// The item's `updatedAt` when this was fetched.
     var itemUpdatedAt: Date
     var fetchedAt: Date
@@ -218,27 +220,6 @@ struct PRCommit: Codable, Equatable, Identifiable, Sendable {
     /// The people who made it with its author, those with an account first; without agents. nil in
     /// details cached before they were fetched.
     var coAuthors: [CoAuthor]? = nil
-
-    struct CoAuthor: Codable, Equatable, Hashable, Sendable {
-        var login: String?
-        var name: String?
-
-        var label: String { login ?? name ?? "Unknown" }
-    }
-
-    /// The co-authors a line has room for, by avatar, and how many more there are: some commits have
-    /// a dozen, and those without an account have no avatar.
-    var coAuthorLine: (logins: [String], more: Int)? {
-        guard let coAuthors, !coAuthors.isEmpty else { return nil }
-        let logins = coAuthors.compactMap(\.login).prefix(3)
-        return (Array(logins), coAuthors.count - logins.count)
-    }
-
-    /// All of them, for a tooltip.
-    var coAuthorNames: String {
-        let names = (coAuthors ?? []).map(\.label)
-        return (names.count == 1 ? "Co-author: " : "\(names.count) co-authors: ") + names.joined(separator: ", ")
-    }
 
     var id: String { oid }
 

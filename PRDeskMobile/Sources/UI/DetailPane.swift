@@ -766,12 +766,21 @@ private struct DetailHeader: View {
             .font(.title3.weight(.semibold))
     }
 
+    /// Where the co-authors' avatars don't fit (a phone), only how many there are.
     private var people: some View {
+        ViewThatFits(in: .horizontal) {
+            people(countsCoAuthors: false)
+            people(countsCoAuthors: true)
+        }
+    }
+
+    private func people(countsCoAuthors: Bool) -> some View {
         HStack(spacing: 6) {
             AvatarView(login: item.author, size: 18)
             LoginText(login: item.author)
                 .lineLimit(1)
             BadgeIcons(login: item.author)
+            SquashAuthorsButton(item: item, size: 18, isCount: countsCoAuthors)
             StateIconView(item: item, isMerging: item.isOpen && model.board(for: item)?.triage == .merging)
             ItemStateChip(item: item)
             if let ci = item.ci {

@@ -20,22 +20,25 @@ struct AvatarView: View {
     }
 }
 
-/// A commit's co-authors in a line: up to three avatars, each cut out of the one before, and how many
-/// more there are. As wide for a dozen as for four.
+/// Co-authors in a line: up to three avatars, each cut out of the one before, and how many more there
+/// are. As wide for a dozen as for four.
 struct CoAuthorStack: View {
-    let commit: PRCommit
+    let people: [CoAuthor]
+    var size: CGFloat = 14
+    /// How many there are, alone, where there is no room for avatars.
+    var isCount = false
 
-    private static let size: CGFloat = 14
-    private static let step: CGFloat = 10
+    private var step: CGFloat { size - 4 }
 
     var body: some View {
-        if let (logins, more) = commit.coAuthorLine {
+        if !people.isEmpty {
+            let (logins, more) = isCount ? ([], people.count) : people.line
             HStack(spacing: 3) {
                 if !logins.isEmpty {
-                    HStack(spacing: Self.step - Self.size) {
+                    HStack(spacing: step - size) {
                         ForEach(Array(logins.enumerated()), id: \.element) { index, login in
-                            AvatarView(login: login, size: Self.size)
-                                .clipShape(CutCircle(cut: index < logins.count - 1 ? Self.step : nil))
+                            AvatarView(login: login, size: size)
+                                .clipShape(CutCircle(cut: index < logins.count - 1 ? step : nil))
                         }
                     }
                 }
@@ -47,16 +50,17 @@ struct CoAuthorStack: View {
             }
             .fixedSize(horizontal: true, vertical: false)
             .contentShape(Rectangle())
-            .help(commit.coAuthorNames)
+            .help(people.names)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(commit.coAuthorNames)
+            .accessibilityLabel(people.names)
         }
     }
 
-    /// The room it takes; 0 for a commit with no co-author.
-    static func width(for commit: PRCommit, measure: (String) -> CGFloat) -> CGFloat {
-        guard let (logins, more) = commit.coAuthorLine else { return 0 }
-        let avatars = logins.isEmpty ? 0 : size + step * CGFloat(logins.count - 1)
+    /// The room it takes; 0 without anyone.
+    static func width(for people: [CoAuthor], measure: (String) -> CGFloat) -> CGFloat {
+        guard !people.isEmpty else { return 0 }
+        let (logins, more) = people.line
+        let avatars = logins.isEmpty ? 0 : 14 + 10 * CGFloat(logins.count - 1)
         return avatars + (more > 0 ? measure("+\(more)") + (logins.isEmpty ? 0 : 3) : 0)
     }
 
@@ -70,6 +74,83 @@ struct CoAuthorStack: View {
             guard let cut else { return circle }
             return circle.subtracting(Path(ellipseIn: rect.offsetBy(dx: cut, dy: 0).insetBy(dx: -1.5, dy: -1.5)))
         }
+    }
+}
+
+/// Who a PR is by besides its author once squashed (`SquashAuthors`), after the author in the header;
+/// all of them in a popover. Nothing where there is no one.
+struct SquashAuthorsButton: View {
+    @Environment(AppModel.self) private var model
+    let item: Item
+    var size: CGFloat = 16
+    var isCount = false
+    @State private var isShowingAll = false
+
+    // Below it on both: the edge is the avatars' on the Mac, the popover's own on iOS, where above
+    // there is no room for it.
+    #if os(macOS)
+        private static let arrowEdge = Edge.bottom
+    #else
+        private static let arrowEdge = Edge.top
+    #endif
+
+    var body: some View {
+        if let detail = model.detail, detail.id == item.id, let authors = SquashAuthors(item: item, detail: detail), !authors.people.isEmpty {
+            Button { isShowingAll.toggle() } label: { CoAuthorStack(people: authors.people, size: size, isCount: isCount) }
+                .buttonStyle(.plain)
+                .popover(isPresented: $isShowingAll, arrowEdge: Self.arrowEdge) {
+                    SquashAuthorsList(authors: authors)
+                        .presentationCompactAdaptation(.popover)
+                }
+        }
+    }
+}
+
+private struct SquashAuthorsList: View {
+    let authors: SquashAuthors
+
+    #if os(macOS)
+        private static let rowHeight: CGFloat = 24
+        private static let width: CGFloat = 320
+    #else
+        private static let rowHeight: CGFloat = 34
+        private static let width: CGFloat = 350
+    #endif
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(authors.people.title + (authors.isMerged ? "" : " when squashed"))
+                .foregroundStyle(.secondaryText)
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(authors.people, id: \.self) { person in
+                        HStack(spacing: 6) {
+                            if let login = person.login {
+                                AvatarView(login: login, size: 18)
+                                LoginText(login: login).lineLimit(1)
+                                BadgeIcons(login: login)
+                            } else {
+                                Circle().fill(.quaternary).frame(width: 18, height: 18)
+                                Text(person.label).lineLimit(1)
+                            }
+                            Spacer(minLength: 12)
+                            if authors.mergers.contains(person) {
+                                Text("only merged main")
+                                    .font(.caption)
+                                    .foregroundStyle(.tertiaryText)
+                                    .fixedSize()
+                            }
+                        }
+                        .frame(height: Self.rowHeight)
+                    }
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(height: min(CGFloat(authors.people.count), 12.5) * Self.rowHeight)
+        }
+        .font(.callout)
+        .padding(14)
+        .frame(width: Self.width)
     }
 }
 

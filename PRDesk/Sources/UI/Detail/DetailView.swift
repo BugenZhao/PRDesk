@@ -149,6 +149,8 @@ private struct DetailHeader: View {
     /// Two lines, for the focus: the title, and everything else in a row.
     let isCompact: Bool
     @State private var isSettingDraft = false
+    /// The pane is too narrow for the co-authors' avatars beside the author, state and CI.
+    @State private var isNarrow = false
     @State private var showsStack = false
     @State private var showsLabels = false
     /// The title being edited in place, and the item it belongs to (kept, so a rename committed
@@ -161,7 +163,10 @@ private struct DetailHeader: View {
             if isCompact {
                 compactRow
             } else {
-                people.font(.callout)
+                people
+                    .lineLimit(1)
+                    .font(.callout)
+                    .onGeometryChange(for: Bool.self) { $0.size.width < 400 } action: { isNarrow = $0 }
 
                 ItemDatesLine(item: item)
 
@@ -311,6 +316,7 @@ private struct DetailHeader: View {
             AvatarView(login: item.author, size: 16)
             LoginText(login: item.author)
             BadgeIcons(login: item.author)
+            SquashAuthorsButton(item: item, isCount: isNarrow && !isCompact)
             StateIconView(item: item, isMerging: item.isOpen && model.board(for: item)?.triage == .merging)
             ItemStateChip(item: item)
             if let ci = item.ci {

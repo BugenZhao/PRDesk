@@ -2296,7 +2296,8 @@ final class AppModel {
                 // Merged counts too, for what hovering a login in the conversation shows. A companion
                 // imports the badges instead, so it doesn't spend the quota on who these people are.
                 if DeviceRole.current.computesAffiliations {
-                    let actors = Set(fresh.entries.compactMap(\.actor))
+                    let coAuthors = SquashAuthors(item: freshItem ?? item, detail: fresh)?.people.compactMap(\.login) ?? []
+                    let actors = Set(fresh.entries.compactMap(\.actor) + coAuthors)
                     Task { try? await self.affiliationEngine.refresh(logins: actors, authors: actors) }
                 }
                 // The item moved on while this was on its way: once more, for that update.

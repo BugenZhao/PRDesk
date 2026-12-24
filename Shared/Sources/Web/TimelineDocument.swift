@@ -461,8 +461,9 @@ struct TimelineDocument {
 
         /// As `CoAuthorStack`.
         private func coAuthors(_ commit: PRCommit) -> String {
-            guard let (logins, more) = commit.coAuthorLine else { return "" }
-            var html = #"<span class="coauthors" title="\#(commit.coAuthorNames.htmlEscaped)">"#
+            guard let people = commit.coAuthors, !people.isEmpty else { return "" }
+            let (logins, more) = people.line
+            var html = #"<span class="coauthors" title="\#(people.names.htmlEscaped)">"#
             html += logins.map { avatar($0, small: true) }.joined()
             if more > 0 { html += #"<span class="count">+\#(more)</span>"# }
             return html + "</span>"

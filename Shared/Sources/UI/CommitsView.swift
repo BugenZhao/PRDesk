@@ -266,7 +266,7 @@ struct CommitsView: View {
             // with their gaps.
             var needed = 2 * 12 + 7 + 6 + 16 + 6 + measure(commit.shortOid, mono) + 6
                 + title + 4 + measure(commit.committedAt.compactAge(), digits)
-            let coAuthors = CoAuthorStack.width(for: commit) { measure($0, caption2) }
+            let coAuthors = CoAuthorStack.width(for: commit.coAuthors ?? []) { measure($0, caption2) }
             if coAuthors > 0 { needed += coAuthors + 6 }
             if isNew { needed += measure("new", caption) + 10 + 6 }
             if pushes > 0 { needed += measure(pushes > 1 ? "\(pushes)" : "", caption) + body.pointSize + 6 }
@@ -621,7 +621,7 @@ private struct CommitRow: View {
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 4)
-            CoAuthorStack(commit: commit)
+            CoAuthorStack(people: commit.coAuthors ?? [])
             if !pushes.isEmpty {
                 HStack(spacing: 1) {
                     Image(systemName: "arrow.triangle.branch")
@@ -731,7 +731,7 @@ private struct PushButtons: View {
                     .layoutPriority(1)
                 if let coAuthors = commit.coAuthors, !coAuthors.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(coAuthors.count == 1 ? "Co-author" : "\(coAuthors.count) co-authors")
+                        Text(coAuthors.title)
                             .foregroundStyle(.secondaryText)
                         FlowLayout(spacing: 6) {
                             ForEach(coAuthors, id: \.self) { person in

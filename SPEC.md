@@ -671,6 +671,14 @@ the iPad to read rather than work out again (§9, Badges).
     GitHub, Escape leaves it as it was (an empty or unchanged title does nothing; line breaks
     become spaces). The new title shows in the header and the list at once and the old one comes
     back if the write fails
+  - **Co-authors**: after the author, who the PR's one commit on `main` will be by besides them once
+    it is squashed, as in the Commits tab: up to three avatars and "+3" (only "+6" where there is
+    no room), nothing where there is no one. Clicking them lists everyone with their badges, "6
+    co-authors when squashed". By GitHub's own rule (it held for 98 of 100 merged PRs, the other two
+    crediting fewer): the authors and co-authors of all the PR's commits.
+    That takes in who only updated the branch, so those come last, as "only merged main". Once
+    merged, the merged commit's real ones. Without agents, which GitHub does name there. From the
+    latest 100 commits; details cached before this have none until they are fetched again
 - **Stack**: when the PR is in a stack (the official stack, stored once for all its PRs and brought
   up to date, here and in the lists, by the detail of any of them; plus PRs found by
   following base branches (or the commits a PR starts with) down and open PRs on any of those

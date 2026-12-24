@@ -146,6 +146,7 @@ enum DetailQuery {
     query($owner: String!, $name: String!, $number: Int!) {
       repository(owner: $owner, name: $name) {
         pullRequest(number: $number) {
+          mergeCommit { authors(first: 100) { nodes { name email user { login } } } }
           commits(last: 100) {
             nodes {
               commit {
@@ -164,16 +165,32 @@ enum DetailQuery {
 
     struct CommitsResponse: Decodable, Sendable {
         struct Repository: Decodable, Sendable {
-            struct PullRequest: Decodable, Sendable { let commits: Nodes<Node> }
+            struct PullRequest: Decodable, Sendable {
+                struct MergeCommit: Decodable, Sendable { let authors: Authors }
+                let mergeCommit: MergeCommit?
+                let commits: Nodes<Node>
+            }
+
             let pullRequest: PullRequest?
+        }
+
+        /// A commit's authors: its own first, then those it names as co-authors.
+        struct Authors: Decodable, Sendable {
+            struct Author: Decodable, Sendable { let name: String?; let email: String?; let user: ItemQuery.Login? }
+            let nodes: [Author?]?
+
+            /// Without agents.
+            var people: [CoAuthor] {
+                (nodes ?? []).compactMap(\.self)
+                    .filter { !Automation.isAuthor(login: $0.user?.login, name: $0.name, email: $0.email) }
+                    .map { CoAuthor(login: $0.user?.login, name: $0.name) }
+            }
         }
 
         struct Node: Decodable, Sendable {
             struct Commit: Decodable, Sendable {
                 struct Rollup: Decodable, Sendable { let state: String }
                 struct Parent: Decodable, Sendable { let oid: String }
-                struct Author: Decodable, Sendable { let name: String?; let email: String?; let user: ItemQuery.Login? }
-                struct Authors: Decodable, Sendable { let nodes: [Author?]? }
                 struct Parents: Decodable, Sendable { let totalCount: Int; let nodes: [Parent?]? }
                 let oid: String
                 let abbreviatedOid: String
@@ -198,23 +215,9 @@ enum DetailQuery {
                     parentOid: commit.parents.nodes?.first??.oid, parentCount: commit.parents.totalCount,
                     author: commit.author?.user?.login, authorName: commit.author?.name,
                     ciState: commit.statusCheckRollup?.state, additions: commit.additions, deletions: commit.deletions,
-                    message: commit.message, coAuthors: coAuthors
+                    message: commit.message,
+                    coAuthors: CoAuthor.unique(commit.authors.people, besides: [commit.author?.user?.login, commit.author?.name])
                 )
-            }
-
-            /// The commit's authors but its first, without agents, each once: someone may be there by
-            /// their account and by a name only (from a second address).
-            private var coAuthors: [PRCommit.CoAuthor] {
-                let people = (commit.authors.nodes ?? []).compactMap(\.self)
-                    .filter { !Automation.isAuthor(login: $0.user?.login, name: $0.name, email: $0.email) }
-                var seen = Set([commit.author?.user?.login, commit.author?.name].compactMap { $0?.lowercased() })
-                var coAuthors: [PRCommit.CoAuthor] = []
-                for person in people.filter({ $0.user != nil }) + people.filter({ $0.user == nil }) {
-                    guard let key = (person.user?.login ?? person.name)?.lowercased(), seen.insert(key).inserted else { continue }
-                    if let name = person.name?.lowercased() { seen.insert(name) }
-                    coAuthors.append(PRCommit.CoAuthor(login: person.user?.login, name: person.name))
-                }
-                return coAuthors
             }
         }
 
@@ -613,7 +616,7 @@ extension SyncEngine {
         let number = item.number
         async let checksAndThreads = item.kind == .pullRequest
             ? fetchChecksAndThreads(owner: owner, name: name, number: number) : ([], [])
-        async let commits = item.kind == .pullRequest ? fetchCommits(owner: owner, name: name, number: number) : []
+        async let commits = item.kind == .pullRequest ? fetchCommits(owner: owner, name: name, number: number) : ([], nil)
         var after: String?
         var entries: [TimelineEntry] = []
         var first: DetailQuery.Subject?
@@ -639,7 +642,7 @@ extension SyncEngine {
 
         let subject = first!
         let (checks, threads) = try await checksAndThreads
-        let commitList = try await commits
+        let (commitList, mergeAuthors) = try await commits
         if item.kind == .pullRequest { entries = entries.threaded(threads) }
         // Stored only once every part is in: a write is a change of the stored items, which asks
         // for the shown item's detail again while it is older than the item, so a fetch that
@@ -656,20 +659,22 @@ extension SyncEngine {
             entries: entries,
             checks: checks,
             commits: commitList,
+            mergeAuthors: mergeAuthors,
             itemUpdatedAt: subject.updatedAt,
             fetchedAt: Date()
         )
         return (detail, fresh)
     }
 
-    /// A PR's latest 100 commits, oldest first.
-    private func fetchCommits(owner: String, name: String, number: Int) async throws -> [PRCommit] {
+    /// A PR's latest 100 commits, oldest first, and who the commit it was merged as is by.
+    private func fetchCommits(owner: String, name: String, number: Int) async throws -> ([PRCommit], [CoAuthor]?) {
         let response = try await client.query(
             DetailQuery.commits,
             variables: ItemQuery.NumberVariables(owner: owner, name: name, number: number),
             as: DetailQuery.CommitsResponse.self
         )
-        return response.repository?.pullRequest?.commits.values.map(\.prCommit) ?? []
+        let pullRequest = response.repository?.pullRequest
+        return (pullRequest?.commits.values.map(\.prCommit) ?? [], pullRequest?.mergeCommit?.authors.people)
     }
 
     /// The checks on a PR's latest commit and its review threads, following pages of each.
