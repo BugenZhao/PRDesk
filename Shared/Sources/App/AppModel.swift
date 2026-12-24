@@ -28,6 +28,8 @@ enum ItemAction {
     case sendToBot(BotRequest, withNote: Bool = false)
     /// Opens the latest agent session of each item, from the board's Session field.
     case openSession
+    /// Shows a PR's code in Zed, at the line being read (the Mac's `AppModel.openInZed`).
+    case openInZed
     /// Goes to the PR at the other end of the first item's parity pair (`AppModel.linkedPR`).
     case openLinked
     /// Flips open PRs between draft and ready for review (`Item.draftToggle`) the way the first
@@ -407,6 +409,14 @@ final class AppModel {
     var botError: String?
     /// Why a link or Yab's tab in front didn't open, for an alert.
     var linkError: String?
+    #if os(macOS)
+        /// Why a PR's code didn't open in Zed, for an alert.
+        var zedError: String?
+        /// The worktree is being switched for Zed: one PR at a time.
+        @ObservationIgnored var isOpeningInZed = false
+        /// The place in the diff on screen, if it is that PR's; set by the window, which has the pages.
+        @ObservationIgnored var placeInDiff: ((Item) async -> CodePlace?)?
+    #endif
 
     /// A write the status bar reports: under way, then done for a few seconds. Failures clear it
     /// and are reported on their own.
@@ -1864,6 +1874,10 @@ final class AppModel {
             for link in links.prefix(Self.maxTabsAtOnce) {
                 AgentSession.open(link)
             }
+        case .openInZed:
+            #if os(macOS)
+                if items.count == 1 { openInZed(items[0]) }
+            #endif
         case .openAuthorProfile:
             var seen = Set<String>()
             let authors = items.compactMap(\.author).filter { seen.insert($0.lowercased()).inserted }

@@ -45,4 +45,30 @@ extension AppModel {
             }
         }
     }
+
+    /// Whether the code of these can be shown in Zed: of one PR, with a worktree for it set.
+    func canOpenInZed(_ items: [Item]) -> Bool {
+        !ReadingWorktree.setting.isEmpty && items.count == 1 && items[0].kind == .pullRequest && items[0].headCommit != nil
+    }
+
+    /// Shows a PR's code in Zed: at a place of the diff asked for, else where the diff on screen is
+    /// being read, else the PR's head.
+    func openInZed(_ item: Item, at place: CodePlace? = nil) {
+        guard canOpenInZed([item]), !isOpeningInZed else { return NSSound.beep() }
+        isOpeningInZed = true
+        Task {
+            defer { isOpeningInZed = false }
+            do {
+                let worktree = try ReadingWorktree(ReadingWorktree.setting)
+                var target = place
+                if target == nil { target = await placeInDiff?(item) }
+                if target == nil { target = item.headCommit.map { CodePlace(commit: $0) } }
+                guard let target else { return }
+                try await withActivity("#\(item.number) → Zed") { try await worktree.show(target, repo: item.repo) }
+            } catch {
+                logger.error("Opening in Zed failed: \(error.localizedDescription, privacy: .public)")
+                zedError = error.localizedDescription
+            }
+        }
+    }
 }

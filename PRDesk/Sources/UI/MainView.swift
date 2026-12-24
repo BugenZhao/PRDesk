@@ -199,6 +199,10 @@ struct MainView: View {
                 }
             #endif
             TestCopy.markIcon()
+            model.placeInDiff = { [model, pages] item in
+                guard model.selectedItem?.id == item.id, model.detailTab == .commits else { return nil }
+                return await pages.review(of: item).placeBeingRead()
+            }
             DetailFocus.shared.keyHandler = { [model, pages] in Self.takeFocusKey($0, model: model, pages: pages) }
             model.start()
         }
@@ -262,7 +266,7 @@ private struct StatusBar: View {
 
     static let height: CGFloat = 22
 
-    private static let shortcuts = "j/k move · w/b/s/m desk/tray/shelf/attic · 1/2/3 priority · p pin · n read/unread · a add · d focus on detail · i show/hide detail · f conversation/commits · c comment · o open · u author profile · t open session"
+    private static let shortcuts = "j/k move · w/b/s/m desk/tray/shelf/attic · 1/2/3 priority · p pin · n read/unread · a add · d focus on detail · i show/hide detail · f conversation/commits · c comment · o open · u author profile · t open session · z open in Zed"
     /// With the focus on, the keys that are its own.
     private static let focusShortcuts = "d or esc back to the list · f conversation/commits · ⇧J/⇧K next/previous item · ⌥↑/⌥↓ along the stack · j/k next/previous comment or file · v file viewed, and on to the next"
     private static let filterHelp = "Filter with text, or tokens like status:triage is:pr turn:me author:x label:x ci:fail p:h org:redhat merged:>=10 is:first"

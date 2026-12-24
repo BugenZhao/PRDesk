@@ -33,6 +33,7 @@ final class ItemContextMenu: NSObject, NSMenuDelegate {
     private static let menuActions: [MenuAction] = [
         MenuAction(title: "Open on GitHub", action: .openInBrowser, symbol: "arrow.up.right", key: "o"),
         MenuAction(title: "Open Agent Session", action: .openSession, symbol: "terminal", key: "t"),
+        MenuAction(title: "Open in Zed", action: .openInZed, symbol: "chevron.left.forwardslash.chevron.right", key: "z"),
         MenuAction(title: "Mark as Read / Unread", action: .toggleRead, symbol: "envelope.open", key: "n"),
         MenuAction(title: "Pin / Unpin", action: .togglePin, symbol: "pin", key: "p"),
         MenuAction(title: "Desk", action: .triage(.working), symbol: "hammer", key: "w"),
@@ -54,12 +55,12 @@ final class ItemContextMenu: NSObject, NSMenuDelegate {
         MenuAction(title: "🚀 Merge…", action: .sendToBot(.merge), key: "r"),
     ]
     /// `menuActions` by group.
-    private static let placeActions = 0 ..< 2
-    private static let markActions = 2 ..< 4
-    private static let statusActions = 4 ..< 8
-    private static let priorityActions = 8 ..< 12
-    private static let relatedActions = 12 ..< 14
-    private static let botActions = 14 ..< menuActions.count
+    private static let placeActions = 0 ..< 3
+    private static let markActions = 3 ..< 5
+    private static let statusActions = 5 ..< 9
+    private static let priorityActions = 9 ..< 13
+    private static let relatedActions = 13 ..< 15
+    private static let botActions = 15 ..< menuActions.count
 
     private lazy var statusItem = Self.submenuItem("Status", symbol: "square.stack")
     private lazy var priorityItem = Self.submenuItem("Priority", symbol: "exclamationmark")
@@ -244,6 +245,9 @@ final class ItemContextMenu: NSObject, NSMenuDelegate {
             switch Self.menuActions[item.tag].action {
             case let .sendToBot(request, _): item.isEnabled = targets.contains { model.canSend(request, for: $0.item) }
             case .openSession: item.isEnabled = targets.contains { $0.board?.sessionLinks.isEmpty == false }
+            case .openInZed:
+                item.isHidden = targets.isEmpty || ReadingWorktree.setting.isEmpty
+                item.isEnabled = model.canOpenInZed(targets.map(\.item))
             case .openLinked: item.isEnabled = targets.contains { model.linkedPR(of: $0.item) != nil }
             default: break
             }

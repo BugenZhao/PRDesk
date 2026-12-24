@@ -65,6 +65,9 @@ extension WebDocument {
         if let link = URL(string: url), !url.isEmpty {
             menu.addItem(ClosureMenuItem("Open on GitHub") { Platform.open(link) })
         }
+        if !ReadingWorktree.setting.isEmpty, let openInZed {
+            menu.addItem(ClosureMenuItem("Open in Zed") { openInZed(path, nil) })
+        }
         return menu
     }
 }
@@ -81,6 +84,8 @@ final class DocumentWebView: WKWebView {
 
     /// The lines of a diff selected as the page was right-clicked, as a Markdown code block.
     var diffBlock: String?
+    /// Shows the line of the diff right-clicked in Zed; nil elsewhere.
+    var openInZed: (() -> Void)?
 
     /// Read-only, so the find bar offers no Replace.
     override var isEditable: Bool { false }
@@ -124,6 +129,10 @@ final class DocumentWebView: WKWebView {
             item.keyEquivalentModifierMask = [.command, .option]
             let copy = menu.items.firstIndex { $0.identifier?.rawValue == "WKMenuItemIdentifierCopy" }
             menu.insertItem(item, at: copy.map { $0 + 1 } ?? 0)
+        }
+        if let openInZed, !ReadingWorktree.setting.isEmpty {
+            menu.insertItem(ClosureMenuItem("Open in Zed") { openInZed() }, at: 0)
+            menu.insertItem(.separator(), at: 1)
         }
         #if DEBUG
             let unwanted = Self.unwantedMenuItems.subtracting(["WKMenuItemIdentifierInspectElement"])

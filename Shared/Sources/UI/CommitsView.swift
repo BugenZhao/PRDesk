@@ -86,6 +86,9 @@ struct CommitsView: View {
             page.fileReached = { [state] key, path in
                 if key.hasPrefix(state.itemID + "#"), state.currentFile != path { state.currentFile = path }
             }
+            #if os(macOS)
+                page.openInZed = { [model, state, item] path, line in model.openInZed(item, at: state.place(path: path, line: line)) }
+            #endif
             page.setFileViewed = { [model, itemID = item.id] path, viewed in model.setFileViewed(viewed, path: path, in: itemID) }
         }
         .onChange(of: model.openedLink, initial: true) { _, opened in follow(opened, history) }
@@ -515,8 +518,8 @@ struct CommitsView: View {
         let item = item
         do {
             let files = try await model.files(for: item, in: range, at: ends)
-            let filesURL: String? = switch range {
-            case .all: nil
+            let filesURL = switch range {
+            case .all: "\(item.url)/files"
             case let .commit(sha): "\(item.url)/commits/\(sha)"
             case let .compare(base, head): "\(item.url)/files/\(base)..\(head)"
             }
@@ -533,7 +536,8 @@ struct CommitsView: View {
             }
             state.loaded = CommitsState.Loaded(
                 range: range, files: files, changes: rendered.changes, payload: rendered.payload,
-                testAdditions: rendered.testAdditions, testDeletions: rendered.testDeletions
+                testAdditions: rendered.testAdditions, testDeletions: rendered.testDeletions,
+                head: head, filesURL: filesURL
             )
         } catch {
             guard !Task.isCancelled else { return }

@@ -45,6 +45,7 @@ private struct TokenSettingsView: View {
     @State private var token = ""
     /// The same setting as `PRDeskApp`'s, which inserts the menu bar extra.
     @AppStorage("showsMenuBarExtra") private var showsMenuBarExtra = true
+    @AppStorage(ReadingWorktree.settingKey) private var readingWorktree = ""
     /// Loaded in `.task`: a keychain read is too slow to repeat on every view rebuild.
     @State private var hasSavedToken = false
 
@@ -67,6 +68,17 @@ private struct TokenSettingsView: View {
             } footer: {
                 Text("Each round costs a few of GitHub's 5,000 hourly API points; the triage board is read at most every 3 minutes. ⌘R syncs everything at once. What you change here and on your iPad or iPhone, the others fetch within seconds, told through iCloud.")
                     .foregroundStyle(.secondary)
+            }
+
+            Section {
+                TextField("Worktree", text: $readingWorktree, prompt: Text(verbatim: "ssh://host/path/to/vllm-read"))
+                    .autocorrectionDisabled()
+            } header: {
+                Text("Open in Zed")
+            } footer: {
+                Text("A git worktree for reading alone, here or on a host Zed opens over ssh: z puts it on the PR's commit and shows the line being read. Make it once, in a clone of vLLM there: git worktree add --detach --lock ../vllm-read origin/main")
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
             }
 
             Section {

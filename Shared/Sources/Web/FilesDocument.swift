@@ -42,10 +42,9 @@ enum FilesDocument {
     /// JSON for `PRDesk.renderFiles`; built off the main thread, as patches can run to megabytes.
     /// - Parameters:
     ///   - source: the PR and what of it these are, as text (`owner/repo#1 @ 0123abc`).
-    ///   - filesURL: the GitHub page the files link to; the PR's Files changed by default.
+    ///   - filesURL: the GitHub page the files link to.
     @concurrent
-    static func payload(_ files: [PullFile], key: String, pullURL: String, source: String, filesURL: String? = nil) async -> Rendered {
-        let filesURL = filesURL ?? "\(pullURL)/files"
+    static func payload(_ files: [PullFile], key: String, pullURL: String, source: String, filesURL: String) async -> Rendered {
         var rendered = Rendered(payload: "{}")
         let splits = files.map(TestCode.split)
         rendered.changes = FileFolding.fold(zip(files, splits).map { ChangedFile($0, split: $1) }) { files[$0].patch }
@@ -57,7 +56,7 @@ enum FilesDocument {
             return File(
                 name: file.filename, previous: file.previousFilename, symbol: symbol(for: file.status),
                 additions: file.additions, deletions: file.deletions, patch: file.patch,
-                url: "\(filesURL)#diff-\(anchor(file.filename))",
+                url: url(of: file.filename, in: filesURL),
                 folded: rendered.changes[index].startsFolded ? true : nil,
                 test: split.isTestFile ? true : nil,
                 testAdditions: inline ? split.additions : nil, testDeletions: inline ? split.deletions : nil,
@@ -69,9 +68,9 @@ enum FilesDocument {
         return rendered
     }
 
-    /// GitHub's anchor for a file in a PR's diff: the SHA-256 of its path.
-    private static func anchor(_ path: String) -> String {
-        SHA256.hash(data: Data(path.utf8)).map { String(format: "%02x", $0) }.joined()
+    /// A file's place on GitHub's page of the changes, whose anchor is the SHA-256 of its path.
+    static func url(of path: String, in filesURL: String) -> String {
+        "\(filesURL)#diff-" + SHA256.hash(data: Data(path.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     private static func symbol(for status: String) -> String {

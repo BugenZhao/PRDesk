@@ -375,6 +375,7 @@ struct ItemTableView: NSViewRepresentable {
                 // back, which a stray key shouldn't do. 🚀 always asks first.
                 case "r": .sendToBot(.merge)
                 case "t": .openSession
+                case "z": .openInZed
                 case "l": .openLinked
                 default: nil
                 }

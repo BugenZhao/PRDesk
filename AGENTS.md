@@ -185,7 +185,8 @@ Both apps compile `Shared/`; each adds its own views and platform parts. Put new
   catalog, the app icon
 - `PRDesk/Sources` — the Mac: the app entry, `AppModel+Mac` (mouse buttons, Yab), the list (an
   `NSTableView` with drawn cells, `UI/ItemTable/`; `ItemContextMenu` is its rows' menu and the focus's ⋯), the detail pane, `WebDocument+Mac` (find bar,
-  menus), `WebImages+Mac`, `Yab/YabFrontTab` for ⌃⌥⌘D (SPEC §6)
+  menus), `WebImages+Mac`, `Yab/YabFrontTab` for ⌃⌥⌘D (SPEC §6),
+  `Zed/ReadingWorktree` for Open in Zed (SPEC §6)
 - `PRDeskMobile/Sources` — the iPad and iPhone (SPEC §9): `UI/DeskView` (a split view: the list
   as the detail's sidebar, or a page on a phone, by `DeskLayout`), `ListPane` and `ItemRowView` (a SwiftUI `List`; rows of
   two lines or one, columns by `RowDensity`), `ChosenItems` (the bar for several chosen items), `DetailPane` (its header scrolls away with the

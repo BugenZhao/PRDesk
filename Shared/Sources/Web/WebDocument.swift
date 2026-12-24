@@ -49,6 +49,11 @@ final class WebDocument: NSObject {
     /// between the changes; nil when it can't.
     var loadFileText: ((String) async -> String?)?
 
+    #if os(macOS)
+        /// Shows a file of the diff in Zed, by path, at a line of it as the change leaves it.
+        var openInZed: ((String, Int?) -> Void)?
+    #endif
+
     #if os(iOS)
         /// Shows a menu the page asks for at a point of the window, set by the view showing the page.
         var menuHandler: ((MenuRequest, CGPoint) -> Void)?
@@ -296,6 +301,10 @@ extension WebDocument: WKScriptMessageHandler {
                 }
             case "diffSelection":
                 webView.diffBlock = body["block"] as? String
+                webView.openInZed = (body["path"] as? String).flatMap { path in
+                    let line = body["line"] as? Int
+                    return openInZed.map { open in { open(path, line) } }
+                }
             case "linkLeave":
                 hoverLink?(nil)
         #endif

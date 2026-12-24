@@ -95,6 +95,8 @@ struct FileTreeView: View {
                     node: $0, state: state, viewed: viewed, viewedFolders: viewedFolders,
                     symbolWidth: TreeMetrics.symbolWidth(isColumn: isColumn)
                 )
+            } menu: {
+                FileTreeMenu(node: $0, state: state, viewed: viewed, onPick: onPick)
             }
                 .scrollContentBackground(.hidden)
                 .contentMargins(.bottom, bottomRoom, for: .scrollContent)
@@ -134,6 +136,43 @@ private extension CommitsState {
     func toggle(_ folder: FileTree.Node) {
         guard fileFilter.isEmpty else { return }
         if foldedFolders.remove(folder.id) == nil { foldedFolders.insert(folder.id) }
+    }
+}
+
+/// A row's menu: a file's as on its header in the diff, a folder's path.
+private struct FileTreeMenu: View {
+    let node: FileTree.Node
+    let state: CommitsState
+    let viewed: [String: FileViewedState]?
+    /// Called once the diff goes to the file.
+    let onPick: () -> Void
+
+    var body: some View {
+        switch node {
+        case let .folder(folder):
+            Button("Copy Path", systemImage: "doc.on.doc") { Platform.copy(folder.path) }
+        case let .file(file):
+            if let viewed {
+                Toggle("Viewed", isOn: Binding(get: { viewed[file.path] == .viewed }, set: { _ in state.toggleViewed(file.path) }))
+            }
+            // The diff of one added or deleted is all of it already.
+            if file.status != "added", file.status != "removed" {
+                Button("Show Whole File", systemImage: "arrow.up.and.down.text.horizontal") {
+                    state.showWholeFile(file.path)
+                    onPick()
+                }
+            }
+            Divider()
+            Button("Copy Path", systemImage: "doc.on.doc") { Platform.copy(file.path) }
+            if let link = state.loaded.flatMap({ URL(string: FilesDocument.url(of: file.path, in: $0.filesURL)) }) {
+                Button("Open on GitHub", systemImage: "arrow.up.right") { Platform.open(link) }
+            }
+            #if os(macOS)
+                if !ReadingWorktree.setting.isEmpty {
+                    Button("Open in Zed", systemImage: "chevron.left.forwardslash.chevron.right") { state.page.openInZed?(file.path, nil) }
+                }
+            #endif
+        }
     }
 }
 

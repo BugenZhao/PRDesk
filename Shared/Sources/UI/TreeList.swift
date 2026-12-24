@@ -8,7 +8,7 @@ protocol TreeNode: Identifiable where ID == String {
 
 /// The rows of a tree beside a page, or in a popover (a sheet on a phone): on the Mac the system's
 /// sidebar list, on iOS rows of our own that look like it.
-struct TreeList<Node: TreeNode, Label: View>: View {
+struct TreeList<Node: TreeNode, Label: View, Menu: View>: View {
     let nodes: [Node]
     @Binding var selection: String?
     /// Beside the page on an iPad: as dense as the page is. In a popover or a sheet the rows have a
@@ -21,6 +21,8 @@ struct TreeList<Node: TreeNode, Label: View>: View {
     /// The row selected already, tapped.
     var pickAgain: (Node) -> Void = { _ in }
     @ViewBuilder let label: (Node) -> Label
+    /// A row's context menu; none where it is empty.
+    @ViewBuilder let menu: (Node) -> Menu
 
     #if os(macOS)
         var body: some View {
@@ -48,6 +50,7 @@ struct TreeList<Node: TreeNode, Label: View>: View {
                             .frame(minHeight: isColumn ? 30 : 42)
                         }
                         .buttonStyle(TreeButtonStyle(isSelected: row.id == selection))
+                        .contextMenu { menu(row.node) }
                     }
                 }
                 .padding(.horizontal, 8)
@@ -125,26 +128,29 @@ enum TreeMetrics {
 }
 
 #if os(macOS)
-    private struct TreeRow<Node: TreeNode, Label: View>: View {
+    private struct TreeRow<Node: TreeNode, Label: View, Menu: View>: View {
         let node: Node
-        let tree: TreeList<Node, Label>
+        let tree: TreeList<Node, Label, Menu>
 
         var body: some View {
             if let children = node.subnodes {
                 DisclosureGroup(isExpanded: Binding(get: { tree.isOpen(node) }, set: { if $0 != tree.isOpen(node) { tree.toggle(node) } })) {
                     ForEach(children) { TreeRow(node: $0, tree: tree) }
                 } label: {
-                    if tree.isFolder(node) {
-                        // The system's own click is on the triangle alone.
-                        tree.label(node)
-                            .contentShape(Rectangle())
-                            .simultaneousGesture(TapGesture().onEnded { tree.toggle(node) })
-                    } else {
-                        tree.label(node)
+                    Group {
+                        if tree.isFolder(node) {
+                            // The system's own click is on the triangle alone.
+                            tree.label(node)
+                                .contentShape(Rectangle())
+                                .simultaneousGesture(TapGesture().onEnded { tree.toggle(node) })
+                        } else {
+                            tree.label(node)
+                        }
                     }
+                    .contextMenu { tree.menu(node) }
                 }
             } else {
-                tree.label(node).tag(node.id)
+                tree.label(node).contextMenu { tree.menu(node) }.tag(node.id)
             }
         }
     }

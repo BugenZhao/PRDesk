@@ -26,6 +26,14 @@ struct ModelAlerts: ViewModifier {
                 actions: { Button("OK") {} },
                 message: { Text(model.linkError ?? "") }
             )
+            #if os(macOS)
+            .alert(
+                "Not opened in Zed",
+                isPresented: Binding(get: { model.zedError != nil }, set: { if !$0 { model.zedError = nil } }),
+                actions: { Button("OK") {} },
+                message: { Text(model.zedError ?? "") }
+            )
+            #endif
             .alert(
                 model.requestTrip?.isPause == true ? "GitHub requests stopped" : "A repeating request stopped",
                 isPresented: Binding(get: { model.requestTrip != nil }, set: { if !$0 { model.requestTrip = nil } }),

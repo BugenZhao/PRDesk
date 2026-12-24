@@ -113,6 +113,10 @@ final class CommitsState {
         /// The lines of tests among them (`TestCode`).
         var testAdditions: Int
         var testDeletions: Int
+        /// The commit whose files these are as it leaves them.
+        var head: String?
+        /// The page on GitHub that has them all.
+        var filesURL: String
     }
 
     let itemID: Item.ID
@@ -199,4 +203,33 @@ final class CommitsState {
 
     /// Marks the current file viewed, which folds it, and goes to the next that isn't.
     func viewFileAndStep() { page.run("PRDesk.viewFileAndStep()") }
+
+    /// Ticks or clears a file's Viewed box, as a click on it does.
+    func toggleViewed(_ path: String) {
+        guard let literal = WebDocument.jsonLiteral(path) else { return }
+        page.run("PRDesk.toggleViewed(\(literal))")
+    }
+
+    /// Goes to a file and shows all of it, not the changes alone.
+    func showWholeFile(_ path: String) {
+        guard let literal = WebDocument.jsonLiteral(path) else { return }
+        page.run("PRDesk.showWholeFile(\(literal))")
+    }
+
+    #if os(macOS)
+        /// Where the diff on screen is being read, for Zed: the lines selected, else the first in
+        /// sight of the current file.
+        func placeBeingRead() async -> CodePlace? {
+            guard page.loadedWebView?.window != nil else { return nil }
+            let read = try? await page.webView.evaluateJavaScript("PRDesk.placeBeingRead()") as? [String: Any]
+            return place(path: read?["path"] as? String, line: read?["line"] as? Int)
+        }
+
+        /// A file of the diff shown; without the file if the change deletes it.
+        func place(path: String?, line: Int? = nil) -> CodePlace? {
+            guard let loaded, let head = loaded.head else { return nil }
+            let isThere = loaded.changes.contains { $0.path == path && $0.status != "removed" }
+            return CodePlace(commit: head, path: isThere ? path : nil, line: isThere ? line : nil)
+        }
+    #endif
 }

@@ -24,6 +24,8 @@ struct OutlineView: View {
                 isOpen: isOpen, toggle: toggle, isFolder: \.isFolder, pickAgain: go
             ) {
                 OutlineLabel(node: $0, isNew: state.isNew($0), symbolWidth: TreeMetrics.symbolWidth(isColumn: isColumn))
+            } menu: { _ in
+                EmptyView()
             }
             .scrollContentBackground(.hidden)
             .contentMargins(.bottom, bottomRoom, for: .scrollContent)

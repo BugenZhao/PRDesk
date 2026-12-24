@@ -241,7 +241,7 @@ const PRDesk = (() => {
 
   addEventListener("contextmenu", (event) => {
     if (requestMenu(event.target, event.clientX, event.clientY)) event.preventDefault();
-    else if (document.documentElement.dataset.page === "files") post({ type: "diffSelection", block: selectedDiffBlock() });
+    else if (document.documentElement.dataset.page === "files") post({ type: "diffSelection", block: selectedDiffBlock(), ...placeAt(event.target) });
   });
 
   // Under a finger, holding stands in for the right click. The click that follows the hold's end
@@ -1041,6 +1041,26 @@ const PRDesk = (() => {
     return null;
   }
 
+  /** The file a node of the diff is in, and the line of the new file there: a deleted one's, the next. */
+  function placeAt(node) {
+    const row = (node?.closest ? node : node?.parentElement)?.closest(".file .l");
+    if (!row) return null;
+    const file = row.closest(".file");
+    const rows = [...file.querySelectorAll(".l:not([data-gap])")];
+    const after = rows.slice(Math.max(0, rows.indexOf(row)));
+    const line = after.map((row) => Number(row.querySelector(".n.w, .n:nth-child(2)")?.dataset.n)).find(Boolean);
+    return { path: file.dataset.path, line: line ?? null };
+  }
+
+  /** What is being read, by file and line: what is selected, else the top of the current file in sight. */
+  function placeBeingRead() {
+    const selection = getSelection();
+    const selected = !selection.isCollapsed && selection.rangeCount ? placeAt(selection.getRangeAt(0).startContainer) : null;
+    if (selected) return selected;
+    const file = currentFile();
+    return file ? { path: file.dataset.path, line: isFileExpanded(file) ? visibleLine(file)?.now ?? null : null } : null;
+  }
+
   /** Makes a file's rows anew with a line of it (`place`) staying where it is on the screen. */
   function rebuildDiff(element, place = visibleLine(element)) {
     // Only what is scrolled into has a place to keep; from its top, a file grows downward.
@@ -1789,6 +1809,13 @@ const PRDesk = (() => {
     mermaidLoaded() { resolveMermaid?.(); },
     setFileText,
     toggleWholeFile(path) { toggleWholeFile(files.elements.get(path)); },
+    showWholeFile(path) {
+      const file = files.elements.get(path);
+      if (!file) return;
+      openFile(file);
+      if (!isWholeShown(file)) toggleWholeFile(file);
+    },
+    placeBeingRead,
     setDiffMode(mode) { diffMode = mode; applyDiffMode(); },
     toggleViewed(path) { toggleViewed(files.elements.get(path)); },
     setWrap(wrap) { document.documentElement.classList.toggle("nowrap", !wrap); },

@@ -11,7 +11,8 @@ implementation that doesn't consult the source of any existing tool. Two apps: t
 - Items: PRs and issues
 - User: the user signed in to `gh` (BugenZhao); every "me / you" means them
 - Source of truth for triage and pins: the GitHub Project **Bugen's Board** (`vllm-project` #56), see §3.1
-- Out of scope: Claude / terminal panels, task items, collections, notes, IDE / worktree integration
+- Out of scope: Claude / terminal panels, task items, collections, notes, IDE / worktree
+  integration, but for showing a PR's code in Zed out of one worktree kept for that (§6, Open in Zed)
 - Grok Bot: the app only hands items to bots (§3.3), by their webhooks or as messages; it doesn't
   run agents or read bot conversations or state
 
@@ -526,6 +527,7 @@ well
 | `⇧⌘C`, `⌘C` | Copy GitHub links, one per line (`⇧⌘C` works with any focus: all selected items when the list is focused, otherwise the item in the detail; `⌘C` only in the list). Rows can also be dragged out sideways, as links with titles |
 | `⌥E` / `⌥F` / `⌥D`, `r` | Send to a Grok Bot: 👀 Investigate / 🔥 Track / 🫴 Adopt by the send panel, with room for a note; 🚀 Merge, which always opens the panel first (§3.3; `⌥R` too). No single key sends at once: a message can't be taken back, and a stray key mustn't send one |
 | `t` | Open the agent session (the board's Session field, the newest one; in the desktop app when there is one; §3.3) |
+| `z` | Open in Zed: the PR's code, at the line being read (§6) |
 | `l` | Go to the linked PR: the other end of a parity pair (§3.2), whichever tab it is in: a staging PR's adopted or promoted upstream PR, or an upstream PR's staging PR; else a fork PR's twin upstream, or its fork PR (§3.4) (also Go to Linked PR in the row's context menu) |
 | `a` | Add to Desk: keep an item opened from a link (§6), in Triage |
 | `c` | Focus the comment box |
@@ -541,7 +543,7 @@ well
 | `⌥↑` / `⌥↓` | Move along the selected PR's stack to the next level (toward the base / the top, §6) |
 
 A row's context menu has the commands that take an item, each with its key beside it, in groups:
-where else the item is (Open on GitHub, Open Agent Session, Copy Link); what I make of it (read,
+where else the item is (Open on GitHub, Open Agent Session, Open in Zed, Copy Link); what I make of it (read,
 pin, then Status, Priority and Area as submenus, No Priority and No Area last); the PR on GitHub
 (Ready for Review or Convert to Draft for an open PR, Resume or Park for a staging PR, as the first PR
 right-clicked has it, which the others that way follow; Request Review), a group left out for issues
@@ -805,7 +807,21 @@ the iPad to read rather than work out again (§9, Badges).
     gray, a check once viewed; a folder folded has the sum. A folder has the check once all in it
     is viewed, and a light one, in the tests' gray, while only tests are left (how many, on hover);
     a filter doesn't change that. The file being read is selected as the
-    diff scrolls, picking one goes to it (and opens it), and a field filters them by path
+    diff scrolls, picking one goes to it (and opens it), and a field filters them by path.
+    Right-clicking (or holding) a file has its header's menu: Viewed, Show Whole File (which goes to
+    it), Copy Path, Open on GitHub, Open in Zed; a folder has Copy Path
+  - **Open in Zed** (the Mac): for the PRs read closely, where the definitions elsewhere matter; Viewed,
+    comments and the rest stay here. `z`, or a row's menu, a file's, or that of a line of the diff. The code is in
+    one git worktree kept for reading, on this Mac or a host Zed opens over ssh: Settings › General
+    has where (`ssh://host/path`, or a path; kept on this Mac alone), and without it there is no such
+    command. The app switches it (over `ssh`, for a host) to the commit shown, fetching it from
+    GitHub only if it isn't there, then has Zed open the worktree and the file at the line: the one
+    right-clicked or selected, else the first in sight of the current file; from the conversation or the list
+    the worktree alone, as for a file the change deletes. One PR at a time; the status bar says so
+    meanwhile, and a failure is an alert, with Zed not opened, as it would show another PR's code. A
+    worktree on a branch is refused (it is one worked in), and files changed by hand are never
+    overwritten. The app doesn't make the worktree, nor look for the one an agent's session had: those for
+    a review are gone when it is done, and which was the PR's can't be told
   - The diff: files start folded, for an overview of the PR beside the list. In the Mac's focus,
     where the diff is what is read, they start open except what a review seldom reads line by line:
     tests (unless there is nothing else), generated files (by name: lock files, `_pb2.py`,
