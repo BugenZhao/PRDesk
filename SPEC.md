@@ -770,7 +770,9 @@ the iPad to read rather than work out again (§9, Badges).
   - **File tree**: the changed files by folder (one that holds only another in one row with it),
     beside the diff where the tab is 900 pt wide or more, else in a popover from the bar's first
     button, which also puts the tree away. Each file has its +/− without tests, a test file all in
-    gray, a check once viewed; a folder folded has the sum. The file being read is selected as the
+    gray, a check once viewed; a folder folded has the sum. A folder has the check once all in it
+    is viewed, and a light one, in the tests' gray, while only tests are left (how many, on hover);
+    a filter doesn't change that. The file being read is selected as the
     diff scrolls, picking one goes to it (and opens it), and a field filters them by path
   - The diff: files start folded, for an overview of the PR beside the list. In the Mac's focus,
     where the diff is what is read, they start open except what a review seldom reads line by line:
@@ -785,7 +787,7 @@ the iPad to read rather than work out again (§9, Badges).
     toggled, and all files expanded or collapsed; an expanded file's diff is generated only when
     it nears the screen, and filled in before ⌘F finds
   - **Around the changes**: what is left out between the hunks is a row saying how many lines and
-    the function they are in, which brings out 20 from either end or all of them; a button in the
+    the function they are in (the code darker than the count), which brings out 20 from either end or all of them; a button in the
     file's header (also in its menu) shows the whole file, and the changes alone again. The file's
     text comes from REST `contents/<path>` at the head of the range, once, kept for the run; if the
     diff doesn't agree with it (a push since), the row says so instead

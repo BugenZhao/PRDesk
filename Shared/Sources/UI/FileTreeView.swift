@@ -80,14 +80,21 @@ struct FileTreeView: View {
     }
 
     private func list(_ tree: FileTree, viewed: [String: FileViewedState]?) -> some View {
-        ScrollViewReader { proxy in
+        // By all that is in a folder, whatever the filter leaves of it.
+        let viewedFolders = viewed.map { viewed in
+            FileTree.viewedFolders(state.loaded?.changes ?? []) { viewed[$0.path] == .viewed }
+        }
+        return ScrollViewReader { proxy in
             TreeList(
                 nodes: tree.nodes, selection: $selection, isColumn: isColumn,
                 isOpen: state.isOpen, toggle: state.toggle, isFolder: { $0.subnodes != nil },
                 // The one being read already: back to its head, and the tree is done with too.
                 pickAgain: { state.openFile($0.id); onPick() }
             ) {
-                FileTreeLabel(node: $0, state: state, viewed: viewed, symbolWidth: TreeMetrics.symbolWidth(isColumn: isColumn))
+                FileTreeLabel(
+                    node: $0, state: state, viewed: viewed, viewedFolders: viewedFolders,
+                    symbolWidth: TreeMetrics.symbolWidth(isColumn: isColumn)
+                )
             }
                 .scrollContentBackground(.hidden)
                 .contentMargins(.bottom, bottomRoom, for: .scrollContent)
@@ -135,12 +142,14 @@ private struct FileTreeLabel: View {
     let node: FileTree.Node
     let state: CommitsState
     let viewed: [String: FileViewedState]?
+    let viewedFolders: [String: FileTree.FolderViewed]?
     let symbolWidth: CGFloat
 
     var body: some View {
         switch node {
         case let .folder(folder):
             let isOpen = state.isOpen(node)
+            let folderViewed = viewedFolders?[folder.path]
             HStack(spacing: 6) {
                 Image(systemName: "folder").foregroundStyle(.secondaryText).frame(width: symbolWidth).accessibilityHidden(true)
                 Text(folder.name)
@@ -149,9 +158,12 @@ private struct FileTreeLabel: View {
                 Spacer(minLength: 4)
                 // Open, its files say it.
                 if !isOpen { size(folder.additions, folder.deletions, isTest: false) }
+                if viewedFolders != nil {
+                    check(folderViewed != nil, isLight: folderViewed != .all, label: Self.words(folderViewed))
+                }
             }
             .lineLimit(1)
-            .help(folder.path)
+            .help([folder.path, Self.words(folderViewed)].filter { !$0.isEmpty }.joined(separator: "\n"))
             #if os(iOS)
                 .accessibilityValue(isOpen ? "Expanded" : "Collapsed")
             #endif
@@ -169,17 +181,29 @@ private struct FileTreeLabel: View {
                 } else {
                     size(file.productionAdditions, file.productionDeletions, isTest: false)
                 }
-                if viewed != nil {
-                    Image(systemName: "checkmark")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondaryText)
-                        .opacity(isViewed ? 1 : 0)
-                        .accessibilityLabel("Viewed")
-                        .accessibilityHidden(!isViewed)
-                }
+                if viewed != nil { check(isViewed, label: "Viewed") }
             }
             .lineLimit(1)
             .help(Self.help(file))
+        }
+    }
+
+    /// Its room is there without it, so the sizes line up. Light, in the tests' gray, where only tests
+    /// are left.
+    private func check(_ isShown: Bool, isLight: Bool = false, label: String) -> some View {
+        Image(systemName: "checkmark")
+            .font(.caption2.weight(.semibold))
+            .foregroundStyle(isLight ? .tertiaryText : .secondaryText)
+            .opacity(isShown ? 1 : 0)
+            .accessibilityLabel(label)
+            .accessibilityHidden(!isShown)
+    }
+
+    private static func words(_ viewed: FileTree.FolderViewed?) -> String {
+        switch viewed {
+        case nil: ""
+        case .all: "Viewed"
+        case let .allButTests(count): "Viewed but for \(count) test file\(count == 1 ? "" : "s")"
         }
     }
 

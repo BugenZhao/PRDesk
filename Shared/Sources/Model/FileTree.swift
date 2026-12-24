@@ -89,6 +89,13 @@ struct FileTree: Equatable, Sendable {
         }
     }
 
+    /// How much of a folder has been viewed, once that is all that isn't tests.
+    enum FolderViewed: Equatable, Sendable {
+        case all
+        /// All but this many tests.
+        case allButTests(Int)
+    }
+
     let nodes: [Node]
 
     /// - Parameter filter: keeps the files with this in their path, whatever the case.
@@ -96,6 +103,29 @@ struct FileTree: Equatable, Sendable {
         let filter = filter.trimmingCharacters(in: .whitespaces)
         let files = filter.isEmpty ? files : files.filter { $0.path.localizedCaseInsensitiveContains(filter) }
         nodes = Self.nodes(files[...], depth: 0)
+    }
+
+    /// The folders viewed, by path, going by every file in them. One of nothing but tests is so only
+    /// once they all are.
+    static func viewedFolders(_ files: [ChangedFile], isViewed: (ChangedFile) -> Bool) -> [String: FolderViewed] {
+        var tests: [String: (left: Int, isAll: Bool)] = [:]
+        var unviewed: Set<String> = []
+        for file in files {
+            let isViewed = isViewed(file)
+            var path = file.path[...]
+            while let slash = path.lastIndex(of: "/") {
+                path = path[..<slash]
+                let folder = String(path)
+                var count = tests[folder] ?? (0, true)
+                if !file.isTest { count.isAll = false }
+                if !isViewed {
+                    if file.isTest { count.left += 1 } else { unviewed.insert(folder) }
+                }
+                tests[folder] = count
+            }
+        }
+        return tests.compactMapValues { $0.left == 0 ? .all : $0.isAll ? nil : .allButTests($0.left) }
+            .filter { !unviewed.contains($0.key) }
     }
 
     /// The nodes of files that share their first `depth` folders.
