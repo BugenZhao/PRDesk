@@ -815,7 +815,8 @@ the iPad to read rather than work out again (§9, Badges).
     one git worktree kept for reading, on this Mac or a host Zed opens over ssh: Settings › General
     has where (`ssh://host/path`, or a path; kept on this Mac alone), and without it there is no such
     command. The app switches it (over `ssh`, for a host) to the commit shown, fetching it from
-    GitHub only if it isn't there, then has Zed open the worktree and the file at the line: the one
+    GitHub only if it isn't there (the connection, most of the wait, is kept for an hour after its last
+    use, or until the app quits, and made again if it has died), then has Zed open the worktree and the file at the line: the one
     right-clicked or selected, else the first in sight of the current file; from the conversation or the list
     the worktree alone, as for a file the change deletes. One PR at a time; the status bar says so
     meanwhile, and a failure is an alert, with Zed not opened, as it would show another PR's code. A

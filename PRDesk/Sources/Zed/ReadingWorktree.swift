@@ -58,20 +58,64 @@ struct ReadingWorktree: Sendable {
         guard let zed = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "dev.zed.Zed") else { throw Failure.noZed }
         let script = checkOutScript(commit: place.commit, repo: repo)
         if let host {
-            var arguments = ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15"]
-            if let port = host.port { arguments += ["-p", String(port)] }
-            let name = host.host ?? ""
-            // One argument: ssh gives it to the login shell there, whichever that is.
-            arguments += ["--", host.user.map { "\($0)@\(name)" } ?? name, "sh -c \(Self.quoted(script))"]
-            try Self.run(URL(filePath: "/usr/bin/ssh"), arguments)
+            try Self.runOverSSH(script, on: host)
         } else {
-            try Self.run(URL(filePath: "/bin/sh"), ["-c", script])
+            try Self.run(URL(filePath: "/bin/sh"), ["-c", script]).check()
         }
         // The folder too: with it Zed goes to the window that has it, or opens one.
         var targets = [location(nil)]
         if let path = place.path { targets.append(location(path) + (place.line.map { ":\($0)" } ?? "")) }
-        try Self.run(zed.appending(path: "Contents/MacOS/cli"), targets)
+        try Self.run(zed.appending(path: "Contents/MacOS/cli"), targets).check()
     }
+
+    // MARK: Over ssh
+
+    private static let ssh = URL(filePath: "/usr/bin/ssh")
+
+    /// Making a connection is most of the wait (3 s of 5 to a host 0.2 s away), so it is kept for an
+    /// hour after its last use. One that has died (the Mac slept, or changed networks) is noticed in
+    /// some 10 s, by the messages that keep it alive, and made again. The script can run twice.
+    private static func runOverSSH(_ script: String, on host: URLComponents) throws {
+        let name = host.host ?? ""
+        let destination = host.user.map { "\($0)@\(name)" } ?? name
+        let socket = socketPrefix + String(UInt32(truncatingIfNeeded: "\(destination):\(host.port ?? 0)".hashValue), radix: 36)
+        var arguments = [
+            "-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=5", "-o", "ServerAliveCountMax=2",
+            "-o", "ControlMaster=auto", "-o", "ControlPersist=3600", "-o", "ControlPath=\(socket)",
+        ]
+        if let port = host.port { arguments += ["-p", String(port)] }
+        // One argument: ssh gives it to the login shell there, whichever that is.
+        arguments += ["--", destination, "sh -c \(quoted(script))"]
+        let isKept = FileManager.default.fileExists(atPath: socket)
+        var result = try run(ssh, arguments)
+        // 255 is ssh's own failure, not the script's.
+        if result.status == 255, isKept {
+            closeConnection(socket)
+            result = try run(ssh, arguments)
+        }
+        try result.check()
+    }
+
+    /// The sockets of the connections kept, this copy of the app's alone. In the user's own temporary
+    /// folder and short: a socket's path has room for 104 characters, 17 of which ssh adds itself.
+    private static let socketPrefix = NSTemporaryDirectory() + "prdesk-\(ProcessInfo.processInfo.processIdentifier)-"
+
+    /// Ends the connections kept, as the app quits.
+    static func closeConnections() {
+        let prefix = URL(filePath: socketPrefix)
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: prefix.deletingLastPathComponent().path)) ?? []
+        for name in names where name.hasPrefix(prefix.lastPathComponent) {
+            closeConnection(prefix.deletingLastPathComponent().appending(path: name).path)
+        }
+    }
+
+    /// Asks the ssh process behind a socket to exit, which takes no request to the host (its name
+    /// here is only what the command line needs).
+    private static func closeConnection(_ socket: String) {
+        _ = try? run(ssh, ["-F", "none", "-o", "ControlPath=\(socket)", "-O", "exit", "kept"])
+    }
+
+    // MARK: The worktree
 
     /// Only a worktree on no branch is taken, as the reading one is made: the setting pointed at
     /// one that is worked in would otherwise take it off its branch. What was changed by hand in
@@ -103,7 +147,18 @@ struct ReadingWorktree: Sendable {
         "'" + text.replacingOccurrences(of: "'", with: #"'\''"#) + "'"
     }
 
-    private static func run(_ executable: URL, _ arguments: [String]) throws {
+    private struct Outcome {
+        var command: String
+        var status: Int32
+        var message: String
+
+        func check() throws {
+            guard status != 0 else { return }
+            throw Failure.failed(message.isEmpty ? "\(command) exited with status \(status)." : message)
+        }
+    }
+
+    private static func run(_ executable: URL, _ arguments: [String]) throws -> Outcome {
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
@@ -118,8 +173,8 @@ struct ReadingWorktree: Sendable {
         try process.run()
         let said = String(decoding: stderr.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
         process.waitUntilExit()
-        guard process.terminationStatus != 0 else { return }
-        let message = said.trimmingCharacters(in: .whitespacesAndNewlines)
-        throw Failure.failed(message.isEmpty ? "\(executable.lastPathComponent) exited with status \(process.terminationStatus)." : message)
+        return Outcome(
+            command: executable.lastPathComponent, status: process.terminationStatus,
+            message: said.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 }

@@ -46,6 +46,8 @@ extension PushDelegate {
     /// closing the window with the extra turned off quit the app. The Dock icon or the extra
     /// brings the window back.
     func applicationShouldTerminateAfterLastWindowClosed(_: NSApplication) -> Bool { false }
+
+    func applicationWillTerminate(_: Notification) { ReadingWorktree.closeConnections() }
 }
 
 /// The menu bar extra's icon and unread count. A view of its own, so a new count redraws just
