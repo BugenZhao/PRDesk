@@ -171,6 +171,7 @@ struct WebDocumentView: View {
     let key: String
     let payload: String
     @Environment(PageScroll.self) private var scroll: PageScroll?
+    @Environment(AppModel.self) private var model
     /// A hundred points as the viewer's text size scales body text: how much larger than the
     /// default it is, in hundredths (a metric of 1 comes back rounded to 1 at every size).
     @ScaledMetric(relativeTo: .body) private var scaledHundred: CGFloat = 100
@@ -185,7 +186,8 @@ struct WebDocumentView: View {
     var body: some View {
         WebDocumentHost(
             document: document, key: key, payload: payload, scroll: scroll,
-            chromeHeight: scroll?.chromeHeight ?? 0, bottomRoom: scroll?.bottomRoom ?? 0, zoom: zoom
+            chromeHeight: scroll?.chromeHeight ?? 0, bottomRoom: scroll?.bottomRoom ?? 0, zoom: zoom,
+            refresh: { [model] in await model.refreshDetail() }
         )
         // To the window's foot too, under the home indicator.
         .ignoresSafeArea(.container, edges: [.top, .bottom])
@@ -204,6 +206,8 @@ private struct WebDocumentHost: UIViewRepresentable {
     let bottomRoom: CGFloat
     /// The page's zoom (`WebDocumentView.zoom`).
     let zoom: CGFloat
+    /// Fetches the item again, for the page pulled down.
+    let refresh: () async -> Void
 
     @MainActor
     final class Coordinator {
@@ -265,6 +269,7 @@ private struct WebDocumentHost: UIViewRepresentable {
             document.setting("insets", "PRDesk.setInsets(\(insets.joined(separator: ", ")))")
         }
         container.applyInsets(force: true)
+        container.refresh = refresh
         document.setting("textScale", "PRDesk.setTextScale(\(String(format: "%.3f", zoom)))")
         document.render(key: key, payload: payload)
         context.coordinator.scroll = scroll
@@ -277,6 +282,15 @@ private struct WebDocumentHost: UIViewRepresentable {
 final class PageContainer: UIView {
     /// Told how much of the view the system's bars cover at its top and its foot.
     var onBarsChange: ((CGFloat, CGFloat) -> Void)?
+    var refresh: (() async -> Void)?
+    /// For the page pulled down. The container's own, though the web view moves between containers:
+    /// taking another's targets off (`removeTarget(nil, …)`) takes off those it works by itself, and
+    /// it neither shows nor fires again.
+    private lazy var refreshControl: UIRefreshControl = {
+        let control = UIRefreshControl()
+        control.addTarget(self, action: #selector(pulledDown), for: .valueChanged)
+        return control
+    }()
     private var reported: UIEdgeInsets?
 
     override func safeAreaInsetsDidChange() {
@@ -293,6 +307,17 @@ final class PageContainer: UIView {
         if scrollView.verticalScrollIndicatorInsets != indicators { scrollView.verticalScrollIndicatorInsets = indicators }
         guard force || bars != reported else { return }
         reported = bars
+        // The page starts at the view's top, its room for the bars its own: left where the system
+        // puts it, the control would be under them.
+        refreshControl.bounds.origin.y = -bars.top
+        if scrollView.refreshControl !== refreshControl { scrollView.refreshControl = refreshControl }
         onBarsChange?(bars.top, bars.bottom)
+    }
+
+    @objc private func pulledDown(_ control: UIRefreshControl) {
+        Task {
+            await refresh?()
+            control.endRefreshing()
+        }
     }
 }

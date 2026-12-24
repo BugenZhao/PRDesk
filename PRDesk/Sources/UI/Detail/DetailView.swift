@@ -360,7 +360,7 @@ private struct DetailHeader: View {
                         Divider()
                     }
                     SessionButton(item: item) { Label("Open Agent Session", systemImage: "terminal") }
-                    Button("Refresh", systemImage: "arrow.clockwise") { model.loadDetail(force: true) }
+                    Button("Refresh", systemImage: "arrow.clockwise") { model.refreshDetail() }
                         .disabled(isLoading)
                     Button("Open on GitHub", systemImage: "arrow.up.right") { model.perform(.openInBrowser, on: item.id) }
                 } label: {
@@ -373,7 +373,7 @@ private struct DetailHeader: View {
                 SessionButton(item: item) { iconLabel("Agent Session", icon: .symbol("terminal")) }
                     .menuIndicator(.visible)
                     .fixedSize()
-                iconButton("Refresh", icon: .symbol("arrow.clockwise"), isBusy: isLoading) { model.loadDetail(force: true) }
+                iconButton("Refresh", icon: .symbol("arrow.clockwise"), isBusy: isLoading) { model.refreshDetail() }
                     .disabled(isLoading)
                 iconButton("Open", symbol: "arrow.up.right") { model.perform(.openInBrowser, on: item.id) }
                     .help("Open on GitHub (o)")

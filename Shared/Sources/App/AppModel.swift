@@ -1383,14 +1383,19 @@ final class AppModel {
         return Parity.draftedComment(inBody: body)
     }
 
-    @ObservationIgnored private var filesCache: [Item.ID: (updatedAt: Date?, files: [PullFile])] = [:]
+    /// What a PR's diff as a whole comes from: it stays the same until one of these moves.
+    struct DiffEnds: Hashable, Sendable {
+        var base: String?
+        var head: String?
+    }
 
-    /// Changed files of a PR, cached until the PR is updated.
-    func files(for item: Item) async throws -> [PullFile] {
-        let updatedAt = itemsByID[item.id]?.updatedAt ?? item.updatedAt
-        if let cached = filesCache[item.id], cached.updatedAt == updatedAt { return cached.files }
+    @ObservationIgnored private var filesCache: [Item.ID: (ends: DiffEnds, files: [PullFile])] = [:]
+
+    /// Changed files of a PR, cached until it is pushed to, goes to another base, or is refreshed.
+    private func files(for item: Item, at ends: DiffEnds) async throws -> [PullFile] {
+        if let cached = filesCache[item.id], cached.ends == ends { return cached.files }
         let files = try await engine.fetchFiles(repo: item.repo, number: item.number)
-        filesCache[item.id] = (updatedAt, files)
+        filesCache[item.id] = (ends, files)
         if let head = itemsByID[item.id]?.headCommit ?? item.headCommit, snapshot.testLines[item.id]?.head != head {
             // Off the main actor: patches run to megabytes.
             Task.detached(priority: .utility) { [db, logger] in
@@ -1407,12 +1412,12 @@ final class AppModel {
 
     /// The files a range of a PR's commits changed. A commit's never change, so they are kept for
     /// the run (a hundred ranges at most).
-    func files(for item: Item, in range: CommitRange) async throws -> [PullFile] {
-        if range == .all { return try await files(for: item) }
+    func files(for item: Item, in range: CommitRange, at ends: DiffEnds) async throws -> [PullFile] {
+        if range == .all { return try await files(for: item, at: ends) }
         let key = "\(item.repo)@\(range.key)"
         if let cached = rangeFilesCache[key] { return cached }
         let files = switch range {
-        case .all: try await files(for: item)
+        case .all: try await files(for: item, at: ends)
         case let .commit(sha): try await engine.fetchCommitFiles(repo: item.repo, sha: sha)
         case let .compare(base, head): try await engine.fetchCompareFiles(repo: item.repo, base: base, head: head)
         }
@@ -2212,6 +2217,22 @@ final class AppModel {
     }
 
     /// Shows the cached detail of the selected item at once, then fetches a fresh one if needed.
+    /// Refresh, asked for by the viewer: everything the detail shows is fetched again, the diff and
+    /// the Viewed marks too, whatever GitHub says of the item's last update (a mark doesn't count as
+    /// one). Returns once the detail is in; the diff follows it.
+    func refreshDetail() async {
+        refreshesFiles = selectedItem?.id
+        loadDetail(force: true)
+        await detailTask?.value
+    }
+
+    func refreshDetail() { Task { await refreshDetail() } }
+
+    /// The PR whose diff is to be fetched again with its detail.
+    @ObservationIgnored private var refreshesFiles: Item.ID?
+    /// Moves when the diff shown is to be fetched again, though it is of the same commits.
+    private(set) var diffRefreshes = 0
+
     func loadDetail(force: Bool = false) {
         // A fetch of this item is under way: let it finish. The fetch stores the item before it
         // ends, and the stored items changing asks for the detail again while the one shown is
@@ -2259,6 +2280,12 @@ final class AppModel {
                 guard !Task.isCancelled, let self else { return }
                 fetchingDetailID = nil
                 detail = fresh
+                if refreshesFiles == item.id {
+                    refreshesFiles = nil
+                    filesCache[item.id] = nil
+                    diffRefreshes += 1
+                    if viewedFiles[item.id] != nil { Task { await self.loadViewedFiles(for: item) } }
+                }
                 // A stored item's row follows from the database; one only opened from a link is here.
                 if let freshItem, let index = openedItems.firstIndex(where: { $0.id == freshItem.id }), isOpenedOnly(freshItem) {
                     openedItems[index] = freshItem

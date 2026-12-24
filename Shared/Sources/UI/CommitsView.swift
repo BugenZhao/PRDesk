@@ -72,7 +72,8 @@ struct CommitsView: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .task(id: [range.key, merge?.oid]) {
+        // The range alone doesn't say it: the whole PR's stays "all" when more is pushed.
+        .task(id: Shown(range: range, merge: merge?.oid, ends: range == .all ? ends : nil, refreshes: model.diffRefreshes)) {
             if merge == nil { await load(range) }
         }
         // The marks come on their own, so the diff doesn't wait for them; again after each push.
@@ -88,6 +89,18 @@ struct CommitsView: View {
             page.setFileViewed = { [model, itemID = item.id] path, viewed in model.setFileViewed(viewed, path: path, in: itemID) }
         }
         .onChange(of: model.openedLink, initial: true) { _, opened in follow(opened, history) }
+    }
+
+    /// What the diff is loaded for, again when any of it changes.
+    private struct Shown: Hashable {
+        var range: CommitRange
+        var merge: String?
+        var ends: AppModel.DiffEnds?
+        var refreshes: Int
+    }
+
+    private var ends: AppModel.DiffEnds {
+        AppModel.DiffEnds(base: detail.baseRef, head: detail.commits?.last?.oid ?? item.headCommit)
     }
 
     /// The page's key for the whole PR's diff, the one the Viewed boxes go on: GitHub keeps them
@@ -474,7 +487,7 @@ struct CommitsView: View {
     /// The commit a range's files are as of, the new side of its diff.
     private func head(of range: CommitRange) -> String? {
         switch range {
-        case .all: detail.commits?.last?.oid ?? item.headCommit
+        case .all: ends.head
         case let .commit(sha): sha
         case let .compare(_, head): head
         }
@@ -498,7 +511,7 @@ struct CommitsView: View {
         state.error = nil
         let item = item
         do {
-            let files = try await model.files(for: item, in: range)
+            let files = try await model.files(for: item, in: range, at: ends)
             let filesURL: String? = switch range {
             case .all: nil
             case let .commit(sha): "\(item.url)/commits/\(sha)"

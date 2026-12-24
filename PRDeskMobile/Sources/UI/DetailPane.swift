@@ -45,7 +45,7 @@ struct DetailPane: View {
                     .background {
                         ActivePage(scrolls: scrolls, item: item) { scroll in
                             VStack(spacing: 0) {
-                                Color.clear.frame(height: max(0, scroll.chromeHeight - min(max(scroll.offset, headerLift), 3000)))
+                                Color.clear.frame(height: max(0, scroll.chromeHeight - min(headerOffset(scroll), 3000)))
                                 Color.pageGround.ignoresSafeArea(edges: .bottom)
                             }
                             .animation(.snappy(duration: 0.25), value: headerLift)
@@ -72,7 +72,7 @@ struct DetailPane: View {
                             }
                             // It goes with the page showing, up and away or down when pulled,
                             // and out of the composer's way.
-                            .offset(y: -min(max(scroll.offset, headerLift), 3000))
+                            .offset(y: -min(headerOffset(scroll), 3000))
                             .animation(.snappy(duration: 0.25), value: headerLift)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -128,6 +128,12 @@ struct DetailPane: View {
         isComposing && paneHeight - headerHeight < composerHeight + 60 ? headerHeight : 0
     }
 
+    /// How far up the header is: with the page, down too when that is pulled past its top, which
+    /// makes the room the system's refresh control shows in.
+    private func headerOffset(_ scroll: PageScroll) -> CGFloat {
+        headerLift > 0 ? max(scroll.offset, headerLift) : scroll.offset
+    }
+
     /// Opens the composer, in the conversation.
     private func compose(_ item: Item) {
         guard !isComposing else { return }
@@ -158,14 +164,11 @@ struct DetailPane: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             Menu("More", systemImage: "ellipsis") {
-                ItemMenu(item: item, model: model) { renameText = item.title }
+                ItemMenu(item: item, model: model, refresh: { model.refreshDetail() }) { renameText = item.title }
                 Section("Conversation") {
                     Toggle("Show Automated", isOn: $showAutomated)
                     Button("Expand All", systemImage: "rectangle.expand.vertical") { pages.timeline.run("PRDesk.setAllCards(true)") }
                     Button("Collapse All", systemImage: "rectangle.compress.vertical") { pages.timeline.run("PRDesk.setAllCards(false)") }
-                }
-                Section {
-                    Button("Refresh", systemImage: "arrow.clockwise") { model.loadDetail(force: true) }
                 }
             }
         }

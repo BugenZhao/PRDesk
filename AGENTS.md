@@ -412,6 +412,9 @@ are used off the main actor); no glass on content (cards, chips, rows).
   (`useractivityd`). The Mac app signed with the certificate alone took activities from the
   phone, while the phone was offered the Mac's as its web page in Safari: hence the
   entitlements in `install.sh`.
+- `removeTarget(nil, action: nil, for:)` on a `UIRefreshControl` takes off the targets it works by
+  itself: it is in place and follows the pull, but neither shows nor fires. The pages' containers each
+  have their own. It fires at a pull of 20% of the view's height, the system's doing.
 - A link held in a page: `contextMenuConfigurationForElement` answered with nil isn't "no menu"
   but the system's own (a preview of the web page). Implementing `willCommitWithAnimator` takes
   over the tap on that preview as well, so it must open such a link itself.

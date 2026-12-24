@@ -710,7 +710,8 @@ the iPad to read rather than work out again (§9, Badges).
   wide as its longest option, and the areas' full names took the row's room), or its own name in gray
   with nothing set, Add to Desk (`+ Desk`) on an item opened from a link, Pin (Ready for Review and
   Convert to Draft are in the row's context menu). At the trailing end: the agent session where the board
-  has one (§3.3), Refresh (a spinner in its place while loading), and Open ↗; in a pane too narrow for
+  has one (§3.3), Refresh (a spinner in its place while loading; everything shown is fetched again, the
+  diff and the Viewed marks too), and Open ↗; in a pane too narrow for
   the row these three and Add to Desk are in a ⋯ menu, and a priority is its symbol. Parity staging PRs get
   only Park / Resume, the same switch under the agent's names (§3.2), and none of the board's controls
 - **Conversation**:
@@ -762,7 +763,8 @@ the iPad to read rather than work out again (§9, Badges).
     who); clicking one adds or removes mine; a smiley button on card and inline comment headers
     (shown on hover) offers all 8. Clicks take effect locally first and revert if the write fails
   - New content since the last view is highlighted, and the page scrolls to the first new item
-- **Commits**: the PR's changes, as one `WKWebView` page of files and their diffs, under a bar
+- **Commits**: the PR's changes, fetched again once the PR is pushed to or goes to another base, as one
+  `WKWebView` page of files and their diffs, under a bar
   saying what they are (the range, files, +/− without tests, all of it in the tooltip; each file's header has all of its +/−, each side in a color between the red or green and gray by its share of production lines, a test file's gray, and its test lines are marked at the edge of their numbers;
   how many are viewed; the diff's options behind
   a button at its end), and the PR's latest 100 commits, newest first, folded away under the bar
@@ -1121,8 +1123,9 @@ bar, one capsule holds where else the item is: its linked PR (⇄, the other end
 §3.2, where it has one), its agent session (`terminal`, where the board has
 one; the newest, with a menu of them all when there are several, §3.3) and GitHub (↗, the symbol
 GitHub has in the menus too). Not on a phone, whose bar is short of room: there the last two are
-buttons at the menu's head, and the linked PR is further down it. The rest (•••) is beside it: the row menu with Rename among the
-item's own, then the conversation's Show Automated / Expand All / Collapse All, then refresh.
+buttons at the menu's head, and the linked PR is further down it. The rest (•••) is beside it: the row menu with Refresh near its
+head and Rename among the item's own, then the conversation's Show Automated / Expand All / Collapse All.
+Either page pulled down refreshes the item too, with the system's control.
 Back and forward (§6) are one capsule at the leading end of the bar at the pane's foot, across from
 the composer's button: not there until there is somewhere to go, then both, the one with nowhere to
 go dimmed. In

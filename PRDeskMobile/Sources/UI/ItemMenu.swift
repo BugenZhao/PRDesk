@@ -12,6 +12,8 @@ import SwiftUI
 struct ItemMenu: View {
     let item: Item
     let model: AppModel
+    /// Fetches the item again, where it is shown (the detail's).
+    var refresh: (() -> Void)?
     /// Asks for a new title, where the menu can (the detail's).
     var rename: (() -> Void)?
 
@@ -35,6 +37,10 @@ struct ItemMenu: View {
                 Button("Session", systemImage: "terminal") { model.perform(.openSession, on: item.id) }
             }
             Button("Copy Link", systemImage: "link") { model.perform(.copyLink, on: item.id) }
+        }
+
+        if let refresh {
+            Button("Refresh", systemImage: "arrow.clockwise", action: refresh)
         }
 
         Section {
