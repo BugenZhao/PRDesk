@@ -345,6 +345,8 @@ struct TimelineDocument {
             case .forcePush:
                 let sha = entry.detail.map { #" to <span class="sha">\#($0.htmlEscaped)</span>"# } ?? ""
                 html += #"<span class="text">force-pushed\#(sha)</span>"#
+            case .assigned:
+                html += #"<span class="text">assigned</span>"# + named(entry.detail)
             default:
                 html += #"<span class="text">\#(entry.eventText.htmlEscaped)</span>"#
             }
@@ -365,7 +367,7 @@ struct TimelineDocument {
                 html += labelChip(name: entry.detail ?? "", hex: entry.color ?? "")
             }
             html += age(entries[entries.count - 1].at, cls: "age")
-            return Block(id: first.id, type: "row", cls: isNew ? "row labels new-bar" : "row labels", html: html)
+            return Block(id: first.id, type: "row", cls: isNew ? "row wraps new-bar" : "row wraps", html: html)
         }
 
         /// "ran CI", "retried CI 4 times"; the commands as written on hover.
@@ -402,16 +404,28 @@ struct TimelineDocument {
             return Block(id: id, type: "row", cls: isNew ? "commits new-bar" : "commits", html: html)
         }
 
-        /// "requested review from a, b and 5 others", every name in the tooltip.
+        /// "requested review from a b c and 5 others", every name in the tooltip; on as many lines as
+        /// it takes.
         func reviewRequests(_ entries: [TimelineEntry], id: String, isNew: Bool) -> Block {
-            guard entries.count > 1 else { return event(entries[0], isNew: isNew).with(id: id) }
-            let names = entries.map { $0.detail ?? "someone" }
-            let shown = names.prefix(3).joined(separator: ", ")
-            let text = names.count > 3 ? "\(shown) and \(names.count - 3) others" : "\(names.dropLast().joined(separator: ", ")) and \(names[names.count - 1])"
-            var html = symbol("person.badge.plus", cls: "c-secondary") + avatar(entries[0].actor, small: true) + person(entries[0].actor)
-            html += #"<span class="text" title="\#(names.joined(separator: ", ").htmlEscaped)">requested review from \#(text.htmlEscaped)</span>"#
+            let names = entries.map(\.detail)
+            let shown = names.count > 4 ? 3 : names.count
+            var html = symbol(entries[0].symbol, cls: "c-secondary") + avatar(entries[0].actor, small: true) + person(entries[0].actor)
+            html += #"<span class="text">requested review from</span>"#
+            html += names.prefix(shown).map(named).joined()
+            if names.count > shown {
+                let all = names.map { ($0 ?? "someone").replacing("team:", with: "") }.joined(separator: ", ")
+                html += #"<span class="text" title="\#(all.htmlEscaped)">and \#(names.count - shown) others</span>"#
+            }
             html += age(entries[entries.count - 1].at, cls: "age")
-            return Block(id: id, type: "row", cls: isNew ? "row new-bar" : "row", html: html)
+            return Block(id: id, type: "row", cls: isNew ? "row wraps new-bar" : "row wraps", html: html)
+        }
+
+        /// Someone an event names, as its actor is; a team by its name alone.
+        private func named(_ login: String?) -> String {
+            guard let login, !login.hasPrefix("team:") else {
+                return #"<span class="text">\#((login?.dropFirst(5)).map(String.init)?.htmlEscaped ?? "someone")</span>"#
+            }
+            return #"<span class="named">\#(avatar(login, small: true))\#(person(login))</span>"#
         }
 
         // MARK: Parts

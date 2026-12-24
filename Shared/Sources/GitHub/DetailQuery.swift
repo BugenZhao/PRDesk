@@ -565,7 +565,7 @@ enum DetailQuery {
             case "ReopenedEvent": return make(.reopened, at: createdAt)
             case "ReadyForReviewEvent": return make(.readyForReview, at: createdAt)
             case "ConvertToDraftEvent": return make(.convertToDraft, at: createdAt)
-            case "ReviewRequestedEvent": return make(.reviewRequested, at: createdAt, detail: requestedReviewer?.login ?? requestedReviewer?.name)
+            case "ReviewRequestedEvent": return make(.reviewRequested, at: createdAt, detail: requestedReviewer?.login ?? requestedReviewer?.name.map { "team:\($0)" })
             case "ReviewDismissedEvent": return make(.reviewDismissed, at: createdAt)
             case "LabeledEvent": return make(.labeled, at: createdAt, detail: label?.name, color: label?.color)
             case "UnlabeledEvent": return make(.unlabeled, at: createdAt, detail: label?.name, color: label?.color)

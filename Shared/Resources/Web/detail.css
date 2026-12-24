@@ -202,9 +202,10 @@ html[data-platform="phone"] .reactions > .icon-link::after { content: ""; positi
 .row > .text { overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; color: var(--secondary); }
 .row > .text a { color: var(--accent); }
 .row > .age { color: var(--tertiary); flex: none; }
-/* Several labels wrap, below the avatar rather than the symbol. */
-.row.labels { flex-wrap: wrap; row-gap: 3px; padding-left: 30px; }
-.row.labels > .sym { margin-left: -20px; }
+.row > .named { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+/* Several labels or people wrap, below the avatar rather than the symbol. */
+.row.wraps { flex-wrap: wrap; row-gap: 3px; padding-left: 30px; }
+.row.wraps > .sym { margin-left: -20px; }
 /* Runs of one-line events sit closer together than cards. */
 :is(.row, .commits) + :is(.row, .commits) { margin-top: -4px; }
 .new-bar::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent); }

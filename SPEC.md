@@ -714,7 +714,8 @@ the iPad to read rather than work out again (§9, Badges).
 - **Conversation**:
   - The timeline includes comments, reviews (with summaries and diff hunks of inline comments),
     pushes, labels and state changes. Labels one person added and removed in a row, each within an
-    hour of the last, are one line ("added a b and removed c")
+    hour of the last, are one line ("added a b and removed c"). Those asked for a review or assigned are shown as
+    the event's own author is (avatar, name, badges): four at most, or three and how many others
   - **Outline**: the conversation as a tree, as the file tree is to a diff. In the focus and in a
     pane 900 pt wide or more it is beside the page, put away by the bar's first button (remembered);
     in a narrower one that button has it in a popover. It is there however short the conversation:
