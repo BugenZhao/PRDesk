@@ -104,6 +104,8 @@ struct TimelineDocument {
                 blocks.append(builder.commits(entries, id: group.id, isNew: isNew))
             case let .reviewRequests(entries):
                 blocks.append(builder.reviewRequests(entries, id: group.id, isNew: isNew))
+            case let .labels(entries):
+                blocks.append(builder.labels(entries, isNew: isNew))
             case let .commands(entries):
                 blocks.append(builder.commands(entries, isNew: isNew))
             }
@@ -171,6 +173,8 @@ struct TimelineDocument {
         case event(TimelineEntry)
         case commits([TimelineEntry])
         case reviewRequests([TimelineEntry])
+        /// Labels added and removed in one go.
+        case labels([TimelineEntry])
         /// One command said again and again ("/ci retry" four times) is one line.
         case commands([TimelineEntry])
 
@@ -179,20 +183,23 @@ struct TimelineDocument {
             case let .card(entry), let .event(entry): entry.id
             case let .commits(entries): "commits-\(entries[0].id)"
             case let .reviewRequests(entries): "requests-\(entries[0].id)"
-            case let .commands(entries): entries[0].id
+            case let .labels(entries), let .commands(entries): entries[0].id
             }
         }
 
         var entries: [TimelineEntry] {
             switch self {
             case let .card(entry), let .event(entry): [entry]
-            case let .commits(entries), let .reviewRequests(entries), let .commands(entries): entries
+            case let .commits(entries), let .reviewRequests(entries), let .labels(entries), let .commands(entries): entries
             }
         }
     }
 
-    /// Groups consecutive commits, consecutive review requests, and consecutive alike commands, by
-    /// the same person.
+    /// Labels changed further apart than this are lines of their own, each with its time.
+    private static let labelsApart: TimeInterval = 60 * 60
+
+    /// Groups consecutive commits, consecutive review requests, consecutive changes of labels, and
+    /// consecutive alike commands, by the same person.
     private static func group(_ entries: [TimelineEntry]) -> [Group] {
         var groups: [Group] = []
         for entry in entries {
@@ -209,6 +216,15 @@ struct TimelineDocument {
                     groups[groups.count - 1] = .reviewRequests(group)
                 } else {
                     groups.append(.reviewRequests([entry]))
+                }
+            } else if entry.kind == .labeled || entry.kind == .unlabeled {
+                if case var .labels(group) = groups.last, sameLogin(group[0].actor, entry.actor),
+                   entry.at.timeIntervalSince(group[group.count - 1].at) < labelsApart
+                {
+                    group.append(entry)
+                    groups[groups.count - 1] = .labels(group)
+                } else {
+                    groups.append(.labels([entry]))
                 }
             } else if let command = entry.command {
                 if case var .commands(group) = groups.last, sameLogin(group[0].actor, entry.actor), group[0].command == command {
@@ -322,9 +338,6 @@ struct TimelineDocument {
         func event(_ entry: TimelineEntry, isNew: Bool) -> Block {
             var html = symbol(entry.symbol, cls: entry.verbClass) + avatar(entry.actor, small: true) + person(entry.actor)
             switch entry.kind {
-            case .labeled, .unlabeled:
-                html += #"<span class="text">\#(entry.kind == .labeled ? "added" : "removed")</span>"#
-                html += labelChip(name: entry.detail ?? "", hex: entry.color ?? "")
             case .crossReferenced:
                 let title = (entry.detail ?? "").htmlEscaped
                 let link = entry.url.map { #"<a href="\#($0.htmlEscaped)">\#(title)</a>"# } ?? title
@@ -337,6 +350,22 @@ struct TimelineDocument {
             }
             html += age(entry.at, cls: "age")
             return Block(id: entry.id, type: "row", cls: isNew ? "row new-bar" : "row", html: html)
+        }
+
+        /// "added a b and removed c", in the order it was done; on as many lines as it takes.
+        func labels(_ entries: [TimelineEntry], isNew: Bool) -> Block {
+            let first = entries[0]
+            var html = symbol(first.symbol, cls: first.verbClass) + avatar(first.actor, small: true) + person(first.actor)
+            var kind: TimelineEntry.Kind?
+            for entry in entries {
+                if entry.kind != kind {
+                    html += #"<span class="text">\#(kind == nil ? "" : "and ")\#(entry.kind == .labeled ? "added" : "removed")</span>"#
+                    kind = entry.kind
+                }
+                html += labelChip(name: entry.detail ?? "", hex: entry.color ?? "")
+            }
+            html += age(entries[entries.count - 1].at, cls: "age")
+            return Block(id: first.id, type: "row", cls: isNew ? "row labels new-bar" : "row labels", html: html)
         }
 
         /// "ran CI", "retried CI 4 times"; the commands as written on hover.
