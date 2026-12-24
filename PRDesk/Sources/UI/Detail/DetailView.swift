@@ -149,7 +149,7 @@ private struct DetailHeader: View {
                     labels
                 }
 
-                controls
+                fittingControls
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -232,7 +232,7 @@ private struct DetailHeader: View {
                     foldedLabels
                     Spacer(minLength: 0)
                 }
-                controls
+                fittingControls
             }
         }
         .lineLimit(1)
@@ -336,32 +336,60 @@ private struct DetailHeader: View {
         model.rename(edit.item, to: edit.text)
     }
 
-    private var controls: some View {
+    private var controls: some View { controls(isFolded: false) }
+
+    /// In a pane too narrow for the whole row, what is at its end is in a menu, and the priority is
+    /// its symbol: that fits the narrowest pane whatever is set.
+    private var fittingControls: some View {
+        ViewThatFits(in: .horizontal) {
+            controls(isFolded: false)
+            controls(isFolded: true)
+        }
+    }
+
+    private func controls(isFolded: Bool) -> some View {
         HStack(spacing: 8) {
             // Staging PRs and the viewer's own fork PRs aren't on the board (SPEC §3.2, §3.4).
-            if !item.isParityStaging, !item.isOnFork { boardControls }
+            if !item.isParityStaging, !item.isOnFork { boardControls(isFolded: isFolded) }
             parkButton
-            if !isCompact { Spacer() }
-            if model.detailState == .loading || isSettingDraft {
-                ProgressView().controlSize(.small)
-            }
-            SessionButton(item: item) { iconLabel("Agent Session", icon: .symbol("terminal")) }
-                .menuIndicator(.visible)
+            if !isCompact { Spacer(minLength: 0) }
+            if isFolded {
+                Menu {
+                    if model.canAddToDesk(item) {
+                        Button("Add to Desk", systemImage: "plus") { model.perform(.addToDesk, on: item.id) }
+                        Divider()
+                    }
+                    SessionButton(item: item) { Label("Open Agent Session", systemImage: "terminal") }
+                    Button("Refresh", systemImage: "arrow.clockwise") { model.loadDetail(force: true) }
+                        .disabled(isLoading)
+                    Button("Open on GitHub", systemImage: "arrow.up.right") { model.perform(.openInBrowser, on: item.id) }
+                } label: {
+                    iconLabel("More", icon: .symbol("ellipsis"), isBusy: isLoading)
+                }
+                .menuIndicator(.hidden)
                 .fixedSize()
-            iconButton("Refresh", symbol: "arrow.clockwise") { model.loadDetail(force: true) }
-                .disabled(model.detailState == .loading)
-            iconButton("Open", symbol: "arrow.up.right") { model.perform(.openInBrowser, on: item.id) }
-                .help("Open on GitHub (o)")
+                .help("More")
+            } else {
+                SessionButton(item: item) { iconLabel("Agent Session", icon: .symbol("terminal")) }
+                    .menuIndicator(.visible)
+                    .fixedSize()
+                iconButton("Refresh", icon: .symbol("arrow.clockwise"), isBusy: isLoading) { model.loadDetail(force: true) }
+                    .disabled(isLoading)
+                iconButton("Open", symbol: "arrow.up.right") { model.perform(.openInBrowser, on: item.id) }
+                    .help("Open on GitHub (o)")
+            }
         }
         .controlSize(.small)
     }
+
+    private var isLoading: Bool { model.detailState == .loading }
 
     /// Park / Resume on a staging PR, which the parity agent reads as "not now" (SPEC §3.2). Other
     /// PRs' Ready for Review and Convert to Draft are in the row's context menu.
     @ViewBuilder private var parkButton: some View {
         if item.isParityStaging, let toggle = item.draftToggle {
             // Icon only, like Pin; the tooltip names it.
-            iconButton(toggle.title, icon: toggle.icon) {
+            iconButton(toggle.title, icon: toggle.icon, isBusy: isSettingDraft) {
                 let item = item
                 isSettingDraft = true
                 Task {
@@ -374,7 +402,7 @@ private struct DetailHeader: View {
         }
     }
 
-    @ViewBuilder private var boardControls: some View {
+    @ViewBuilder private func boardControls(isFolded: Bool) -> some View {
         let board = model.board(for: item)
         let triage = model.triage(for: item)
         Group {
@@ -411,14 +439,19 @@ private struct DetailHeader: View {
                 .labelsHidden()
             } label: {
                 if let priority = board?.priorityValue {
-                    Label(priority.optionName, systemImage: priority.symbol)
+                    if isFolded {
+                        Image(systemName: priority.symbol)
+                    } else {
+                        Label(priority.optionName, systemImage: priority.symbol)
+                    }
                 } else {
-                    Text("No Priority")
+                    Text("Priority").foregroundStyle(.secondary)
                 }
             }
             .fixedSize()
             .accessibilityLabel("Priority")
-            .help("Priority on the board (1/2/3, 0 to clear)")
+            .accessibilityValue(board?.priorityValue?.optionName ?? "None")
+            .help("Priority on the board: \(board?.priorityValue?.optionName ?? "none") (1/2/3, 0 to clear)")
 
             Menu {
                 Picker("Area", selection: model.areaBinding(for: item)) {
@@ -429,16 +462,22 @@ private struct DetailHeader: View {
                 .pickerStyle(.inline)
                 .labelsHidden()
             } label: {
-                Text(board?.areaValue.map { $0.tag ?? $0.name } ?? "No Area")
+                if let area = board?.areaValue {
+                    Text(area.tag ?? area.name)
+                } else {
+                    Text("Area").foregroundStyle(.secondary)
+                }
             }
             .fixedSize()
             .accessibilityLabel("Area")
             .accessibilityValue(board?.areaValue?.name ?? "None")
             .help("Area on the board: \(board?.areaValue?.name ?? "none")")
 
-            if model.canAddToDesk(item) {
-                Button("Add to Desk", systemImage: "plus") { model.perform(.addToDesk, on: item.id) }
-                    .help("Keep this item on the desk, in Triage (a)")
+            if !isFolded, model.canAddToDesk(item) {
+                // Short, so that the row fits the pane at the width it comes at.
+                Button("Desk", systemImage: "plus") { model.perform(.addToDesk, on: item.id) }
+                    .accessibilityLabel("Add to Desk")
+                    .help("Add to Desk: keep this item on the desk, in Triage (a)")
             }
             let isPinned = board?.isPinned == true
             iconButton(isPinned ? "Unpin" : "Pin", symbol: isPinned ? "pin.slash" : "pin") {
@@ -454,13 +493,15 @@ private struct DetailHeader: View {
         iconButton(title, icon: .symbol(symbol), action: action)
     }
 
-    private func iconButton(_ title: String, icon: StateIcon, action: @escaping () -> Void) -> some View {
-        Button(action: action) { iconLabel(title, icon: icon) }
+    private func iconButton(_ title: String, icon: StateIcon, isBusy: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) { iconLabel(title, icon: icon, isBusy: isBusy) }
     }
 
-    private func iconLabel(_ title: String, icon: StateIcon) -> some View {
+    /// While busy, a spinner in the icon's place, so the row is as wide as before.
+    private func iconLabel(_ title: String, icon: StateIcon, isBusy: Bool = false) -> some View {
         Group {
             switch icon {
+            case _ where isBusy: ProgressView().controlSize(.small).scaleEffect(0.8).frame(width: 14, height: 14)
             // The PR glyphs are drawn on a 16 px grid; scaled down they match the symbols' weight.
             case .asset: icon.image.resizable().scaledToFit().frame(width: 13, height: 13).frame(width: 14, height: 14)
             case .symbol: icon.image.frame(width: 14, height: 14)

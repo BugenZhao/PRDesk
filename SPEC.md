@@ -707,9 +707,11 @@ the iPad to read rather than work out again (§9, Badges).
     diff
 - **Actions**: Status (Triage / Desk / Tray / Shelf / Attic), Priority (High / Medium / Low /
   none) and Area (by its short name) as menu buttons, each as wide as what is set (a pop-up is as
-  wide as its longest option, and the areas' full names took the row's room), Add to Desk on an item opened from a link, Pin (Ready for Review and
+  wide as its longest option, and the areas' full names took the row's room), or its own name in gray
+  with nothing set, Add to Desk (`+ Desk`) on an item opened from a link, Pin (Ready for Review and
   Convert to Draft are in the row's context menu). At the trailing end: the agent session where the board
-  has one (§3.3), Refresh, and Open ↗. Parity staging PRs get
+  has one (§3.3), Refresh (a spinner in its place while loading), and Open ↗; in a pane too narrow for
+  the row these three and Add to Desk are in a ⋯ menu, and a priority is its symbol. Parity staging PRs get
   only Park / Resume, the same switch under the agent's names (§3.2), and none of the board's controls
 - **Conversation**:
   - The timeline includes comments, reviews (with summaries and diff hunks of inline comments),
