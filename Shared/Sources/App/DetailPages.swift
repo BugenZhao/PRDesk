@@ -197,6 +197,6 @@ final class CommitsState {
     /// before it.
     func stepFile(_ offset: Int) { page.run("PRDesk.stepFile(\(offset))") }
 
-    /// Marks the file being read viewed, which folds it, and goes to the next.
+    /// Marks the current file viewed, which folds it, and goes to the next that isn't.
     func viewFileAndStep() { page.run("PRDesk.viewFileAndStep()") }
 }

@@ -1183,7 +1183,7 @@ const PRDesk = (() => {
     const file = goneTo();
     const isAtLine = gotoLine;
     change();
-    if (file && !(isAtLine && goToLine(file))) goToFile(file);
+    if (file && !(isAtLine && goToLine(file))) goToFile(file, gotoGap);
   }
 
   /**
@@ -1205,6 +1205,8 @@ const PRDesk = (() => {
     const top = reading?.getBoundingClientRect().top;
     if (reading && isFileExpanded(reading) && top < topInset) files.expanded.set(reading.dataset.path, true);
     files.startFolded = folded;
+    // In the focus the keys are for the diff: the file they are for is marked.
+    document.documentElement.classList.toggle("focused", !folded);
     holdingPlace(() => {
       for (const element of files.elements.values()) applyFileExpansion(element);
       if (reading) scrollBy(0, reading.getBoundingClientRect().top - top);
@@ -1304,6 +1306,7 @@ const PRDesk = (() => {
     arrange(root, elements);
     if (reset) {
       gotoFile = null;
+      cursor = null;
       reportedFile = null;
       scrollTo(0, prior ? prior.scroll : 0);
       // Other files are open than were then: the place is only told by the file.
@@ -1344,6 +1347,7 @@ const PRDesk = (() => {
         applyFileExpansion(element);
       }
     });
+    reportCurrentFile();
   }
 
   /** Ticking "Viewed" folds the file, as on GitHub; clearing it unfolds it. */
@@ -1376,16 +1380,21 @@ const PRDesk = (() => {
     files.expanded.clear();
     files.all = open;
     for (const element of files.elements.values()) applyFileExpansion(element);
+    reportCurrentFile();
   }
 
   // MARK: Going from file to file
 
-  /**
-   * The file being read: the one at the page's top, below what lies over it; or the one gone to,
-   * until the viewer scrolls (the last files of a diff can't come up to the top).
-   */
+  /** The file gone to, until the viewer scrolls, and how far below the top it was put. */
   let gotoFile = null;
   let gotoY = 0;
+  let gotoGap = 10;
+  /**
+   * The file picked by a key or a click where the scroll alone would say another: a folded one
+   * further down, or one of the last. It is the current one until it is out of sight, or until
+   * what is read comes to it and the scroll says it again.
+   */
+  let cursor = null;
   /** It was gone to for the lines a link names in it. */
   let gotoLine = false;
   let reportedFile = null;
@@ -1395,20 +1404,53 @@ const PRDesk = (() => {
     return gotoFile;
   }
 
-  function currentFile() {
-    if (goneTo()) return gotoFile;
+  /** Whether a file's header is on the screen, in its own place (not held at the top). */
+  function isHeadInSight(element) {
+    const top = element.getBoundingClientRect().top;
+    const height = element.children[0].getBoundingClientRect().height;
+    return top >= topInset - 1 && top + height <= innerHeight - (insets?.bottom ?? 0);
+  }
+
+  /**
+   * The file being read, by the scroll: the last whose top is at the page's top or above it. Over
+   * the last screenful the line goes from the top down to the foot, as the files there can't come
+   * up to the top.
+   */
+  function fileAtTop() {
     const all = root.children;
-    // The files are in order down the page: the last whose top is at the top or above it.
+    const end = document.documentElement.scrollHeight - innerHeight;
+    const stretch = Math.min(innerHeight, end);
+    const share = stretch > 0 ? Math.min(1, Math.max(0, 1 - (end - scrollY) / stretch)) : 0;
+    const line = topInset + 12 + share * (innerHeight - topInset - 12);
     let low = 0, high = all.length - 1;
     while (low < high) {
       const middle = (low + high + 1) >> 1;
-      if (all[middle].getBoundingClientRect().top <= topInset + 12) low = middle; else high = middle - 1;
+      if (all[middle].getBoundingClientRect().top <= line) low = middle; else high = middle - 1;
     }
-    return all[low] || null;
+    const file = all[low] || null, next = file?.nextElementSibling;
+    // One marked viewed, left in sight over the next (`viewFileAndStep`), is done with.
+    const isDone = next && file.classList.contains("collapsed") && viewedState(file) === "VIEWED";
+    return isDone && next.getBoundingClientRect().top <= line + 48 ? next : file;
   }
 
+  /** The file the keys are for, and the tree has selected: the one gone to or picked, else the one read. */
+  function currentFile() {
+    if (goneTo()) return gotoFile;
+    const read = fileAtTop();
+    if (cursor === read || !cursor?.isConnected || !isHeadInSight(cursor)) cursor = null;
+    return cursor ?? read;
+  }
+
+  let markedFile = null;
+
   function reportCurrentFile() {
-    const path = currentFile()?.dataset.path ?? null;
+    const file = currentFile();
+    if (file !== markedFile) {
+      markedFile?.classList.remove("current");
+      file?.classList.add("current");
+      markedFile = file;
+    }
+    const path = file?.dataset.path ?? null;
     if (path === reportedFile) return;
     reportedFile = path;
     post({ type: "currentFile", key: files.key, path });
@@ -1424,13 +1466,28 @@ const PRDesk = (() => {
     }, { passive: true });
   }
 
-  function goToFile(element) {
+  function goToFile(element, gap = 10) {
     if (!element) return;
-    scrollToElement(element);
-    gotoFile = element;
+    scrollToElement(element, gap);
+    gotoFile = cursor = element;
     gotoLine = false;
     gotoY = scrollY;
+    gotoGap = gap;
     reportCurrentFile();
+  }
+
+  /** Makes a file the current one where it is. */
+  function pickFile(element) {
+    gotoFile = null;
+    cursor = element;
+    reportCurrentFile();
+  }
+
+  /** On to a file by a key: a folded one in sight is picked where it is, as in a list. */
+  function moveToFile(element, gap) {
+    if (!element) return;
+    if (element.classList.contains("collapsed") && isHeadInSight(element)) pickFile(element);
+    else goToFile(element, gap);
   }
 
   // MARK: Lines a link names
@@ -1481,7 +1538,7 @@ const PRDesk = (() => {
     const scroll = () => {
       const above = topInset + element.children[0].getBoundingClientRect().height + 4 * lineHeight;
       scrollTo(0, Math.max(0, row.getBoundingClientRect().top + scrollY - above));
-      gotoFile = element;
+      gotoFile = cursor = element;
       gotoLine = true;
       gotoY = scrollY;
     };
@@ -1540,7 +1597,7 @@ const PRDesk = (() => {
     const current = currentFile();
     if (!current) return;
     const isAtStart = current === gotoFile || current.getBoundingClientRect().top >= topInset - 1;
-    goToFile(offset < 0 ? (isAtStart ? current.previousElementSibling || current : current) : current.nextElementSibling);
+    moveToFile(offset < 0 ? (isAtStart ? current.previousElementSibling || current : current) : current.nextElementSibling);
   }
 
   /** A file asked for by name: gone to, and open. */
@@ -1550,12 +1607,20 @@ const PRDesk = (() => {
     goToFile(element);
   }
 
-  /** Marks the file being read viewed, which folds it, and goes to the next. */
+  /**
+   * Marks the current file viewed, which folds it, and goes to the next that isn't; the folded one
+   * before that stays in sight, so the mark is seen to land.
+   */
   function viewFileAndStep() {
     const current = currentFile();
     if (!current || !viewedState(current)) return;
     if (viewedState(current) !== "VIEWED") toggleViewed(current);
-    goToFile(current.nextElementSibling || current);
+    let next = current.nextElementSibling;
+    while (next && [null, "VIEWED"].includes(viewedState(next))) next = next.nextElementSibling;
+    if (!next) return pickFile(current);
+    const before = next.previousElementSibling;
+    const isBeforeFolded = before.classList.contains("collapsed");
+    moveToFile(next, isBeforeFolded ? next.getBoundingClientRect().top - before.getBoundingClientRect().top + 6 : 10);
   }
 
   // MARK: Clicks
@@ -1681,7 +1746,9 @@ const PRDesk = (() => {
     }
     const viewedBox = event.target.closest(".vbox");
     if (viewedBox) {
-      toggleViewed(viewedBox.closest(".file"));
+      const file = viewedBox.closest(".file");
+      toggleViewed(file);
+      pickFile(file);
       return;
     }
     if (event.target.closest(".whole-act")) {
@@ -1694,7 +1761,10 @@ const PRDesk = (() => {
       return;
     }
     const fileHead = event.target.closest(".fhead");
-    if (fileHead && !isSelectingIn(fileHead)) toggleFile(fileHead.parentElement);
+    if (fileHead && !isSelectingIn(fileHead)) {
+      toggleFile(fileHead.parentElement);
+      pickFile(fileHead.parentElement);
+    }
   });
 
   post({ type: "ready" });
