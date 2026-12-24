@@ -75,12 +75,8 @@ private struct AppCommands: Commands {
     var body: some Commands {
         CommandGroup(after: .toolbar) {
             let isFocused = DetailFocus.shared.isOn
-            // Hidden from the focus, the detail gives the window back to the list.
-            Button(showsDetail || isFocused ? "Hide Detail" : "Show Detail") {
-                showsDetail = !(showsDetail || isFocused)
-                DetailFocus.shared.leave()
-            }
-            .keyboardShortcut("b")
+            Button(showsDetail || isFocused ? "Hide Detail" : "Show Detail") { DetailFocus.shared.togglePane() }
+                .keyboardShortcut("i")
             Button(isFocused ? "Back to List" : "Focus on Detail") { DetailFocus.shared.toggle() }
                 .keyboardShortcut("d")
                 .disabled(!isFocused && !model.hasSelection)

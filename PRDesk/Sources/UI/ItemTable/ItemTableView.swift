@@ -23,6 +23,7 @@ struct ItemTableView: NSViewRepresentable {
     var onFocusFilter: () -> Void
     var onFocusComposer: () -> Void
     var onToggleFocus: () -> Void
+    var onToggleDetail: () -> Void
     var onSwitchDetailTab: () -> Void
     /// Clears the list filter; false if there was none.
     var onClearFilter: () -> Bool
@@ -353,6 +354,7 @@ struct ItemTableView: NSViewRepresentable {
             case "c": parent.onFocusComposer()
             // Held down, these would go back and forth.
             case "d": if !event.isARepeat { parent.onToggleFocus() }
+            case "i": if !event.isARepeat { parent.onToggleDetail() }
             case "f": if !event.isARepeat { parent.onSwitchDetailTab() }
             default:
                 let action: ItemAction? = switch key {

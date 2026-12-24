@@ -81,6 +81,7 @@ struct MainView: View {
                 onFocusFilter: { model.requestFilterFocus() },
                 onFocusComposer: { model.requestComposerFocus() },
                 onToggleFocus: { if DetailFocus.shared.isOn || model.hasSelection { DetailFocus.shared.toggle() } },
+                onToggleDetail: { DetailFocus.shared.togglePane() },
                 onSwitchDetailTab: {
                     if model.selectionIsPullRequest { model.detailTab = model.detailTab == .commits ? .conversation : .commits }
                 },
@@ -127,6 +128,12 @@ struct MainView: View {
         // Nothing left to focus on.
         .onChange(of: model.hasSelection) { if !model.hasSelection { DetailFocus.shared.leave() } }
         .onChange(of: isFocused) { if !isFocused { model.requestTableFocus() } }
+        // The keyboard may have been in what went with the pane, a page or the composer: the next key
+        // is the list's. Not while the filter is typed.
+        .onChange(of: showsDetail) {
+            let editor = NSApp.keyWindow?.firstResponder as? NSText
+            if !showsDetail, editor?.isFieldEditor != true { model.requestTableFocus() }
+        }
         .toolbar {
             if DetailFocus.shared.hasWindow {
                 // Where the list's own controls were; the tabs in the window's middle.
@@ -238,13 +245,13 @@ private final class Unobserved<Value> {
     init(_ value: Value) { self.value = value }
 }
 
-/// Shows or hides the detail pane (⌘B).
+/// Shows or hides the detail pane (`i`, ⌘I).
 struct DetailToggle: View {
     @AppStorage("showsDetail") private var showsDetail = true
 
     var body: some View {
         Button("Detail", systemImage: "sidebar.right") { showsDetail.toggle() }
-            .help("Show or hide the detail pane (⌘B)")
+            .help("Show or hide the detail pane (I or ⌘I)")
     }
 }
 
@@ -255,7 +262,7 @@ private struct StatusBar: View {
 
     static let height: CGFloat = 22
 
-    private static let shortcuts = "j/k move · w/b/s/m desk/tray/shelf/attic · 1/2/3 priority · p pin · n read/unread · a add · d focus on detail · f conversation/commits · c comment · o open · u author profile · t open session"
+    private static let shortcuts = "j/k move · w/b/s/m desk/tray/shelf/attic · 1/2/3 priority · p pin · n read/unread · a add · d focus on detail · i show/hide detail · f conversation/commits · c comment · o open · u author profile · t open session"
     /// With the focus on, the keys that are its own.
     private static let focusShortcuts = "d or esc back to the list · f conversation/commits · ⇧J/⇧K next/previous item · ⌥↑/⌥↓ along the stack · j/k next/previous comment or file · v file viewed, and on to the next"
     private static let filterHelp = "Filter with text, or tokens like status:triage is:pr turn:me author:x label:x ci:fail p:h org:redhat merged:>=10 is:first"

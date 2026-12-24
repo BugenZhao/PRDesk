@@ -38,6 +38,14 @@ final class DetailFocus {
         if isOn, !isLeaving { leave() } else { enter() }
     }
 
+    /// Shows or hides the pane beside the list (`i`, ⌘I). From the focus it is hidden: the detail
+    /// gives the whole window back to the list.
+    func togglePane() {
+        let isShown = isOn || UserDefaults.standard.object(forKey: "showsDetail") as? Bool ?? true
+        UserDefaults.standard.set(!isShown, forKey: "showsDetail")
+        leave()
+    }
+
     func enter() {
         guard !isOn else {
             // Pressed again while it slid back: it turns round where it is.

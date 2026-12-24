@@ -533,7 +533,7 @@ well
 | `⌘R` | Sync now |
 | `⌘1` / `⌘2` / `⌘3` | Switch to Dashboard / Parity / Inbox |
 | `f`, `⌥⌘1` / `⌥⌘2` | Switch a PR's detail between Conversation and Commits / to either, while typing too |
-| `⌘B` | Show / hide the detail pane (kept across relaunches) |
+| `i`, `⌘I` | Show / hide the detail pane (kept across relaunches); in the focus, back to the list with the pane hidden. `⌘I` works while typing too |
 | `d`, `⌘D` | Focus on Detail: the detail has the whole window, for reviewing; again, Back to List (§6, Focus); `⌘D` works while typing too. Also the button at the pane's top left. A double-click on the pane's divider widens it to what the list leaves it, and back |
 | In the focus | `d` or `esc` back to the list; `⇧J` / `⇧K` the list's next / previous item; `j` / `k` the next / previous comment or thread in Conversation, file in Commits, where `v` marks the file viewed and goes to the next. The rest are as in the list |
 | `⌃⌥⌘D` | Global: open the issue / PR of Yab's current tab in the desk (§6, back to the desk from the browser) |
@@ -1218,8 +1218,8 @@ GitHub.
 
 **Keys.** With a keyboard attached the Mac's keys work (§4.5), and the iPad's menu bar lists them:
 `j` / `k` and `esc`, `w` / `b` / `s` / `m`, `1` / `2` / `3` / `0`, `p`, `n`, `o`, `u`, `c`, `l`,
-`t`, `r` (🚀, asking first, with room for a note; 👀 / 🔥 / 🫴 are in the menu without a key), `/`, ⌘B, ⌘R, ⌘1–3, ⌥⌘1–3,
-⌘[ / ⌘], ⇧⌘C. They act on the selected item and give way to typing in a text field.
+`t`, `r` (🚀, asking first, with room for a note; 👀 / 🔥 / 🫴 are in the menu without a key), `/`, ⌘R, ⌘1–3, ⌥⌘1–3,
+⌘[ / ⌘], ⇧⌘C; and ⌘B, the iPad's own, for the list. They act on the selected item and give way to typing in a text field.
 
 **Badges.** The iPad doesn't work out affiliations (§5) or merged counts itself: that takes many
 requests a day, which are the Mac's to spend, and two devices with entries set by hand on each
