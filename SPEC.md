@@ -828,8 +828,8 @@ the iPad to read rather than work out again (§9, Badges).
     header picks that file, and one picked stays current until it is out of sight or what is read
     comes to it. `v` skips files already viewed, and leaves the folded file before the next in sight
     over it, so the check is seen to land; after the last it stays. Files stand 16 pt apart, folded
-    ones close together as a list; an open file's header is darker than the code and the ground
-    around it, and names are semibold
+    ones close together as a list, each in a clear edge with a line under its header (no gray one:
+    the user disliked it), and names are semibold
   - **Around the changes**: what is left out between the hunks is a row saying how many lines and
     the function they are in (the code darker than the count), which brings out 20 from either end or all of them; a button in the
     file's header (also in its menu) shows the whole file, and the changes alone again. The file's

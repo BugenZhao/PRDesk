@@ -16,14 +16,12 @@
   --diff-added: rgb(26, 128, 56);
   --diff-removed: rgb(207, 33, 46);
   --diff-gray: rgb(128, 128, 128);
-  /* An open file's header, laid over the opaque ground (the label color lets through what is under
-     it), and the edge of a file: in light, dark enough to part from the gray ground of the focus. */
-  --head-tint: color-mix(in srgb, var(--label) 18%, transparent);
-  --file-edge: color-mix(in srgb, var(--label) 22%, transparent);
+  /* The edge of a file and the line under its header, which tell files apart: the header is the
+     code's own white, as a gray one (tried) looked out of place and ran into the ground. */
+  --file-edge: color-mix(in srgb, var(--label) 26%, transparent);
 }
 @media (prefers-color-scheme: dark) {
-  :root { --diff-added: rgb(46, 161, 66); --diff-removed: rgb(217, 54, 51); --diff-gray: rgb(153, 153, 153);
-    --head-tint: color-mix(in srgb, var(--label) 11%, transparent); --file-edge: var(--separator); }
+  :root { --diff-added: rgb(46, 161, 66); --diff-removed: rgb(217, 54, 51); --diff-gray: rgb(153, 153, 153); }
 }
 html { overflow-anchor: auto; }
 html, body { margin: 0; padding: 0; background: transparent; }
@@ -243,7 +241,7 @@ html[data-platform="phone"] .reactions > .icon-link::after { content: ""; positi
 html[data-page="files"] #root { gap: 16px; }
 .file.collapsed + .file { margin-top: -11px; }
 .file {
-  border: 0.5px solid var(--file-edge); border-radius: 6px; background: var(--text-bg);
+  border: 1px solid var(--file-edge); border-radius: 6px; background: var(--text-bg);
   overflow: clip; overflow-clip-margin: 0;
 }
 .fhead {
@@ -253,10 +251,7 @@ html[data-page="files"] #root { gap: 16px; }
   padding: 5px 8px; font-size: 11px; background: var(--text-bg); white-space: nowrap;
   -webkit-user-select: none; user-select: none; cursor: default;
 }
-.file:not(.collapsed) > .fhead {
-  border-bottom: 0.5px solid var(--file-edge);
-  background: linear-gradient(var(--head-tint), var(--head-tint)), var(--text-bg);
-}
+.file:not(.collapsed) > .fhead { border-bottom: 1px solid var(--file-edge); }
 /* The file the focus's keys are for (`currentFile`), `v` above all. */
 html.focused .file.current > .fhead::after {
   content: ""; position: absolute; inset: 0; pointer-events: none;
@@ -320,7 +315,6 @@ html[data-platform="phone"] .fhead > :is(.vbox, .file-more)::after { content: ""
 /* Tests (`TestCode`). A test file is gray in its header; in another file, its test lines are
    marked at the edge of their numbers, which stay put when unwrapped lines scroll. */
 .file.test .fname, .file.test .fname > .dir { color: var(--tertiary); }
-.file.test:not(.collapsed) .fname, .file.test:not(.collapsed) .fname > .dir { color: var(--secondary); }
 .l.t > .n:nth-child(2) { box-shadow: inset -2px 0 var(--tertiary); }
 /* The lines a link named, over an addition's or a deletion's own color. */
 .l.on { background-image: linear-gradient(rgba(255, 196, 0, .24), rgba(255, 196, 0, .24)); }
