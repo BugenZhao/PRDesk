@@ -1720,7 +1720,13 @@ const PRDesk = (() => {
     toggleViewed(path) { toggleViewed(files.elements.get(path)); },
     setWrap(wrap) { document.documentElement.classList.toggle("nowrap", !wrap); },
     // How wide the page's content is at the most, in the middle of a wider window; null for all of it.
-    setReadingWidth(width) { root.style.maxWidth = width ? `${width}px` : ""; root.style.marginInline = width ? "auto" : ""; },
+    // In the middle of the page and the column of `trailing` px after it, but always 26 px from that
+    // column (the root's own padding of 10 px is around its width).
+    setReadingWidth(width, trailing = 0) {
+      root.style.maxWidth = width ? `${width}px` : "";
+      root.style.marginInline = width ? "auto" : "";
+      document.body.style.paddingLeft = width && trailing ? `max(0px, min(${trailing}px, 100% - ${width + 52}px))` : "";
+    },
     // `bars`: what stays over the page's top; `total`: with what scrolls away with the page,
     // which the page leaves room for at its top; `bottom`: the room to leave under its end, for
     // what lies over the window's foot (in points; the page may be zoomed).

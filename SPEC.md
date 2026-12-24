@@ -705,8 +705,9 @@ the iPad to read rather than work out again (§9, Badges).
   - The header is two lines: the title, then the people, state and CI with the stack (`2 / 3`) and
     the labels folded into popovers where they don't fit, and the actions at the end. (Beside the
     list it is whole: that is where triage is done, which reads it)
-  - A conversation is 820 pt wide, in the middle, the outline in the margin before it (only in a
-    window with less margin than it takes does it move aside). The composer is a column of 300 pt
+  - A conversation is 820 pt wide, in the middle of the window, under the tabs, whatever is beside
+    it (nearer the start only where it would come to the composer), the outline in the margin before
+    it (only in a window with less margin than it takes does it move aside). The composer is a column of 300 pt
     at the trailing edge, from the top, growing with the text: what is read stays in sight while
     writing. Its buttons are the preview (an eye) and Comment, whose menu has Approve, Request
     changes and Close; with nothing written yet all of the button is that menu. In a window too

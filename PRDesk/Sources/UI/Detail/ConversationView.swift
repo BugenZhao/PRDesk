@@ -68,14 +68,23 @@ private struct ConversationLayout: View {
         guard let readingWidth else { return false }
         return width - Self.composerWidth - (showsOutline ? CommitsState.treeWidth : 0) >= readingWidth + 2 * Self.margin
     }
-    /// What the composer leaves the page, the outline and their bar.
-    private var pageWidth: CGFloat { isComposerBeside ? width - Self.composerWidth - 1 : width }
+    /// The composer's column, with its divider.
+    private var composerInset: CGFloat { isComposerBeside ? Self.composerWidth + 1 : 0 }
+
+    /// What is left empty before the page's middle, so that what is read is in the window's, under the
+    /// tabs, and not in that of what the composer leaves; less where it would come to the composer.
+    /// The page does the same by its own width (`setReadingWidth`), which it has at every step.
+    private var readingOffset: CGFloat {
+        guard let readingWidth, isComposerBeside else { return 0 }
+        return max(0, min(composerInset, width - composerInset - readingWidth - 2 * Self.margin))
+    }
 
     /// What the outline takes of the page's width: nothing where the margin beside what is read is
-    /// as wide, and the page then stays where it is with the outline or without.
+    /// as wide, and the page then stays where it is with the outline or without. Beside the composer
+    /// it always is (`isComposerBeside`).
     private var outlineInset: CGFloat {
-        let margin = readingWidth.map { (pageWidth - $0) / 2 } ?? 0
-        return isOutlineBeside && margin < CommitsState.treeWidth ? CommitsState.treeWidth : 0
+        let margin = readingWidth.map { (width - $0) / 2 } ?? 0
+        return isOutlineBeside && !isComposerBeside && margin < CommitsState.treeWidth ? CommitsState.treeWidth : 0
     }
 
     var body: some View {
@@ -85,15 +94,15 @@ private struct ConversationLayout: View {
                     .padding(.horizontal, 10)
                     .frame(maxWidth: readingWidth ?? .infinity)
                     .frame(maxWidth: .infinity)
-                    .padding(.leading, max(outlineInset, 26))
-                    .padding(.trailing, readingWidth == nil ? 0 : 26)
+                    .padding(.leading, max(outlineInset, Self.margin + readingOffset))
+                    .padding(.trailing, readingWidth == nil ? 0 : Self.margin)
                     .overlay(alignment: .leading) { outlineButton.padding(.leading, 10) }
                     .padding(.vertical, 5)
                 Divider()
                 VStack(spacing: 0) {
                     // In the page rather than around it: it scrolls from the margins too, and its scroll
                     // bar is at the pane's edge.
-                    WebDocumentView(document: page, key: item.id, payload: document.payload, readingWidth: readingWidth)
+                    WebDocumentView(document: page, key: item.id, payload: document.payload, readingWidth: readingWidth, trailingColumn: composerInset)
                     if !isComposerBeside, !isUnderFocus {
                         Divider().padding(.leading, isOutlineBeside ? CommitsState.treeWidth - outlineInset : 0)
                         ComposerView(item: item, detail: detail)
