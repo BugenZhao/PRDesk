@@ -1115,8 +1115,9 @@ const PRDesk = (() => {
   }
 
   /**
-   * A wrapped line continues at its own indentation: the leading spaces become non-breaking (so
-   * the line can't break right after them) and the indentation turns into a hanging indent.
+   * A wrapped line continues a level deeper than its own indentation (`--hang` in `detail.css`):
+   * the leading spaces become non-breaking (so the line can't break right after them), and the
+   * indentation's width goes to the hanging indent.
    */
   function hangingIndent(html, text) {
     const leading = /^[ \t]*/.exec(text)[0];
@@ -1241,7 +1242,7 @@ const PRDesk = (() => {
     const number = (n, side = "") => `<span class="n${side}" data-n="${n ?? ""}"></span>`;
     const content = (i, side = "") => {
       const { html, indent } = lineHTML(lines[i], code[i], quiet.has(i));
-      return `<span class="c${side}"${indent ? ` style="--i: ${indent}ch"` : ""}>${html}</span>`;
+      return `<span class="c${side}${lines[i].text.startsWith("\t") ? " tabs" : ""}"${indent ? ` style="--i: ${indent}ch"` : ""}>${html}</span>`;
     };
     /** A line's classes: one whose whitespace alone changed is faint (`dim`), or as if unchanged (`quiet`). */
     const kindOf = (i) => (quiet.has(i) ? "x quiet" : lines[i].twin ? `${lines[i].kind} dim` : lines[i].kind) + (lines[i].test ? " t" : "");
@@ -1537,8 +1538,24 @@ const PRDesk = (() => {
     onScreen.forEach(buildDiff);
   }
 
+  /**
+   * How deep a wrapped line's further parts may begin: about 3/5 of the code's width, unified and
+   * side by side. In steps of 8 columns, as each change styles every line anew; so does any new
+   * width with container units or queries in the stylesheet (45 to 110 ms for 7,000 lines, not 4).
+   */
+  function limitHang() {
+    const zoom = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+    // The page's width in columns of 11 px type; the numbers and the padding take 14 of them, or 9 of each half.
+    const columns = root.getBoundingClientRect().width / zoom / 6.8;
+    const most = (code) => `${Math.max(1, Math.round((code * 0.6 - 2) / 8)) * 8}ch`;
+    for (const [name, value] of [["--most", most(columns - 14)], ["--most-split", most(columns / 2 - 9)]]) {
+      if (root.style.getPropertyValue(name) !== value) root.style.setProperty(name, value);
+    }
+  }
+
   if (document.documentElement.dataset.page === "files") {
     addEventListener("resize", applyDiffMode);
+    new ResizeObserver(limitHang).observe(root);
     // A selection made in one column stays in it, as does what is copied.
     addEventListener("pointerdown", (event) => {
       const diff = event.target.closest?.(".diff.split");

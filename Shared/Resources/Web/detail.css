@@ -328,9 +328,14 @@ html[data-platform="phone"] .fhead > :is(.vbox, .file-more)::after { content: ""
 .l > .n::before { content: attr(data-n); }
 .l > .c {
   white-space: pre-wrap; overflow-wrap: anywhere; position: relative; min-height: 16px;
-  /* A hanging indent of the line's own indentation (--i), so wrapped parts line up under it. */
-  padding: 0 8px 0 calc(14px + var(--i, 0ch)); text-indent: calc(-1 * var(--i, 0ch));
+  /* Wrapped parts hang a level deeper than the line's own indentation (--i): in line with it they
+     read as lines of their own. But no deeper than --most (`limitHang`), to leave them room, and 2
+     columns more, not to be in line with a line that deep; but for tabs, whose stops are counted
+     from where the wrapped parts begin. */
+  --hang: min(var(--i, 0ch) + 4ch, var(--most) + 2ch);
+  padding: 0 8px 0 calc(14px + var(--hang)); text-indent: calc(-1 * var(--hang));
 }
+.l > .c.tabs { --hang: min(var(--i) + 4ch, var(--most)); }
 .l > .c::before { position: absolute; left: 3px; text-indent: 0; color: var(--secondary); }
 .l.a > .c::before { content: "+"; }
 .l.d > .c::before { content: "-"; }
@@ -381,6 +386,7 @@ html[data-platform="phone"] .l.g button { padding: 8px 10px; cursor: pointer; }
 html[data-platform="phone"] .gap-steps { width: auto; }
 
 /* Side by side: the old file's columns (`o`) and the new one's (`w`), always wrapped. */
+.split { --most: var(--most-split); }
 /* Half the row each, whatever is in them: sharing what is left (`flex: 1`) leaves out the padding,
    which has the line's indentation, so the middle moved with it. */
 .split .l:not(.g) > .c { flex: none; box-sizing: border-box; width: calc(50% - var(--nw) - 10px); }

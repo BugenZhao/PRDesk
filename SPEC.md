@@ -859,7 +859,9 @@ the iPad to read rather than work out again (§9, Badges).
     what of it is shown first (`owner/repo#1 @ 0123abc`, all of it as of that commit; `owner/repo#1 commit
     0123abc`, that commit alone; `@ base...head`, several), where a patch may have any text and GitHub
     makes no link or mention of it; soft wrap can be
-    toggled, and all files expanded or collapsed; an expanded file's diff is generated only when
+    toggled (what is wrapped continues 4 columns deeper than its line begins, so it doesn't read as
+    a line of its own, but starts no further in than about 3/5 of the width), and all files expanded
+    or collapsed; an expanded file's diff is generated only when
     it nears the screen, and filled in before ⌘F finds
   - **A file's path**, in its header, is shortened by two rules, the same for a file in every PR.
     `rust/src/`, where all of vllm's crates are, is left out, and `›` is between a part of a crate and
