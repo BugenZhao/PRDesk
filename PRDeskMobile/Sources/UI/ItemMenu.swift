@@ -33,7 +33,7 @@ struct ItemMenu: View {
 
         ControlGroup {
             Button("GitHub", systemImage: "arrow.up.right") { model.perform(.openInBrowser, on: item.id) }
-            if board?.sessionLinks.isEmpty == false {
+            if !model.sessionLinks(for: item).isEmpty {
                 Button("Session", systemImage: "terminal") { model.perform(.openSession, on: item.id) }
             }
             Button("Copy Link", systemImage: "link") { model.perform(.copyLink, on: item.id) }

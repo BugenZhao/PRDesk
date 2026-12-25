@@ -35,6 +35,11 @@ enum AgentSession {
         Agent(name: "T3 Code", scheme: "t3code", host: "threads"),
     ]
 
+    /// The links in a Session field, oldest first: separated by spaces.
+    static func links(in field: String) -> [URL] {
+        field.split(whereSeparator: \.isWhitespace).compactMap { URL(string: String($0)) }.filter { $0.scheme != nil }
+    }
+
     /// The agent's name; for agents not listed, the link's host, or its scheme for an app's link.
     static func agentName(for url: URL) -> String {
         if let agent = known.first(where: { $0.matches(url) }) { return agent.name }

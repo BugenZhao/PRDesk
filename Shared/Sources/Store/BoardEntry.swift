@@ -144,8 +144,7 @@ struct BoardEntry: Codable, Hashable, Sendable {
 
     /// The Session field's links, oldest first.
     var sessionLinks: [URL] {
-        guard !isArchived, let session else { return [] }
-        return session.split(whereSeparator: \.isWhitespace).compactMap { URL(string: String($0)) }.filter { $0.scheme != nil }
+        isArchived ? [] : session.map(AgentSession.links(in:)) ?? []
     }
 
     var isPinned: Bool { !isArchived && pinned }
@@ -163,6 +162,20 @@ struct BoardEntry: Codable, Hashable, Sendable {
 
 extension BoardEntry: FetchableRecord, PersistableRecord {
     static let databaseTableName = "boardItem"
+}
+
+/// The Session field of a PR on the parity fork, which is on the board for that alone: its thread's
+/// link (SPEC §3.2). Its Status and the rest mean nothing there (the board's workflows set them),
+/// so they aren't kept, and it is no `BoardEntry`, whose numbers are upstream's.
+struct ForkSession: Codable, Hashable, Sendable {
+    /// Node id of the PR.
+    var itemID: Item.ID
+    /// As `BoardEntry.session`.
+    var session: String
+}
+
+extension ForkSession: FetchableRecord, PersistableRecord {
+    static let databaseTableName = "forkSession"
 }
 
 extension TriageStatus {

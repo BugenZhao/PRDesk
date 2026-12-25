@@ -369,8 +369,8 @@ final class AppModel {
         note.isUpstream && board[note.number]?.triage == .muted
     }
 
-    /// What waits on the viewer in the Parity tab, for the tab's count: staging PRs to review, and
-    /// upstream PRs (the viewer's own or adopted) whose Turn is the viewer's.
+    /// What waits on the viewer in the Parity tab, for the tab's count: staging PRs to review,
+    /// approved ones the agent stopped on with a question, and upstream PRs (the viewer's own or adopted) whose Turn is the viewer's.
     private(set) var parityWaitingCount = 0
     /// Where each item of the Parity tab is listed, as of the last rebuild.
     @ObservationIgnored private var paritySections: [Item.ID: ListSection] = [:]
@@ -655,6 +655,19 @@ final class AppModel {
         item.isUpstream ? board[item.number] : nil
     }
 
+    /// The Session fields of the parity fork's PRs, by item id.
+    private(set) var forkSessions: [Item.ID: String] = [:]
+
+    /// An item's agent sessions, from the board's Session field, oldest first. A PR on the fork has
+    /// them apart (`ForkSession`); an upstream PR promoted from a staging PR, or adopted through one,
+    /// that has none of its own has the staging PR's, whose thread goes on with it (SPEC §3.2).
+    func sessionLinks(for item: Item) -> [URL] {
+        let inFork = { (id: Item.ID) in self.forkSessions[id].map(AgentSession.links(in:)) ?? [] }
+        guard item.isUpstream else { return inFork(item.id) }
+        let own = board(for: item)?.sessionLinks ?? []
+        return own.isEmpty ? upstreamStaging[item.id].map { inFork($0.id) } ?? [] : own
+    }
+
     /// Whether the board's fields (Status, Priority, Area, the pin) are the app's to set: not for the
     /// parity fork's staging PRs, nor for another tracker's items on the board.
     func isOnBoard(_ item: Item) -> Bool {
@@ -711,6 +724,7 @@ final class AppModel {
             item: item, state: state,
             insight: insight,
             board: board,
+            sessionLinks: sessionLinks(for: item),
             adoption: adoptions.byUpstream[item.id].flatMap { $0.isActive ? $0 : nil },
             fork: forkLinks.notes[item.id],
             colleagueReviews: colleagueReviews,
@@ -737,6 +751,7 @@ final class AppModel {
         var viewer: String?
         var baseline: Date?
         var adopted: ItemInsight.Adopted?
+        var isPromoted: Bool
     }
 
     /// Insights by item, reused while what they are worked out from stays the same: every
@@ -747,9 +762,14 @@ final class AppModel {
         let adopted = adoptions.byUpstream[item.id].flatMap { adoption in
             adoption.isPromoted ? ItemInsight.Adopted(since: adoption.since, isPushed: adoption.isPushed) : nil
         }
-        let inputs = InsightInputs(item: item, state: state, viewer: viewer, baseline: snapshot.baseline, adopted: adopted)
+        let isPromoted = stagingUpstream[item.id] != nil
+        let inputs = InsightInputs(
+            item: item, state: state, viewer: viewer, baseline: snapshot.baseline, adopted: adopted, isPromoted: isPromoted
+        )
         if let cached = insights[item.id], cached.inputs == inputs { return cached.insight }
-        let insight = ItemInsight(item: item, state: state, viewer: viewer, baseline: snapshot.baseline, adopted: adopted)
+        let insight = ItemInsight(
+            item: item, state: state, viewer: viewer, baseline: snapshot.baseline, adopted: adopted, isPromoted: isPromoted
+        )
         insights[item.id] = (inputs, insight)
         return insight
     }
@@ -805,6 +825,7 @@ final class AppModel {
                         board = snapshot.board
                         updateBadge()
                     }
+                    if forkSessions != snapshot.forkSessions { forkSessions = snapshot.forkSessions }
                     rebuild()
                     if !hasSnapshot {
                         hasSnapshot = true
@@ -1901,7 +1922,7 @@ final class AppModel {
                 openItem(repo: linked.repo, number: linked.number)
             }
         case .openSession:
-            let links = items.compactMap { board(for: $0)?.sessionLinks.last }
+            let links = items.compactMap { sessionLinks(for: $0).last }
             for link in links.prefix(Self.maxTabsAtOnce) {
                 AgentSession.open(link)
             }
@@ -2688,7 +2709,14 @@ final class AppModel {
             affiliations.users[login.lowercased()]?.mergedCount.map { Contribution(merged: $0, threshold: threshold) }
         }
 
+        // Before the rows: a staging PR's Turn asks whether it was promoted, and an upstream PR may
+        // show its staging PR's sessions.
         adoptions = Parity.adoptions(in: snapshot.items, viewer: viewer)
+        let pairs = Parity.pairs(in: snapshot.items)
+        stagingUpstream = pairs.upstreamOf
+        upstreamStaging = pairs.stagingOf
+        for (id, adoption) in adoptions.byStaging where adoption.isPromoted { stagingUpstream[id] = adoption.upstream }
+        for (id, adoption) in adoptions.byUpstream where adoption.isPromoted { upstreamStaging[id] = adoption.staging }
         forkLinks = Fork.links(in: snapshot.items, viewer: viewer)
         let all: [ItemRow] = snapshot.items.compactMap { item in
             let row = row(for: item)
@@ -2700,7 +2728,7 @@ final class AppModel {
         // Staging PRs and the upstream PRs promoted from them show in the Parity tab, not the
         // dashboard; adopted PRs show in both once promoted. The viewer's own fork PRs are in Fork.
         let candidates = all.filter { ($0.item.isUpstream && !$0.item.isParity) || ($0.item.isOnFork && $0.insight.isMine) }
-        var parity = Parity.sections(of: all, adoptions: adoptions)
+        var parity = Parity.sections(of: all, pairs: pairs, adoptions: adoptions)
         for (section, rows) in parity {
             parity[section] = rows.map { row in
                 var row = row
@@ -2709,21 +2737,12 @@ final class AppModel {
             }
         }
         paritySections = [:]
-        stagingUpstream = [:]
-        upstreamStaging = [:]
         for (section, rows) in parity {
-            for row in rows {
-                paritySections[row.item.id] = section
-                if row.item.isUpstream, let staging = row.paired {
-                    stagingUpstream[staging.id] = row.item
-                    upstreamStaging[row.item.id] = staging
-                }
-            }
+            for row in rows { paritySections[row.item.id] = section }
         }
         updateStackLadder()
         let waiting = (parity[.parityReview]?.count ?? 0)
-            + (parity[.parityUpstream] ?? []).count { $0.insight.turn == .me }
-            + (parity[.parityAdopted] ?? []).count { $0.insight.turn == .me }
+            + [.parityApproved, .parityUpstream, .parityAdopted].flatMap { parity[$0] ?? [] }.count { $0.insight.turn == .me }
         if parityWaitingCount != waiting { parityWaitingCount = waiting }
 
         workingItems = Self.mineFirst(candidates

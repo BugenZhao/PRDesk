@@ -380,6 +380,13 @@ final class AppDatabase: Sendable {
                 t.column("deletions", .integer).notNull()
             }
         }
+        migrator.registerMigration("v38") { db in
+            // Filled as the board is next read.
+            try db.create(table: "forkSession") { t in
+                t.primaryKey("itemID", .text)
+                t.column("session", .text).notNull()
+            }
+        }
         return migrator
     }
 }
@@ -635,9 +642,12 @@ extension AppDatabase {
 
 extension AppDatabase {
     /// Replaces the cached board with `entries`, except for `keeping`: numbers the app has just
-    /// written, whose local value is newer than what the sync read. Returns the entries it replaced.
-    func replaceBoard(_ entries: [BoardEntry], keeping: Set<Int>) async throws -> [Int: BoardEntry] {
+    /// written, whose local value is newer than what the sync read; and the fork PRs' sessions with
+    /// `forkSessions`, which the app never writes. Returns the entries it replaced.
+    func replaceBoard(_ entries: [BoardEntry], keeping: Set<Int>, forkSessions: [ForkSession]) async throws -> [Int: BoardEntry] {
         try await writer.write { db in
+            try ForkSession.deleteAll(db)
+            for session in forkSessions { try session.save(db) }
             let previous = try Dictionary(uniqueKeysWithValues: BoardEntry.fetchAll(db).map { ($0.number, $0) })
             try BoardEntry.deleteAll(db)
             for var entry in entries where !keeping.contains(entry.number) {
@@ -736,6 +746,8 @@ struct Snapshot: Equatable, Sendable {
     var baseline: Date?
     /// The triage board, by item number.
     var board: [Int: BoardEntry] = [:]
+    /// The Session fields of the parity fork's PRs on the board.
+    var forkSessions: [Item.ID: String] = [:]
     /// The GitHub stacks seen in details.
     var stacks: [PRStack] = []
     /// PRs' test lines, as of the head each was counted at.
@@ -756,6 +768,7 @@ extension AppDatabase {
                     states: Dictionary(uniqueKeysWithValues: ItemState.fetchAll(db).map { ($0.itemID, $0) }),
                     baseline: baseline,
                     board: Dictionary(uniqueKeysWithValues: BoardEntry.fetchAll(db).map { ($0.number, $0) }),
+                    forkSessions: Dictionary(uniqueKeysWithValues: ForkSession.fetchAll(db).map { ($0.itemID, $0.session) }),
                     stacks: PRStack.fetchAll(db),
                     testLines: Dictionary(uniqueKeysWithValues: TestLines.fetchAll(db).map { ($0.itemID, $0) })
                 )

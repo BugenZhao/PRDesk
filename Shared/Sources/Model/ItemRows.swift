@@ -9,6 +9,8 @@ struct ItemRow: Hashable, Sendable {
     var note: InboxNote?
     /// The item's entry on the triage board, if it is on it.
     var board: BoardEntry?
+    /// Its agent sessions, oldest first (`AppModel.sessionLinks`).
+    var sessionLinks: [URL] = []
     /// In the Parity tab, the other end of the item's pipeline: the upstream PR promoted from a
     /// staging PR, or the staging PR of an upstream one.
     var paired: Item?
@@ -167,9 +169,9 @@ enum ListSection: String, CaseIterable, Codable, Sendable {
         case .parityReview:
             "Staging PRs of the parity agent waiting on your review: new, or the agent pushed or replied since you last commented. Approve to let it promote; Park makes it a draft (later), Close means no."
         case .parityDiscussing:
-            "Staging PRs you commented on or asked changes of; the agent answers on its next run."
+            "Staging PRs you commented on or asked changes of; the agent answers on its next daily run, or sooner if you say so in the PR's thread (t)."
         case .parityApproved:
-            "Staging PRs you approved that have no upstream PR yet: ready for the agent's promote run."
+            "Staging PRs you approved that have no upstream PR yet. Approving authorized the promote: the next daily run has it done, or say so in the PR's thread (t) to have it now. One whose Turn is yours, listed first, has the agent stopped with a question."
         case .parityUpstream:
             "Open upstream PRs promoted from staging PRs (bz/rust-parity-*), listed here rather than on the dashboard; review, CI and Turn are upstream's, Link is the staging PR. Approved ones wait for the agent's merge run."
         case .parityAdopted:

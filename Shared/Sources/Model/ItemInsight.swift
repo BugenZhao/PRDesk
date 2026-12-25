@@ -107,8 +107,9 @@ struct ItemInsight: Hashable, Sendable {
         var isPushed: Bool
     }
 
-    /// `adopted`: for an upstream PR the parity agent adopted and promoted, how.
-    init(item: Item, state: ItemState?, viewer: String?, baseline: Date?, adopted: Adopted? = nil) {
+    /// `adopted`: for an upstream PR the parity agent adopted and promoted, how. `isPromoted`: for a
+    /// staging PR, whether its work is on an upstream PR by now.
+    init(item: Item, state: ItemState?, viewer: String?, baseline: Date?, adopted: Adopted? = nil, isPromoted: Bool = false) {
         let isMe = { (login: String?) in sameLogin(login, viewer) }
         // On a staging PR the parity agent is the other side of the conversation, not noise.
         let people = item.events.filter { event in
@@ -172,7 +173,7 @@ struct ItemInsight: Hashable, Sendable {
         turn = if !item.isOpen {
             nil
         } else if item.isParityStaging {
-            Self.parityTurn(item: item, human: human, myLast: myLast, isMe: isMe, approved: isApprovedByMe)
+            Self.parityTurn(item: item, human: human, myLast: myLast, isMe: isMe, approved: isApprovedByMe, isPromoted: isPromoted)
         } else if awaitsDraftedComment {
             .me
         } else if let adopted, !adopted.isPushed, (myReview?.submittedAt).map({ $0 > adopted.since }) != true {
@@ -261,11 +262,18 @@ struct ItemInsight: Hashable, Sendable {
         }
     }
 
-    /// A staging PR waits on the viewer when approved (to have it promoted), when never reviewed,
-    /// and when the agent pushed or replied after the viewer's last comment or review.
-    private static func parityTurn(item: Item, human: [Item.Event], myLast: Date?, isMe: (String?) -> Bool, approved: Bool) -> Turn {
+    /// A staging PR waits on the viewer when never reviewed, and when the agent pushed or replied
+    /// after the viewer's last comment or review. Approved, it is the agent's to promote, unless the
+    /// agent has commented since: it stopped, and says what it waits for. Once promoted, that comment
+    /// is only the upstream PR's link.
+    private static func parityTurn(
+        item: Item, human: [Item.Event], myLast: Date?, isMe: (String?) -> Bool, approved: Bool, isPromoted: Bool
+    ) -> Turn {
         if item.isDraft { return .them }
-        if approved { return .me }
+        if approved {
+            let hasStopped = human.contains { Parity.isBot($0.actor) && $0.kind == .comment && $0.at > myLast ?? .distantPast }
+            return hasStopped && !isPromoted ? .me : .them
+        }
         guard let myLast else { return .me }
         let answers: Set<Item.Event.Kind> = [.comment, .commit, .forcePush, .readyForReview, .reviewed]
         return human.contains { !isMe($0.actor) && answers.contains($0.kind) && $0.at > myLast } ? .me : .them

@@ -244,7 +244,7 @@ final class ItemContextMenu: NSObject, NSMenuDelegate {
             }
             switch Self.menuActions[item.tag].action {
             case let .sendToBot(request, _): item.isEnabled = targets.contains { model.canSend(request, for: $0.item) }
-            case .openSession: item.isEnabled = targets.contains { $0.board?.sessionLinks.isEmpty == false }
+            case .openSession: item.isEnabled = targets.contains { !$0.sessionLinks.isEmpty }
             case .openInZed:
                 item.isHidden = targets.isEmpty || ReadingWorktree.setting.isEmpty
                 item.isEnabled = model.canOpenInZed(targets.map(\.item))

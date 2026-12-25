@@ -44,7 +44,7 @@ extension ItemRow {
     /// the adoption says more, and the session is still there (`t`, the tooltip, the detail).
     var cornerMark: CornerMark? {
         if adoption != nil { return .adoption }
-        if board?.sessionLinks.isEmpty == false { return .session }
+        if !sessionLinks.isEmpty { return .session }
         return nil
     }
 }

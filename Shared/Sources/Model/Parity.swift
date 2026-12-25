@@ -57,18 +57,14 @@ enum Parity {
 
     /// Groups staging PRs and the upstream PRs promoted from them into the Parity tab's sections,
     /// each row paired with its other end. Rows keep their order within a section.
-    static func sections(of rows: [ItemRow], adoptions: Adoptions = Adoptions()) -> [ListSection: [ItemRow]] {
-        let upstreamRows = rows.filter(\.item.isParityUpstream)
-        let (upstreamOf, stagingOf) = pairs(staging: rows.map(\.item).filter(\.isParityStaging), upstream: upstreamRows.map(\.item))
-
-        let upstreamIDs = Set(upstreamRows.map(\.item.id))
+    static func sections(of rows: [ItemRow], pairs: Pairs, adoptions: Adoptions) -> [ListSection: [ItemRow]] {
         var result: [ListSection: [ItemRow]] = [:]
         for var row in rows {
             let item = row.item
             let section: ListSection?
             if item.isParityStaging {
                 let adoption = adoptions.byStaging[item.id]
-                let upstream = adoption?.upstream ?? upstreamOf[item.id]
+                let upstream = adoption?.upstream ?? pairs.upstreamOf[item.id]
                 row.paired = upstream
                 if adoption.map({ !$0.isPromoted }) ?? false {
                     // Before the promote, the adopted PR is still its author's alone; the staging PR
@@ -92,8 +88,8 @@ enum Parity {
                 } else {
                     section = .parityAdopted
                 }
-            } else if upstreamIDs.contains(item.id), item.state != .closed {
-                row.paired = stagingOf[item.id]
+            } else if item.isParityUpstream, item.state != .closed {
+                row.paired = pairs.stagingOf[item.id]
                 section = item.isOpen ? .parityUpstream : .parityLanded
             } else {
                 section = nil
@@ -102,6 +98,7 @@ enum Parity {
         }
         return result
     }
+
     /// Where a staging PR not (or no longer) listed through its upstream PR goes.
     private static func stagingSection(of row: ItemRow) -> ListSection {
         let item = row.item
@@ -109,6 +106,12 @@ enum Parity {
         if item.isDraft { return .parityParked }
         if row.insight.isApprovedByMe { return .parityApproved }
         return row.insight.turn == .me ? .parityReview : .parityDiscussing
+    }
+
+    /// Staging PRs and the upstream PRs promoted from them, each by the other's id.
+    struct Pairs: Sendable {
+        var upstreamOf: [Item.ID: Item] = [:]
+        var stagingOf: [Item.ID: Item] = [:]
     }
 
     /// Pairs staging PRs with the upstream PRs promoted from them, by slug. Several upstream PRs can
@@ -120,7 +123,9 @@ enum Parity {
     /// became `bz/rust-parity-drop-incomplete-call`), so a staging PR without an exact match takes an
     /// upstream PR no staging PR has the slug of, opened after it, with its title or with a slug
     /// that its own starts with up to a `-`: by title first, then the longest slug.
-    static func pairs(staging: [Item], upstream: [Item]) -> (upstreamOf: [Item.ID: Item], stagingOf: [Item.ID: Item]) {
+    static func pairs(in items: [Item]) -> Pairs {
+        let staging = items.filter(\.isParityStaging)
+        let upstream = items.filter(\.isParityUpstream)
         var upstreamBySlug: [String: Item] = [:]
         for item in upstream where item.state != .closed {
             guard let slug = upstreamSlug(item.headRef) else { continue }
@@ -159,7 +164,7 @@ enum Parity {
             upstreamOf[item.id] = upstream
             stagingOf[upstream.id] = item
         }
-        return (upstreamOf, stagingOf)
+        return Pairs(upstreamOf: upstreamOf, stagingOf: stagingOf)
     }
 
     /// A staging PR that adopts someone else's upstream PR (the runbook's §8b): built from that PR's
@@ -173,7 +178,7 @@ enum Parity {
         /// The fixes are on the upstream PR: it carries a commit by the viewer (who never commits to
         /// someone else's PR otherwise) and isn't closed unmerged.
         var isPushed: Bool
-        /// The viewer approved the staging PR (it waits to be promoted).
+        /// The viewer approved the staging PR, which authorizes the promote.
         var isApproved: Bool
         /// The viewer's comments on the upstream PR from this on count as posting the comment the
         /// agent drafted: since the staging PR was opened, or the viewer approved it.
@@ -201,7 +206,7 @@ enum Parity {
             if isHandedOver { return "promoted with nothing to push, for you to approve" }
             if !staging.isOpen { return "closed" }
             if staging.isDraft { return "parked" }
-            return isApproved ? "approved, waiting to be promoted" : "in review"
+            return isApproved ? "approved, to be promoted on the next daily run" : "in review"
         }
     }
 

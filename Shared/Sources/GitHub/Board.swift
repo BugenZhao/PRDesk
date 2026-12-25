@@ -4,7 +4,8 @@ import os
 /// The triage board: a GitHub Project whose Status, Priority and Comment fields are the source of
 /// truth for triage (SPEC §3.1), and its Pinned field holds the viewer's pins. Its Session field
 /// holds links the assistant bot writes (SPEC §3.3), only read here, its Area field the code an
-/// item is about.
+/// item is about. The parity agent's staging PRs on the fork are on it too, for their Session alone
+/// (`ForkSession`).
 enum BoardQuery {
     static let owner = "vllm-project"
     static let number = 56
@@ -158,6 +159,7 @@ enum BoardQuery {
             let pinned: SelectValue?
             let area: OptionValue?
 
+            /// An item of the main repository; the fork's are no entries (`forkSession`).
             var entry: BoardEntry? {
                 guard let content, let contentID = content.id, let number = content.number,
                       content.repository?.nameWithOwner == SyncEngine.repo
@@ -168,6 +170,14 @@ enum BoardQuery {
                     priority: priority?.name, comment: comment?.text, session: session?.text,
                     pinned: pinned?.name != nil, area: area?.optionId, isArchived: isArchived
                 )
+            }
+
+            /// The Session of a PR on the parity fork (SPEC §3.2); no other fork's.
+            var forkSession: ForkSession? {
+                guard !isArchived, let content, let contentID = content.id, content.repository?.nameWithOwner == Parity.repo,
+                      let session = session?.text, !session.isEmpty
+                else { return nil }
+                return ForkSession(itemID: contentID, session: session)
             }
         }
 
@@ -239,6 +249,7 @@ extension SyncEngine {
     func syncBoard() async throws -> [String] {
         let startedAt = Date()
         var entries: [BoardEntry] = []
+        var forkSessions: [ForkSession] = []
         var after: String?
         var pages = 0
         repeat {
@@ -246,13 +257,14 @@ extension SyncEngine {
             guard let project = response.organization?.projectV2 else { throw BoardError.missingProject }
             if after == nil { boardSchema = BoardQuery.Schema(project) }
             entries += project.items.nodes.compactMap { $0?.entry }
+            forkSessions += project.items.nodes.compactMap { $0?.forkSession }
             after = nextPageCursor(
                 hasNextPage: project.items.pageInfo.hasNextPage, endCursor: project.items.pageInfo.endCursor, after: after, pages: &pages, limit: 100
             )
         } while after != nil
         // Writes made while the board was being read would be undone by what it read.
         let recent = recentlyWritten(before: startedAt)
-        let previous = try await db.replaceBoard(entries, keeping: recent)
+        let previous = try await db.replaceBoard(entries, keeping: recent, forkSessions: forkSessions)
         // The first read has nothing to compare with; only the primary device follows changes.
         if !previous.isEmpty, DeviceRole.current.runsRules {
             await followStatusChanges(entries.filter { !recent.contains($0.number) }, previous: previous)

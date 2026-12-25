@@ -40,7 +40,7 @@ struct ItemDatesLine: View {
     }
 }
 
-/// Opens the agent sessions written to the board's Session field (SPEC §3.3): the one there is,
+/// Opens an item's agent sessions (`AppModel.sessionLinks`, SPEC §3.3): the one there is,
 /// or the latest with a menu of them all when there are several. Nothing without one. The label
 /// is the app's: a boxed symbol among the Mac header's small buttons, a bar button on the iPad.
 struct SessionButton<Label: View>: View {
@@ -49,7 +49,7 @@ struct SessionButton<Label: View>: View {
     @ViewBuilder let label: Label
 
     var body: some View {
-        let links = model.board(for: item)?.sessionLinks ?? []
+        let links = model.sessionLinks(for: item)
         if links.count == 1 {
             Button { AgentSession.open(links[0]) } label: { label }
                 .help("Open the \(AgentSession.agentName(for: links[0])) session (t)")

@@ -641,7 +641,7 @@ struct ItemTableView: NSViewRepresentable {
                         let others = (truncated ?? "").split(separator: "\n").map(String.init).filter { $0 != shortened }
                         truncated = ([itemRow.item.title] + others).joined(separator: "\n")
                     }
-                    let links = itemRow.board?.sessionLinks ?? []
+                    let links = itemRow.sessionLinks
                     let sessions = AgentSession.summary(of: links).map { "\($0) (t to open\(links.count > 1 ? " the latest" : ""))" }
                     let adoption = itemRow.adoption.map { adoption in
                         "Adopted by the parity agent in \(adoption.staging.repo)#\(adoption.staging.number): \(adoption.stage) (l to go there)"

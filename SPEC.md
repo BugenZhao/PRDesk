@@ -167,10 +167,12 @@ covers the app's side of it, and where the two disagree, that note wins and this
 ## 3.2 Parity (the Rust parity agent)
 
 The Rust frontend's parity agent (`notes/vllm-rust-parity-agent-runbook.md` in the `richard`
-repository) opens staging PRs on the fork every day, which I review; after approving, I have the
-agent promote them to upstream PRs by hand, and after upstream approval have it merge them. The app
-only watches this pipeline and lets me review in it; it doesn't run the agent or read its ledger:
-every stage is computed from state on GitHub.
+repository) opens staging PRs on the fork every day, which I review. Approving one authorizes the
+promote: the agent opens the upstream PR without another word from me. Merging stays mine: once
+approved upstream, I send 🚀 to Merger or have the agent merge it. Each staging PR has one T3 thread
+that owns it from its first commit until it is merged or closed (the runbook's §6a). The app only
+watches this pipeline and lets me review in it; it doesn't run the agent, wake it or read its
+ledger: every stage is computed from state on GitHub.
 
 - **Staging PRs**: PRs on `BugenZhao/vllm` opened by `richard-for-bugen[bot]`
   (`author:app/richard-for-bugen`), synced incrementally with the main repository, with the same
@@ -223,30 +225,42 @@ every stage is computed from state on GitHub.
     naming a draft comment) to edit and post
   - Closing an adoption's staging PR means not adopting it: the agent leaves the PR to its author,
     and the confirmation says so
-- **My decisions** are actions on GitHub, which the agent reads on its next run:
-  - Approve: ready to promote
+- **My decisions** are actions on GitHub, which the agent reads on its next daily run:
+  - Approve: authorizes the promote. Nothing happens at once: the next daily run hands the approval
+    to the PR's thread, which promotes it; to have it sooner, tell the thread (`t`)
   - Comment or Request changes: the agent replies or revises on its next run
   - Park (convert to draft): later; the agent parks the item as `backlog`. Resume (mark ready for
     review) undoes it
   - Close: not wanted; the agent records it as `accepted-divergence` (an adoption: leaves the PR to
     its author)
-- Staging PRs aren't on the board and have no Status / Priority; `w` / `b` / `s` / `m` and the
+- **Thread**: a staging PR's thread is linked in the board's Session field, the one thing staging
+  PRs are on the board for (`notes/bugens-board.md`), and shows like any item's sessions (§3.3): the
+  mark on its row, `t`, the detail's button. An upstream PR promoted from it, or adopted through
+  it, with no session of its own has the staging PR's, as the thread goes on with it. The app keeps
+  these apart from the board's entries, by the PR's node id (the fork's numbers overlap with
+  upstream's), and only for `BugenZhao/vllm`; items of other forks are ignored. Staging PRs opened
+  before 2026-12-25 mostly have none
+- For the app staging PRs have no Status / Priority: the board's workflows give theirs one (Good,
+  Done), which means nothing and is neither kept, shown nor written. `w` / `b` / `s` / `m` and the
   number keys do nothing on them; they don't go to the Dashboard either (nor Recently viewed or
   Pinned). Promoted upstream parity PRs, though mine, are also only in the Parity tab: the agent
   writes and merges them, so on the Desk they'd just be noise. Their Status / Priority can still be
   set, their notifications still go to the Inbox, and opening one (links, back and forward) jumps to
   the Parity tab. On the Dashboard, the header of the group they would be in notes how many, e.g.
   `Desk 19 (+10 in Parity)` (open ones only, following the filter)
-- **Turn** (staging PRs): `me` if approved (waiting for me to have the agent promote it); `them` if
-  draft; otherwise `me` if I've never commented or reviewed, or the agent pushed or replied after my
-  last comment / review, and `them` in all other cases
+- **Turn** (staging PRs, adoptions' too): `them` if draft. Approved: `them`, the agent's to promote,
+  but `me` if the agent has left a conversation comment since my last activity on it and it isn't
+  promoted yet: the agent stopped, and the comment says what it waits for (once promoted, that
+  comment is just the upstream link). Otherwise `me` if I've never commented or reviewed, or the
+  agent pushed or replied after my last comment / review, and `them` in all other cases
 - Unread, the summary and Turn count the agent's comments and pushes as the other side's actions
   (unlike other bots, which don't count); the detail timeline always shows the agent's comments and
   pushes, regardless of "Show automated"
 - **Parity tab** groups, top to bottom:
   - **Review**: open, non-draft, unapproved staging PRs with Turn = me
   - **Discussing**: the same with Turn = them: I've commented and am waiting for the agent
-  - **Approved**: approved by me, with no upstream PR yet: waiting to be promoted
+  - **Approved**: approved by me, with no upstream PR yet: the next daily run has them promoted.
+    Those the agent stopped on (Turn = me) come first
   - **Upstream**: the open upstream parity PRs themselves (`bz/rust-parity-*`), so the Review, CI
     and Turn columns are upstream's. Their staging PRs aren't listed separately
   - **Adopted**: the same for promoted adoptions, other people's upstream PRs carrying the agent's
@@ -258,8 +272,8 @@ every stage is computed from state on GitHub.
     collapsed by default
   - **Rejected**: staging PRs closed without merging in the last 14 days, collapsed by default
 - The tab sits between Dashboard and Inbox and shows how many wait on me (`Parity 3`): the Review
-  group, plus the Upstream and Adopted rows with Turn = me (upstream reviews, CI failures,
-  conflicts)
+  group, plus the Approved rows with Turn = me (the agent stopped), and the Upstream and Adopted
+  ones (upstream reviews, CI failures, conflicts)
 - Columns: Author (the agent or me, but for adopted PRs) becomes **Link**, showing the state icon
   and number of the PR at the other end: upstream PRs in Upstream and Landed show their staging PR,
   an adoption's staging PR the PR it adopts; an author other than the agent or me (an adopted PR's)
@@ -309,7 +323,7 @@ workflow may turn a Merging PR back to Good if someone approves it mid-merge; th
 👀, 🔥 and 🫴 all have Richard open an agent session (Claude Code now, maybe Codex, Kimi and others
 later), and it appends the link to the board's **Session** text field (space-separated, oldest
 first; for 👀 and 🫴 it adds the item to the board if it isn't there, without setting Status). The app only
-reads this field: items with a session have a `terminal` mark in the corner of their state icon
+reads this field (staging PRs have their thread in it, §3.2): items with a session have a `terminal` mark in the corner of their state icon
 (cut out of the icon around it; an adopted PR's `link` mark takes that corner, §3.2), naming the agent on hover (the links are ids, which say nothing); a button at the top of the detail opens the newest (with a menu of all of them when
 there are several), and `t` (or Open Agent Session in the context menu) opens the newest for each
 selected item. Links can be from any agent, web links or a desktop app's own deep links: agents the
@@ -994,7 +1008,8 @@ the iPad to read rather than work out again (§9, Badges).
   read on GitHub, the last send time and note of each kind of Grok Bot request (keyed by the
   item's node id)
 - `boardItem`: the cache of board items (item id, Status and when it was set, Priority, Comment,
-  Session, Pinned, Area's option id)
+  Session, Pinned, Area's option id), of `vllm-project/vllm` alone
+- `forkSession`: the Session of the parity fork's PRs on the board, by node id (§3.2)
 - `userInfo`: login, company, orgs, email domains, bio, merged count, when fetched
 - `orgOverride`: the manual affiliations
 - `detailCache`: the detail cache (with the item's updated time, which prefetching uses to judge
