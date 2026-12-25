@@ -84,36 +84,29 @@ struct FileTreeView: View {
         let viewedFolders = viewed.map { viewed in
             FileTree.viewedFolders(state.loaded?.changes ?? []) { viewed[$0.path] == .viewed }
         }
-        return ScrollViewReader { proxy in
-            TreeList(
-                nodes: tree.nodes, selection: $selection, isColumn: isColumn,
-                isOpen: state.isOpen, toggle: state.toggle, isFolder: { $0.subnodes != nil },
-                // The one being read already: back to its head, and the tree is done with too.
-                pickAgain: { state.openFile($0.id); onPick() }
-            ) {
-                FileTreeLabel(
-                    node: $0, state: state, viewed: viewed, viewedFolders: viewedFolders,
-                    symbolWidth: TreeMetrics.symbolWidth(isColumn: isColumn)
-                )
-            } menu: {
-                FileTreeMenu(node: $0, state: state, viewed: viewed, onPick: onPick)
-            }
-                .scrollContentBackground(.hidden)
-                .contentMargins(.bottom, bottomRoom, for: .scrollContent)
-                .onChange(of: selection) { _, selection in
-                    guard let selection, selection != state.currentFile, !selection.hasSuffix("/") else { return }
-                    state.openFile(selection)
-                    // Or the keys for the diff would go into the field.
-                    isFiltering = false
-                    onPick()
-                }
-                .onChange(of: state.currentFile, initial: true) { _, current in
-                    guard selection != current else { return }
-                    selection = current
-                    // As far as it takes to be in sight, and no further; for the first file the
-                    // tree's own top, with the folders it is in.
-                    if let current { proxy.scrollTo(current == state.loaded?.changes.first?.path ? tree.nodes.first?.id : current) }
-                }
+        return TreeList(
+            nodes: tree.nodes, selection: $selection, isColumn: isColumn, bottomRoom: bottomRoom,
+            isOpen: state.isOpen, toggle: state.toggle, isFolder: { $0.subnodes != nil },
+            // The one being read already: back to its head, and the tree is done with too.
+            pickAgain: { state.openFile($0.id); onPick() }
+        ) {
+            FileTreeLabel(
+                node: $0, state: state, viewed: viewed, viewedFolders: viewedFolders,
+                symbolWidth: TreeMetrics.symbolWidth(isColumn: isColumn)
+            )
+        } menu: {
+            FileTreeMenu(node: $0, state: state, viewed: viewed, onPick: onPick)
+        }
+        .scrollContentBackground(.hidden)
+        .onChange(of: selection) { _, selection in
+            guard let selection, selection != state.currentFile, !selection.hasSuffix("/") else { return }
+            state.openFile(selection)
+            // Or the keys for the diff would go into the field.
+            isFiltering = false
+            onPick()
+        }
+        .onChange(of: state.currentFile, initial: true) { _, current in
+            if selection != current { selection = current }
         }
     }
 

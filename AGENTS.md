@@ -614,15 +614,18 @@ are used off the main actor); no glass on content (cards, chips, rows).
 - On iOS the detail pager's insets are padding of its own (`safeAreaPadding`): a `GeometryReader`
   in a page reads them, but `ignoresSafeArea` around it reads none, and inside it reaches past the
   top only. The file tree's column is laid out by the numbers (`ScrollingTree`).
-- On iOS the file tree's rows are our own (`FileTreeView.rows`), only their content the Mac's: the
-  system's sidebar `List` there has a `DisclosureGroup`'s arrow at the trailing end, large and black,
+- On iOS the trees are the system's plain `List` with rows of our own (`TreeList`), only their content the
+  Mac's: its sidebar style there has a `DisclosureGroup`'s arrow at the trailing end, large and black,
   and rows of 37 pt at least, whatever `sidebarRowSize` says. In a column moved by an offset it also
   draws its rows over what is above it unless clipped. A popover on a bar's button gets the bar's
   `imageScale(.large)`.
-- Rows leaving a stack in an animated change fade where they were, and those below pass over them: the
-  trees' folders slide theirs by a `Transition` of our own (`FoldTransition`). A `LazyVStack` makes only
-  the rows in sight at the end of the change, so a long folder has a gap at its foot on the way. On the Mac
-  the system's outline list slides by itself, given that the change is made in `withAnimation`.
+- Folders fold by the list's own animation on both, given that the change is made in `withAnimation`: a
+  row moves as one. Rows in a stack with a `Transition` of our own were tried on iOS: busy, and a row's
+  symbol and text came apart on the way. The rows in the column have its ground, or those moving up show
+  through those fading out.
+- `ScrollViewProxy.scrollTo` with an optional id (`condition ? a?.id : b`) compiles and does nothing: the
+  rows' ids aren't optional. Room for a bar over a list's foot is `safeAreaPadding`: content margins count
+  as in sight, and the row scrolled to ended up under the bar.
 - The tree beside a page slides by `slidesTree`, an `.animation(value:)` on what holds both, as on iOS
   the button is elsewhere. The page is laid out anew at each step and keeps up: every frame on the Mac,
   two or three late at its right edge on iOS. Not clipped on iOS, where the page reaches under the bars.

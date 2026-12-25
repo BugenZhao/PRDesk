@@ -7,13 +7,15 @@ protocol TreeNode: Identifiable where ID == String {
 }
 
 /// The rows of a tree beside a page, or in a popover (a sheet on a phone): on the Mac the system's
-/// sidebar list, on iOS rows of our own that look like it.
+/// sidebar list, on iOS rows of our own that look like it. The row selected is kept in sight.
 struct TreeList<Node: TreeNode, Label: View, Menu: View>: View {
     let nodes: [Node]
     @Binding var selection: String?
     /// Beside the page on an iPad: as dense as the page is. In a popover or a sheet the rows have a
     /// finger's height.
     var isColumn = false
+    /// Left under the last row, for a bar over the tree's foot.
+    var bottomRoom: CGFloat = 0
     let isOpen: (Node) -> Bool
     let toggle: (Node) -> Void
     /// Nothing but what is in it: a click anywhere folds it, not on its arrow alone.
@@ -26,60 +28,50 @@ struct TreeList<Node: TreeNode, Label: View, Menu: View>: View {
 
     #if os(macOS)
         var body: some View {
-            List(selection: $selection) {
-                ForEach(nodes) { TreeRow(node: $0, tree: self) }
-                    .background(KeyboardRefusal())
+            ScrollViewReader { proxy in
+                List(selection: $selection) {
+                    ForEach(nodes) { TreeRow(node: $0, tree: self) }
+                        .background(KeyboardRefusal())
+                }
+                .listStyle(.sidebar)
+                .environment(\.sidebarRowSize, .small)
+                .font(TreeMetrics.font(isColumn: isColumn))
+                .onChange(of: selection, initial: true) { reveal(selection, by: proxy) }
             }
-            .listStyle(.sidebar)
-            .environment(\.sidebarRowSize, .small)
-            .font(TreeMetrics.font(isColumn: isColumn))
         }
     #else
-        @State private var slide = FoldSlide()
-
-        /// Rows of our own, to look as the Mac's sidebar does. The system's sidebar list was tried:
-        /// here it has its arrows at the trailing end, large and black, and rows no less than 37 pt
-        /// high, whatever `sidebarRowSize` and `defaultMinListRowHeight` say.
+        /// The system's list, but rows of our own to look as the Mac's sidebar does. Its sidebar style was
+        /// tried: here it has its arrows at the trailing end, large and black, and rows no less than
+        /// 37 pt high, whatever `sidebarRowSize` and `defaultMinListRowHeight` say.
         var body: some View {
-            ScrollView {
-                Group {
-                    // Made only as they come in sight, rows are missing from a folder's sheet as it
-                    // slides, where it is taller than the room there is. All of them made, every
-                    // change of the row selected takes longer as the diff scrolls (25 ms with 220
-                    // rows, for 7), so only in a tree of the size nearly every PR has.
-                    if hasAllRows {
-                        VStack(spacing: 0) { rows }
-                    } else {
-                        LazyVStack(spacing: 0) { rows }
+            ScrollViewReader { proxy in
+                List {
+                    ForEach(rows(nodes, depth: 0)) { row in
+                        Button { pick(row.node) } label: {
+                            HStack(spacing: 6) {
+                                arrow(row)
+                                label(row.node)
+                            }
+                            .frame(minHeight: rowHeight)
+                        }
+                        .buttonStyle(TreeButtonStyle(isSelected: row.id == selection))
+                        .contextMenu { menu(row.node) }
+                        .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(isColumn ? Color.pageGround : .clear)
                     }
                 }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 6)
+                .listStyle(.plain)
+                .environment(\.defaultMinListRowHeight, rowHeight)
                 .font(TreeMetrics.font(isColumn: isColumn))
+                .onChange(of: selection, initial: true) { reveal(selection, by: proxy) }
             }
-            .onScrollGeometryChange(for: CGFloat.self) { $0.visibleRect.maxY } action: { slide.visibleEnd = $1 }
+            // Not content margins, which count as in sight when a row is brought there.
+            .safeAreaPadding(.bottom, bottomRoom)
             .clipped()
         }
 
-        private var hasAllRows: Bool { count(nodes) <= 80 }
-
-        private var rows: some View {
-            ForEach(rows(nodes, depth: 0)) { row in
-                Button { pick(row.node) } label: {
-                    HStack(spacing: 6) {
-                        arrow(row)
-                        label(row.node)
-                    }
-                    .frame(minHeight: isColumn ? 30 : 42)
-                }
-                .buttonStyle(TreeButtonStyle(isSelected: row.id == selection))
-                .contextMenu { menu(row.node) }
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { slide.rowHeight = $0 }
-                .transition(FoldTransition(id: row.id, slide: slide))
-            }
-        }
-
-        private func count(_ nodes: [Node]) -> Int { nodes.reduce(nodes.count) { $0 + count($1.subnodes ?? []) } }
+        private var rowHeight: CGFloat { isColumn ? 30 : 42 }
 
         private struct Row: Identifiable {
             let node: Node
@@ -105,11 +97,6 @@ struct TreeList<Node: TreeNode, Label: View, Menu: View>: View {
         }
 
         private func fold(_ node: Node) {
-            slide.rows = rows(node.subnodes ?? [], depth: 0).map(\.id)
-            slide.height = CGFloat(slide.rows.count) * slide.rowHeight
-            if !hasAllRows, let index = rows(nodes, depth: 0).firstIndex(where: { $0.id == node.id }) {
-                slide.height = min(slide.height, max(slide.visibleEnd - CGFloat(index + 1) * slide.rowHeight, 0))
-            }
             withAnimation(TreeMetrics.folding) { toggle(node) }
         }
 
@@ -136,6 +123,23 @@ struct TreeList<Node: TreeNode, Label: View, Menu: View>: View {
                 .accessibilityHidden(true)
         }
     #endif
+
+    /// Brings the row selected in sight, as far as it takes and no further; for the first one the tree
+    /// shows from its top. Never give `scrollTo` an optional id: it is no row's, and nothing moves.
+    private func reveal(_ id: String?, by proxy: ScrollViewProxy) {
+        guard let id, let first = nodes.first else { return }
+        proxy.scrollTo(isFirst(id) ? first.id : id)
+    }
+
+    /// With nothing over it but what it is in.
+    private func isFirst(_ id: String) -> Bool {
+        var node = nodes.first
+        while let current = node {
+            if current.id == id { return true }
+            node = current.subnodes?.first
+        }
+        return false
+    }
 }
 
 extension View {
@@ -218,61 +222,6 @@ enum TreeMetrics {
         func updateNSView(_: Finder, context _: Context) {}
     }
 #else
-    /// What is being folded or unfolded: the rows in it from top to bottom, all of one height. Written
-    /// before the change, as the rows ask while they come or go; not observed.
-    @MainActor
-    private final class FoldSlide {
-        var rows: [String] = []
-        /// How far they go: all of their height, or as much of it as is in sight.
-        var height: CGFloat = 0
-        var rowHeight: CGFloat = 0
-        /// Where in the tree what is in sight ends.
-        var visibleEnd: CGFloat = 0
-    }
-
-    /// The rows in a folder come out from under it, and go back, as one sheet with the rows below, as
-    /// the Mac's list has it. (Left to itself a row fades in its place, and those below pass over it.)
-    private struct FoldTransition: Transition {
-        let id: String
-        let slide: FoldSlide
-
-        func body(content: Content, phase: TransitionPhase) -> some View {
-            let index = slide.rows.firstIndex(of: id)
-            content.modifier(UnderFolder(
-                share: phase.isIdentity || index == nil ? 0 : 1,
-                height: slide.height, top: CGFloat(index ?? 0) * slide.rowHeight
-            ))
-        }
-    }
-
-    private struct UnderFolder: ViewModifier, Animatable {
-        /// How much of the sheet is under the folder.
-        var share: CGFloat
-        /// How far the sheet goes, and where in it the row begins.
-        let height: CGFloat
-        let top: CGFloat
-
-        nonisolated var animatableData: CGFloat {
-            get { share }
-            set { share = newValue }
-        }
-
-        func body(content: Content) -> some View {
-            let away = share * height
-            content.clipShape(BelowEdge(edge: away - top)).offset(y: -away)
-        }
-    }
-
-    /// What of a row is below the folder's own.
-    private struct BelowEdge: Shape {
-        let edge: CGFloat
-
-        nonisolated func path(in rect: CGRect) -> Path {
-            let hidden = min(max(edge, 0), rect.height)
-            return Path(CGRect(x: rect.minX, y: rect.minY + hidden, width: rect.width, height: rect.height - hidden))
-        }
-    }
-
     private struct TreeButtonStyle: ButtonStyle {
         let isSelected: Bool
 

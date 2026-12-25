@@ -18,28 +18,21 @@ struct OutlineView: View {
     var body: some View {
         let nodes = state.outline.nodes
         let current = state.currentEntry.flatMap { ConversationOutline.row(for: $0, in: nodes, isOpen: isOpen) }
-        ScrollViewReader { proxy in
-            TreeList(
-                nodes: nodes, selection: $selection, isColumn: isColumn,
-                isOpen: isOpen, toggle: toggle, isFolder: \.isFolder, pickAgain: go
-            ) {
-                OutlineLabel(node: $0, isNew: state.isNew($0), symbolWidth: TreeMetrics.symbolWidth(isColumn: isColumn))
-            } menu: { _ in
-                EmptyView()
-            }
-            .scrollContentBackground(.hidden)
-            .contentMargins(.bottom, bottomRoom, for: .scrollContent)
-            .onChange(of: selection) { _, selection in
-                guard let selection, selection != current, let node = Self.node(selection, in: nodes), !node.isFolder else { return }
-                go(node)
-            }
-            .onChange(of: current, initial: true) { _, current in
-                guard selection != current else { return }
-                selection = current
-                // As far as it takes to be in sight, and no further; for the first entry the
-                // tree's own top.
-                if let current { proxy.scrollTo(current == nodes.first?.children.first?.id ? nodes[0].id : current) }
-            }
+        TreeList(
+            nodes: nodes, selection: $selection, isColumn: isColumn, bottomRoom: bottomRoom,
+            isOpen: isOpen, toggle: toggle, isFolder: \.isFolder, pickAgain: go
+        ) {
+            OutlineLabel(node: $0, isNew: state.isNew($0), symbolWidth: TreeMetrics.symbolWidth(isColumn: isColumn))
+        } menu: { _ in
+            EmptyView()
+        }
+        .scrollContentBackground(.hidden)
+        .onChange(of: selection) { _, selection in
+            guard let selection, selection != current, let node = Self.node(selection, in: nodes), !node.isFolder else { return }
+            go(node)
+        }
+        .onChange(of: current, initial: true) { _, current in
+            if selection != current { selection = current }
         }
         #if os(iOS)
             // The popover is on a button in a bar, whose symbols are a size larger.
