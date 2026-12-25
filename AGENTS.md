@@ -420,6 +420,13 @@ are used off the main actor); no glass on content (cards, chips, rows).
   (`useractivityd`). The Mac app signed with the certificate alone took activities from the
   phone, while the phone was offered the Mac's as its web page in Safari: hence the
   entitlements in `install.sh`.
+- iOS suspends an app seconds after it is left, while its requests' 60 s go on: back in front they all
+  fail at once (`-1001 timed out`, or a lost connection), and a sync showed as failed at every return, to
+  wait out the backoff. A sync on its way is finished under a background task (`Platform.finishing`),
+  the timer starts none in the background, and `AppModel.cameToFront` syncs at once after a failure.
+  To try it: leave the app 2 s into a sync that reads the board (set `boardSyncedAt` and
+  `boardRefreshedAt` back in `meta`), `kill -STOP` its process for 66 s, `-CONT`, open it. `simctl push`
+  doesn't wake a simulator's copy, which isn't registered for pushes.
 - `removeTarget(nil, action: nil, for:)` on a `UIRefreshControl` takes off the targets it works by
   itself: it is in place and follows the pull, but neither shows nor fires. The pages' containers each
   have their own. It fires at a pull of 20% of the view's height, the system's doing.

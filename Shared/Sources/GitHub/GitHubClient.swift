@@ -304,7 +304,13 @@ actor GitHubClient {
             request.setValue("bearer \(token!)", forHTTPHeaderField: "Authorization")
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue(accept, forHTTPHeaderField: "Accept")
-            let (data, response) = try await session.data(for: request)
+            let data: Data, response: URLResponse
+            do {
+                (data, response) = try await session.data(for: request)
+            } catch where attempt < 3 && !isWrite && Self.isConnectionLost(error) {
+                logger.info("Connection lost, sending again: \(error.localizedDescription, privacy: .public)")
+                continue
+            }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
             let limit = recordRateLimit(response)
 
@@ -342,6 +348,15 @@ actor GitHubClient {
             report(trip)
         }
         return rateLimit
+    }
+
+    /// The connection went away under a request, rather than there being none to make: what iOS
+    /// does to an app it suspends, whose requests all fail with this once it runs again. A new
+    /// request takes a new connection.
+    private static func isConnectionLost(_ error: any Error) -> Bool {
+        let error = error as NSError
+        return error.domain == NSURLErrorDomain && error.code == NSURLErrorNetworkConnectionLost
+            || error.domain == NSPOSIXErrorDomain && [ECONNABORTED, ECONNRESET, ENOTCONN, EPIPE].contains(Int32(error.code))
     }
 
     /// A 403 is only worth retrying when it is (secondary) rate limiting, not a permission error.

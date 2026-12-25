@@ -86,6 +86,9 @@ final class AppModel {
     /// Failed rounds in a row; after a failure the next round comes sooner than the interval
     /// (1, 2, 4… minutes), since GitHub's 502s and 504s usually pass within minutes.
     @ObservationIgnored private var syncFailures = 0
+    /// The app was left and came back while a sync was on its way (iOS). Suspended, its requests
+    /// lost their connections or ran out of time: failing then says nothing about GitHub.
+    @ObservationIgnored private var cameBackDuringSync = false
     /// How often the poll loop checks whether a sync is due, so a new interval applies promptly.
     private static let pollTick: Duration = .seconds(15)
 
@@ -862,7 +865,8 @@ final class AppModel {
             #endif
             while !Task.isCancelled {
                 guard let self else { return }
-                if isSyncDue {
+                // iOS runs this for a moment when a push wakes the app: a sync begun then is cut off.
+                if isSyncDue, !Platform.isInBackground {
                     await sync(includeBoard: false)
                 }
                 try? await Task.sleep(for: Self.pollTick)
@@ -881,6 +885,23 @@ final class AppModel {
         return min(60 * pow(2, Double(syncFailures - 1)), TimeInterval(syncInterval))
     }
 
+    /// The app is in front again (iOS): the timer's round is made now if it is due, and after a
+    /// failure whatever the wait, which was for GitHub to recover while the app was looked at.
+    func cameToFront() {
+        fetchHints()
+        #if DEBUG
+            if UserDefaults.standard.bool(forKey: "PRDeskNoSync") { return }
+        #endif
+        switch syncState {
+        case .syncing: cameBackDuringSync = true
+        case .failed: lastSyncAttemptAt = nil
+        case .idle, .rateLimited: break
+        }
+        // Not before the first round, which `start` makes.
+        guard hasSnapshot, isSyncDue else { return }
+        Task { await sync(includeBoard: false) }
+    }
+
     /// Lets requests to GitHub go again after the guard stopped them all, and syncs.
     func resumeRequests() {
         requestsStopped = false
@@ -890,12 +911,18 @@ final class AppModel {
         }
     }
 
-    /// Syncs now. Unless it is the timer's round, this also reads the board.
+    /// Syncs now. Unless it is the timer's round, this also reads the board. The app left
+    /// meanwhile, it is finished first.
     func sync(includeBoard: Bool = true) async {
+        await Platform.finishing("Sync") { await syncNow(includeBoard: includeBoard) }
+    }
+
+    private func syncNow(includeBoard: Bool) async {
         // Nothing would be sent; the status says why.
         guard syncState != .syncing, !requestsStopped else { return }
         syncState = .syncing
         lastSyncAttemptAt = Date()
+        cameBackDuringSync = false
         // Alongside the searches and the board, which take many seconds, and whether they work or
         // not: it is two small REST requests. On its own task, which a failed sync doesn't cancel.
         let notes = Task { await refreshInbox() }
@@ -918,6 +945,10 @@ final class AppModel {
         } catch let GraphQLClientError.rateLimited(until) {
             logger.error("Sync rate limited until \(until, privacy: .public)")
             syncState = .rateLimited(until: until)
+        } catch where cameBackDuringSync {
+            logger.info("Sync cut off while the app was away, syncing again: \(error.localizedDescription, privacy: .public)")
+            syncState = .idle
+            await syncNow(includeBoard: includeBoard)
         } catch {
             logger.error("Sync failed: \(String(describing: error), privacy: .public)")
             syncState = .failed(error.localizedDescription)

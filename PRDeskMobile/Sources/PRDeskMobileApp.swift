@@ -22,8 +22,9 @@ struct PRDeskMobileApp: App {
             DeskView()
                 .environment(model)
                 .task { model.start() }
-                // A push that came while the app was suspended may have been dropped.
-                .onChange(of: scenePhase) { if scenePhase == .active { model.fetchHints() } }
+                // A push that came while the app was suspended may have been dropped, and nothing
+                // synced meanwhile.
+                .onChange(of: scenePhase) { if scenePhase == .active { model.cameToFront() } }
         }
         .commands { DeskCommands(model: model) }
     }

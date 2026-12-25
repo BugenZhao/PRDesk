@@ -1039,7 +1039,9 @@ ahead of it ("7d0a972 · 26 commits behind main"), on the Mac too. A note, with 
 copy some commits behind is as good as it was.
 
 **While it is open.** The app syncs on its timer while it is open, and when the list is pulled or
-⌘R asks. It doesn't sync in the background and sends no notifications, so the unread count is on
+⌘R asks. Coming back to the front it syncs at once if a round is due or the last one failed; one on
+its way as the app is left is finished. It starts none in the background (a push from another device
+wakes it only for that device's changes) and sends no notifications, so the unread count is on
 the Inbox's symbol in the app, not on the app's icon (which takes the permission to notify).
 
 **Other devices.** When a write of mine to GitHub has gone through on one device (a comment, a

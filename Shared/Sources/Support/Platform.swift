@@ -51,6 +51,34 @@ enum Platform {
         static let willResignActive = UIApplication.willResignActiveNotification
     #endif
 
+    /// Whether the app runs with nobody looking at it: only iOS has this, where a push wakes an app
+    /// for seconds and it is suspended again, its requests cut off.
+    static var isInBackground: Bool {
+        #if os(macOS)
+            false
+        #else
+            UIApplication.shared.applicationState == .background
+        #endif
+    }
+
+    /// Runs `work` to its end though the app is left meanwhile, for as long as iOS gives it (about
+    /// half a minute).
+    static func finishing(_ name: String, _ work: () async -> Void) async {
+        #if os(macOS)
+            await work()
+        #else
+            var id = UIBackgroundTaskIdentifier.invalid
+            func end() {
+                guard id != .invalid else { return }
+                UIApplication.shared.endBackgroundTask(id)
+                id = .invalid
+            }
+            id = UIApplication.shared.beginBackgroundTask(withName: name) { end() }
+            await work()
+            end()
+        #endif
+    }
+
     /// Asks for the silent pushes CloudKit sends when another device wrote a hint
     /// (`CloudHints`); they need no permission, being shown to nobody.
     static func registerForRemoteNotifications() {
