@@ -295,7 +295,7 @@ final class AppModel {
     /// Whether anything is selected. Observed apart from `selection`, so views that only care
     /// about this (the menu commands) aren't rebuilt each time the selection moves.
     private(set) var hasSelection = false
-    /// Whether the selection is a PR, which has the Commits tab; observed apart from it
+    /// Whether the selection is a PR, which has the Changes tab; observed apart from it
     /// for the same reason.
     private(set) var selectionIsPullRequest = false
 
@@ -563,7 +563,7 @@ final class AppModel {
     private(set) var selectedItemPreviousSeenAt: Date?
     /// Where the selected item's conversation starts, where its header scrolls away with it (iOS).
     private(set) var selectedItemStart = ConversationStart.firstNew
-    /// The selected PR's head when it was opened before, for Commits' "since you last looked".
+    /// The selected PR's head when it was opened before, for Changes' "since you last looked".
     private(set) var selectedItemPreviousSeenHead: String?
     /// The selected item, if the user opened it (rather than the table selecting it); its head is
     /// stored as seen as its detail comes in.
@@ -1638,7 +1638,7 @@ final class AppModel {
     }
 
     /// The last opened link, until the selection moves to another item: the conversation goes to
-    /// the place it names once it shows it, and the Commits tab to the changes, the file and the
+    /// the place it names once it shows it, and the Changes tab to the changes, the file and the
     /// lines.
     private(set) var openedLink: OpenedLink?
 

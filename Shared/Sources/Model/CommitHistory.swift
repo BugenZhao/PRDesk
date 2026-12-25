@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the Commits tab diffs: the whole PR, one commit, or from one commit to another.
+/// What the Changes tab diffs: the whole PR, one commit, or from one commit to another.
 enum CommitRange: Hashable, Sendable {
     /// Everything: the PR's own files, with their Viewed boxes.
     case all
@@ -31,7 +31,7 @@ enum CommitRange: Hashable, Sendable {
     }
 }
 
-/// A PR's commits and force pushes as the Commits tab lists them, and the ranges it offers.
+/// A PR's commits and force pushes as the Changes tab lists them, and the ranges it offers.
 struct CommitHistory: Sendable {
     struct Push: Identifiable, Sendable {
         var id: String

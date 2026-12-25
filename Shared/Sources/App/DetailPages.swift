@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The detail's web pages and what the Commits tab shows, kept above the panes: the detail moves
+/// The detail's web pages and what the Changes tab shows, kept above the panes: the detail moves
 /// (beside the list or over the whole window on the Mac, between columns on an iPad), and the
 /// pages with their scroll positions and loaded diffs, and the range picked, must outlive that.
 @MainActor
@@ -12,7 +12,7 @@ final class DetailPages {
     private var latestReview: CommitsState?
     private var latestConversation: ConversationState?
 
-    /// What the Commits tab shows of a PR: the same for as long as it is the one shown, and new
+    /// What the Changes tab shows of a PR: the same for as long as it is the one shown, and new
     /// for another, so a selection and a range don't carry over.
     func review(of item: Item) -> CommitsState {
         if let latestReview, latestReview.itemID == item.id { return latestReview }
@@ -100,7 +100,7 @@ final class ConversationState {
     func step(_ offset: Int) { page.run("PRDesk.stepEntry(\(offset))") }
 }
 
-/// The Commits tab's state for one PR.
+/// The Changes tab's state for one PR.
 @MainActor
 @Observable
 final class CommitsState {

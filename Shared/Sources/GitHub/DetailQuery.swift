@@ -141,7 +141,7 @@ enum DetailQuery {
     \(threadFragment)
     """
 
-    /// A PR's latest commits, oldest first, for the Commits tab.
+    /// A PR's latest commits, oldest first, for the Changes tab.
     static let commits = """
     query($owner: String!, $name: String!, $number: Int!) {
       repository(owner: $owner, name: $name) {

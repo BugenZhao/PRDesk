@@ -178,7 +178,7 @@ private struct TellsInSight: ViewModifier {
     @State private var viewer = UUID()
 
     func body(content: Content) -> some View {
-        // On an iPad the page is there beside the Commits tab's, off the pane.
+        // On an iPad the page is there beside the Changes tab's, off the pane.
         let isInSight = isActive && (item.kind == .issue || model.detailTab == .conversation)
         content
             .onReceive(NotificationCenter.default.publisher(for: Platform.didBecomeActive)) { _ in isActive = true }

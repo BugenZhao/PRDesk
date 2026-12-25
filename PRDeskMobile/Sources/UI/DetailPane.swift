@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The selected item: its header, then Conversation / Commits / Files, as in the Mac's detail
+/// The selected item: its header, then Conversation / Changes, as in the Mac's detail
 /// pane. Beside the list or under it in a split view, pushed over it on a phone; either way it
 /// shows the model's selection, and its pages belong to the desk, so a layout change keeps them.
 ///
@@ -380,7 +380,7 @@ private struct ActivePage<Content: View>: View {
     }
 }
 
-/// Conversation and Commits as segments. Picking one slides to it.
+/// Conversation and Changes as segments. Picking one slides to it.
 private struct DetailTabs: View {
     @Environment(AppModel.self) private var model
 
@@ -390,7 +390,7 @@ private struct DetailTabs: View {
             set: { model.detailTab = $0 }
         )) {
             Text("Conversation").tag(AppModel.DetailTab.conversation)
-            Text("Commits").tag(AppModel.DetailTab.commits)
+            Text("Changes").tag(AppModel.DetailTab.commits)
         }
         .pickerStyle(.segmented)
     }

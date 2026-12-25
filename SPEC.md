@@ -390,7 +390,7 @@ parity, so they are on the Dashboard, in a group of their own.
 ## 4. Main window
 
 ```
-┌ Toolbar:                 Dashboard | Parity n | Inbox n     🔍 Filter (/)  ⟳  ▣ │    Conversation | Commits     ┐
+┌ Toolbar:                 Dashboard | Parity n | Inbox n     🔍 Filter (/)  ⟳  ▣ │    Conversation | Changes     ┐
 ├ List ─────────────────────────────────────────────┬ Detail ────────────────────────────────────────────┤
 │                                                   │ #56492 [Core] Extensible KV cache                  │
 │ ▾ Recently viewed 8                               │ njhill ◆◆  Draft  ● CI 16 failed                   │
@@ -551,13 +551,13 @@ well
 | `l` | Go to the linked PR: the other end of a parity pair (§3.2), whichever tab it is in: a staging PR's adopted or promoted upstream PR, or an upstream PR's staging PR; else a fork PR's twin upstream, or its fork PR (§3.4) (also Go to Linked PR in the row's context menu) |
 | `a` | Add to Desk: keep an item opened from a link (§6), in Triage |
 | `c` | Focus the comment box |
-| `⌥⌘C` | In Commits, copy the diff's selected lines as a Markdown `diff` block (§6), wherever the keyboard is |
+| `⌥⌘C` | In Changes, copy the diff's selected lines as a Markdown `diff` block (§6), wherever the keyboard is |
 | `⌘R` | Sync now |
 | `⌘1` / `⌘2` / `⌘3` | Switch to Dashboard / Parity / Inbox |
-| `f`, `⌥⌘1` / `⌥⌘2` | Switch a PR's detail between Conversation and Commits / to either, while typing too |
+| `f`, `⌥⌘1` / `⌥⌘2` | Switch a PR's detail between Conversation and Changes / to either, while typing too |
 | `i`, `⌘I` | Show / hide the detail pane (kept across relaunches); in the focus, back to the list with the pane hidden. `⌘I` works while typing too |
 | `d`, `⌘D` | Focus on Detail: the detail has the whole window, for reviewing; again, Back to List (§6, Focus); `⌘D` works while typing too. Also the button at the pane's top left. A double-click on the pane's divider widens it as far as it goes, and back: 1000 pt, the tree and a conversation about as wide as in the focus, or what leaves the list its 560 |
-| In the focus | `d` or `esc` back to the list; `⇧J` / `⇧K` the list's next / previous item; `j` / `k` the next / previous comment or thread in Conversation, file in Commits, where `v` marks the current file (the outlined one) viewed and goes to the next that isn't. The rest are as in the list |
+| In the focus | `d` or `esc` back to the list; `⇧J` / `⇧K` the list's next / previous item; `j` / `k` the next / previous comment or thread in Conversation, file in Changes, where `v` marks the current file (the outlined one) viewed and goes to the next that isn't. The rest are as in the list |
 | `⌃⌥⌘D` | Global: open the issue / PR of Yab's current tab in the desk (§6, back to the desk from the browser) |
 | `⌘V` | Outside text fields (in the list or the detail pages, or with nothing focused), open the issue / PR the link on the clipboard points to |
 | `⌥↑` / `⌥↓` | Move along the selected PR's stack to the next level (toward the base / the top, §6) |
@@ -696,7 +696,7 @@ the iPad to read rather than work out again (§9, Badges).
     become spaces). The new title shows in the header and the list at once and the old one comes
     back if the write fails
   - **Co-authors**: after the author, who the PR's one commit on `main` will be by besides them once
-    it is squashed, as in the Commits tab: up to three avatars and "+3" (only "+6" where there is
+    it is squashed, as in the Changes tab: up to three avatars and "+3" (only "+6" where there is
     no room), nothing where there is no one. Clicking them lists everyone with their badges, "6
     co-authors when squashed". By GitHub's own rule (it held for 98 of 100 merged PRs, the other two
     crediting fewer): the authors and co-authors of all the PR's commits.
@@ -737,8 +737,8 @@ the iPad to read rather than work out again (§9, Badges).
     changes and Close; with nothing written yet all of the button is that menu. In a window too
     narrow for the 820 pt between the two (about 1440 pt with the outline, 1170 without), it is
     under the conversation, as wide, with all its buttons in a row
-  - Commits has its list of commits in a popover from the range's name, leaving the height to the
-    diff
+  - Changes has its list of commits in a popover from the range's name, as on iOS, leaving the
+    height to the diff
 - **Actions**: Status (Triage / Desk / Tray / Shelf / Attic), Priority (High / Medium / Low /
   none) and Area (by its short name) as menu buttons, each as wide as what is set (a pop-up is as
   wide as its longest option, and the areas' full names took the row's room), or its own name in gray
@@ -761,7 +761,7 @@ the iPad to read rather than work out again (§9, Badges).
       name again
     - A push of one commit is one line, with its sha and title; of several, a line for each below. A
       force push to the commit pushed right before it is the same push: "force-pushed 2 commits".
-      A commit's co-authors are at its line's end, as in the Commits tab
+      A commit's co-authors are at its line's end, as in the Changes tab
   - **Outline**: the conversation as a tree, as the file tree is to a diff. In the focus and in a
     pane 900 pt wide or more it is beside the page, put away by the bar's first button (remembered);
     in a narrower one that button has it in a popover. It is there however short the conversation:
@@ -805,12 +805,12 @@ the iPad to read rather than work out again (§9, Badges).
     who); clicking one adds or removes mine; a smiley button on card and inline comment headers
     (shown on hover) offers all 8. Clicks take effect locally first and revert if the write fails
   - New content since the last view is highlighted, and the page scrolls to the first new item
-- **Commits**: the PR's changes, fetched again once the PR is pushed to or goes to another base, as one
+- **Changes**: the PR's changes, fetched again once the PR is pushed to or goes to another base, as one
   `WKWebView` page of files and their diffs, under a bar
   saying what they are (the range, files, +/− without tests, all of it in the tooltip; each file's header has all of its +/−, each side in a color between the red or green and gray by its share of production lines, a test file's gray, and its test lines are marked at the edge of their numbers;
   how many are viewed; the diff's options behind
   a button at its end), and the PR's latest 100 commits, newest first, folded away under the bar
-  (a chevron with the commit count at its start shows or hides them, remembered). Each row: the commit's CI as a dot, the author's avatar, the short
+  (on the Mac a chevron with the commit count at its start shows or hides them, remembered; iOS, §9). Each row: the commit's CI as a dot, the author's avatar, the short
   sha, the headline (tags dimmed, and shortened in every row once one doesn't fit, as in the
   stack), "new" for commits since the viewer last opened the PR, and the age (hover for the
   author and size; right-click to open it on GitHub or copy the sha). Force pushes sit between
@@ -953,7 +953,7 @@ the iPad to read rather than work out again (§9, Badges).
       opens, and what was linked is ringed for two seconds. Automation hidden there shows if it is
       what the link names, until another link or item is opened. A place the detail doesn't have
       may be newer than it: the detail is fetched again, once
-    - In the Commits tab: all changes (`/files`, `/changes`), one commit (`/commits/<sha>`,
+    - In the Changes tab: all changes (`/files`, `/changes`), one commit (`/commits/<sha>`,
       `/changes/<sha>`), everything up to one (`/files/<sha>`, as GitHub links a review's files), a stretch
       (`/files/<a>..<b>`); as rows of the list where they are ones, else (commits pushed over since)
       as a range of its own, named in the bar. With `#diff-…`, the file is opened and gone to, and with
@@ -974,7 +974,7 @@ the iPad to read rather than work out again (§9, Badges).
     other repositories (which the system previews on iOS); a link to a comment shows its item
 - **Handoff**: the item being looked at is offered on my other devices (the Mac's Dock, the
   iPad's, the phone's app switcher), and picking it there opens the same item on the same tab
-  (Conversation or Commits), by the rules for links below (also when it starts the app:
+  (Conversation or Changes), by the rules for links below (also when it starts the app:
   the link waits for the stored items to be read). The activity is the item's
   page on GitHub, so a device without the app opens it in a browser. Between the Mac, the iPad
   and the iPhone alike; it is the system's Handoff, which needs the apps signed by one team and
@@ -1015,7 +1015,7 @@ the iPad to read rather than work out again (§9, Badges).
   shortcut
   - PRs: Comment / Approve / Request changes, submitted as a whole review with a body
   - Issues: Comment only
-  - Inline code comments are for v2, in Commits
+  - Inline code comments are for v2, in Changes
 
 ## 7. Local state (SQLite)
 
@@ -1122,7 +1122,7 @@ one out, with its own button, edge swipe and animation), the list its sidebar:
 │ ▾ Good 5                 │ author · Open · CI    │   ├ Detail (the whole width) ───────────────────┤
 │  title              7h   │ opened 2d · x → main  │   │ #69856 [RF] Count …                         │
 │  #n author · event me ✓● │ [Triage Desk …] [HML–]│   │ author · Open · CI                          │
-│                          │ Conversation|Commits|…│   │ (◧ brings the list over it; picking a row   │
+│                          │ Conversation|Changes|…│   │ (◧ brings the list over it; picking a row   │
 │ ⟳                   •••  │ …                   ✎ │   │  puts the list away again)                ✎ │
 └──────────────────────────┴───────────────────────┘   └─────────────────────────────────────────────┘
 ```
@@ -1252,7 +1252,13 @@ Either page pulled down refreshes the item too, with the system's control.
 Back and forward (§6) are one capsule at the leading end of the bar at the pane's foot, across from
 the composer's button: not there until there is somewhere to go, then both, the one with nowhere to
 go dimmed. In
-Commits a tap picks one commit (again for the preset) and a row's menu extends the selection to it.
+Changes the commits aren't listed over the diff: the bar begins with what it shows (`All changes · 12
+commits`; the accent's color with less than all of it, e.g. one commit's headline, `3 of 12 commits`), a
+button for the presets and the commits, in one list in the system's popover, or a sheet from half a
+phone's height. A tap picks one commit (again for the preset) and a row's menu extends the selection
+to it; either puts the list away. A commit's row is the Mac's without the sha, which leaves its headline
+the room. The bar of a phone leaves out how many files there are beside how
+many are viewed, which says it as well.
 A diff's options (Wrap Lines, Expand All, Collapse All) are behind ••• at the end of its bar, which
 has to fit a phone. The outline and the file tree (§6) are behind a button at the leading end of
 the bar at the pane's foot, the one of the tab showing: beside the page where the pane has the room
@@ -1260,8 +1266,8 @@ the bar at the pane's foot, the one of the tab showing: beside the page where th
 as tall as its rows need, up to the window's height, or a sheet on a phone (all of the height for more
 than 9 rows, else half; dragged between the two), which a pick puts away. Show Whole File is in a file's ⋯.
 
-A pull request's Conversation and Commits are pages side by side: a swipe turns them, as do the
-tabs, and each keeps its own place. Commits loads when first shown or swiped towards.
+A pull request's Conversation and Changes are pages side by side: a swipe turns them, as do the
+tabs, and each keeps its own place. Changes loads when first shown or swiped towards.
 
 A write (§4's status bar lists them) says how it goes in a capsule of glass over the pane's foot,
 above the bar there or the open composer, in the Mac status bar's words: a spinner, then a green

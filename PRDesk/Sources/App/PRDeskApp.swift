@@ -99,7 +99,7 @@ private struct AppCommands: Commands {
             Button("Conversation") { model.detailTab = .conversation }
                 .keyboardShortcut("1", modifiers: [.command, .option])
                 .disabled(!model.selectionIsPullRequest)
-            Button("Commits") { model.detailTab = .commits }
+            Button("Changes") { model.detailTab = .commits }
                 .keyboardShortcut("2", modifiers: [.command, .option])
                 .disabled(!model.selectionIsPullRequest)
         }

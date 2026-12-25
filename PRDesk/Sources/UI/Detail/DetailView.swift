@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The selected item: header, then Conversation / Commits. The right-hand pane, or, with the focus
+/// The selected item: header, then Conversation / Changes. The right-hand pane, or, with the focus
 /// on (`DetailFocus`), the whole window under a header of two lines.
 struct DetailView: View {
     @Environment(AppModel.self) private var model
@@ -101,7 +101,7 @@ struct PaneToolbar: ViewModifier {
     }
 }
 
-/// The Conversation / Commits tabs, over the pane or in the focus's toolbar.
+/// The Conversation / Changes tabs, over the pane or in the focus's toolbar.
 struct DetailTabs: View {
     @Environment(AppModel.self) private var model
 
@@ -109,7 +109,7 @@ struct DetailTabs: View {
         @Bindable var model = model
         Picker("View", selection: $model.detailTab) {
             Text("Conversation").tag(DetailView.DetailTab.conversation)
-            Text("Commits").tag(DetailView.DetailTab.commits)
+            Text("Changes").tag(DetailView.DetailTab.commits)
         }
         .pickerStyle(.segmented)
         .labelsHidden()

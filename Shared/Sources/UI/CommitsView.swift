@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// A PR's changes: everything (with GitHub's Viewed boxes), since the viewer's last review, since
-/// they last looked, one commit, a stretch of commits, or a force push, picked from the commits
-/// listed above the diff (folded away unless asked for).
+/// they last looked, one commit, a stretch of commits, or a force push, picked from a list out of
+/// the bar (over the diff beside the Mac's list, folded away unless asked for).
 struct CommitsView: View {
     @Environment(AppModel.self) private var model
     let item: Item
@@ -23,8 +23,13 @@ struct CommitsView: View {
     @State private var listWidth: CGFloat = 0
     @AppStorage("wrapDiffLines") private var wrapLines = true
     @AppStorage("diffLayout") private var layout = DiffLayout.auto
-    /// Whether the commits are listed over the diff; folded, the bar alone says what it shows.
-    @AppStorage("showsCommitList") private var showsList = false
+    #if os(macOS)
+        /// Whether the commits are listed over the diff; folded, the bar alone says what it shows.
+        @AppStorage("showsCommitList") private var showsList = false
+    #else
+        /// Whether the bar has a phone's width, with no room for the number of files twice.
+        @State private var isNarrow = false
+    #endif
 
     private var page: WebDocument { state.page }
 
@@ -63,15 +68,20 @@ struct CommitsView: View {
                     toolbar(history, range: range)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
-                    if showsList, !isFocused {
-                        Divider()
-                        list(history)
-                            .frame(height: min(CGFloat(listRowCount(history)) * RowMetrics.commitRowHeight + 10, 200))
-                    }
+                    #if os(macOS)
+                        if showsList, !isFocused {
+                            Divider()
+                            list(history)
+                                .frame(height: min(CGFloat(history.rows.count) * RowMetrics.commitRowHeight + 10, 200))
+                        }
+                    #endif
                 }
             }
         }
         .onGeometryChange(for: Bool.self) { $0.size.width >= CommitsState.widthForTree } action: { hasRoomForTree = $0 }
+        #if os(iOS)
+            .onGeometryChange(for: Bool.self) { $0.size.width < 500 } action: { isNarrow = $0 }
+        #endif
         // The range alone doesn't say it: the whole PR's stays "all" when more is pushed.
         .task(id: Shown(range: range, merge: merge?.oid, ends: range == .all ? ends : nil, refreshes: model.diffRefreshes)) {
             if merge == nil { await load(range) }
@@ -160,8 +170,8 @@ struct CommitsView: View {
 
     // MARK: List
 
-    private func list(_ history: CommitHistory) -> some View {
-        #if os(macOS)
+    #if os(macOS)
+        private func list(_ history: CommitHistory) -> some View {
             List(selection: $state.selection) {
                 ForEach(history.rows) { row in
                     rowView(row)
@@ -171,42 +181,8 @@ struct CommitsView: View {
             .listStyle(.plain)
             .environment(\.defaultMinListRowHeight, 22)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
-        #else
-            // No selection without edit mode here: a tap picks one commit (again to go back to the
-            // preset), and its menu extends the selection to it or picks a force push folded
-            // into it. The menu shows the commit's whole message above it, what the pointer's
-            // tooltip shows on the Mac.
-            List {
-                ForEach(history.compactRows) { row in
-                    compactRowView(row)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            guard let commit = row.commit else { return }
-                            state.selection = state.selection == [commit.oid] ? [] : [commit.oid]
-                        }
-                        .listRowBackground(rowBackground(row))
-                        .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
-                }
-            }
-            .listStyle(.plain)
-            .environment(\.defaultMinListRowHeight, RowMetrics.commitRowHeight)
-            // The pager lets its pages draw past their edges, which would reach this list too:
-            // its rows, scrolled, drew over the bar above it.
-            .scrollClipDisabled(false)
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
-        #endif
-    }
+        }
 
-    private func listRowCount(_ history: CommitHistory) -> Int {
-        #if os(macOS)
-            history.rows.count
-        #else
-            history.compactRows.count
-        #endif
-    }
-
-    #if os(macOS)
         @ViewBuilder
         private func rowView(_ row: CommitHistory.Row) -> some View {
             switch row {
@@ -216,18 +192,43 @@ struct CommitsView: View {
                 PushRow(push: push)
             }
         }
-    #endif
 
-    #if os(iOS)
+        /// A force push whose ends aren't known has nothing to compare.
+        private func isSelectable(_ row: CommitHistory.Row) -> Bool {
+            if case let .push(push) = row { return push.before != nil && push.after != nil }
+            return true
+        }
+    #else
+        /// No selection without edit mode here: a tap picks one commit (again to go back to the
+        /// preset), and its menu extends the selection to it or picks a force push folded
+        /// into it. The menu shows the commit's whole message above it, what the pointer's
+        /// tooltip shows on the Mac.
+        private func compactRows(_ history: CommitHistory) -> some View {
+            let picked = pickedCommits(history)
+            return ForEach(history.compactRows) { row in
+                compactRowView(row, picked: picked)
+                    .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
+                    .listRowBackground(rowBackground(row, picked: picked))
+            }
+        }
+
+        /// The commits of the stretch picked, those between its ends too.
+        private func pickedCommits(_ history: CommitHistory) -> Set<String> {
+            let indices = history.commits.indices.filter { state.selection.contains(history.commits[$0].oid) }
+            guard let low = indices.first, let high = indices.last else { return [] }
+            return Set(history.commits[low ... high].map(\.oid))
+        }
+
         @ViewBuilder
-        private func compactRowView(_ row: CommitHistory.CompactRow) -> some View {
+        private func compactRowView(_ row: CommitHistory.CompactRow, picked: Set<String>) -> some View {
             let selectPush: (CommitHistory.Push) -> Void = { state.selection = [CommitHistory.Row.pushPrefix + $0.id] }
             if let commit = row.commit {
-                let canExtend = !state.selection.isEmpty && !state.selection.contains(commit.oid)
-                    && !state.selection.contains { $0.hasPrefix(CommitHistory.Row.pushPrefix) }
+                let canExtend = !picked.isEmpty && !picked.contains(commit.oid)
                 CommitRow(
                     commit: commit, isNew: row.isNew, shortensTags: shortensTags, pullURL: item.url,
-                    pushes: row.pushes, selectPush: selectPush,
+                    pushes: row.pushes,
+                    select: { state.selection = state.selection == [commit.oid] ? [] : [commit.oid] },
+                    selectPush: selectPush,
                     extend: canExtend ? { state.selection.insert(commit.oid) } : nil
                 )
             } else {
@@ -236,20 +237,14 @@ struct CommitsView: View {
         }
 
         /// A chosen commit in the accent's tint; a row holding the chosen force push in orange.
-        private func rowBackground(_ row: CommitHistory.CompactRow) -> Color {
-            if let commit = row.commit, state.selection.contains(commit.oid) { return Color.accentColor.opacity(0.18) }
+        private func rowBackground(_ row: CommitHistory.CompactRow, picked: Set<String>) -> Color? {
+            if let commit = row.commit, picked.contains(commit.oid) { return Color.accentColor.opacity(0.18) }
             if row.pushes.contains(where: { state.selection.contains(CommitHistory.Row.pushPrefix + $0.id) }) {
                 return Color.orange.opacity(0.15)
             }
-            return .clear
+            return nil
         }
     #endif
-
-    /// A force push whose ends aren't known has nothing to compare.
-    private func isSelectable(_ row: CommitHistory.Row) -> Bool {
-        if case let .push(push) = row { return push.before != nil && push.after != nil }
-        return true
-    }
 
     /// Whether every headline's tags are shortened: when any row's wouldn't fit with them in full,
     /// as the stack does, so a tag reads the same in every row.
@@ -265,10 +260,15 @@ struct CommitsView: View {
         }
         func needed(_ commit: PRCommit, isNew: Bool, pushes: Int) -> CGFloat {
             let title = TitleMarkup.pieces(commit.messageTitle).reduce(0) { $0 + measure($1.text, $1.isCode ? mono : body) }
-            // The row's insets, then CI dot, avatar, sha, title, co-authors, "new", pushes and age
-            // with their gaps.
-            var needed = 2 * 12 + 7 + 6 + 16 + 6 + measure(commit.shortOid, mono) + 6
-                + title + 4 + measure(commit.committedAt.compactAge(), digits)
+            // The row's insets, then CI dot, avatar, title, co-authors, "new", pushes and age with
+            // their gaps.
+            var needed = 2 * 12 + 7 + 6 + 16 + 6 + title + 4 + measure(commit.committedAt.compactAge(), digits)
+            #if os(macOS)
+                needed += measure(commit.shortOid, mono) + 6
+            #else
+                // The list's own margins, outside its rows (16 on a phone, 20 on an iPad).
+                needed += 2 * 20
+            #endif
             let coAuthors = CoAuthorStack.width(for: commit.coAuthors ?? []) { measure($0, caption2) }
             if coAuthors > 0 { needed += coAuthors + 6 }
             if isNew { needed += measure("new", caption) + 10 + 6 }
@@ -294,13 +294,15 @@ struct CommitsView: View {
         HStack(spacing: 6) {
             #if os(macOS)
                 treeButton
-            #endif
-            if isFocused {
+                if isFocused {
+                    rangeButton(history, range: range)
+                } else {
+                    listToggle(history)
+                    presetMenu(history, range: range)
+                }
+            #else
                 rangeButton(history, range: range)
-            } else {
-                listToggle(history)
-                presetMenu(history, range: range)
-            }
+            #endif
 
             if history.isRewritten(range) {
                 Image(systemName: "exclamationmark.triangle")
@@ -308,8 +310,12 @@ struct CommitsView: View {
                     .help("Force-pushed since: a rebase onto the base branch shows up here too")
             }
             if skippedMerge(history, range: range) == nil, let loaded = state.loaded, loaded.range == range {
-                Text("\(loaded.files.count) file\(loaded.files.count == 1 ? "" : "s")")
-                    .padding(.leading, 4)
+                let viewed = range == .all ? model.viewedFiles[item.id] : nil
+                if showsFileCount(besides: viewed) {
+                    Text("\(loaded.files.count) file\(loaded.files.count == 1 ? "" : "s")")
+                        .fixedSize()
+                        .padding(.leading, 4)
+                }
                 let additions = loaded.files.reduce(0) { $0 + $1.additions }
                 let deletions = loaded.files.reduce(0) { $0 + $1.deletions }
                 // Without tests, as the list's sizes, all of it in the tooltip.
@@ -317,8 +323,9 @@ struct CommitsView: View {
                     Text(verbatim: "+\(additions - loaded.testAdditions)").foregroundStyle(Color.diffAdded)
                     Text(verbatim: "−\(deletions - loaded.testDeletions)").foregroundStyle(Color.diffRemoved)
                 }
+                .fixedSize()
                 .help(loaded.testAdditions + loaded.testDeletions > 0 ? "+\(additions) −\(deletions) with tests" : "")
-                if range == .all, let viewed = model.viewedFiles[item.id] {
+                if let viewed {
                     let count = loaded.files.count { viewed[$0.filename] == .viewed }
                     Text("\(count) / \(loaded.files.count) viewed")
                         .fixedSize()
@@ -332,6 +339,15 @@ struct CommitsView: View {
         .lineLimit(1)
         .font(.caption.monospacedDigit())
         .controlSize(.small)
+    }
+
+    /// Not in a phone's width beside "5 / 14 viewed", which says it as well.
+    private func showsFileCount(besides viewed: [String: FileViewedState]?) -> Bool {
+        #if os(iOS)
+            viewed == nil || !isNarrow
+        #else
+            true
+        #endif
     }
 
     #if os(macOS)
@@ -354,69 +370,148 @@ struct CommitsView: View {
                     .frame(width: 340, height: 440)
             }
         }
+
+        /// Lists the commits over the diff, or folds them away.
+        private func listToggle(_ history: CommitHistory) -> some View {
+            Button {
+                withAnimation(.snappy(duration: 0.2)) { showsList.toggle() }
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "chevron.right")
+                        .font(.caption2.weight(.semibold))
+                        .rotationEffect(.degrees(showsList ? 90 : 0))
+                    Text(Self.count(history.commits.count, "commit"))
+                        .fixedSize()
+                }
+                .foregroundStyle(.secondaryText)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(showsList ? "Hide the commits" : "Show the commits")
+        }
+
+        private func presetMenu(_ history: CommitHistory, range: CommitRange) -> some View {
+            Menu {
+                ForEach(CommitHistory.Preset.allCases, id: \.self) { option in
+                    Button(option.title) {
+                        state.show(option)
+                    }
+                    .disabled(history.range(option) == nil)
+                }
+            } label: {
+                title(history, range: range)
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+        }
     #endif
 
-    /// Lists the commits over the diff, or folds them away.
-    private func listToggle(_ history: CommitHistory) -> some View {
-        Button {
-            withAnimation(.snappy(duration: 0.2)) { showsList.toggle() }
-        } label: {
-            HStack(spacing: 3) {
-                Image(systemName: "chevron.right")
-                    .font(.caption2.weight(.semibold))
-                    .rotationEffect(.degrees(showsList ? 90 : 0))
-                Text(Self.count(history.commits.count, "commit"))
-                    .fixedSize()
-            }
-            .foregroundStyle(.secondaryText)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .help(showsList ? "Hide the commits" : "Show the commits")
-    }
-
-    private func presetMenu(_ history: CommitHistory, range: CommitRange) -> some View {
-        Menu {
-            ForEach(CommitHistory.Preset.allCases, id: \.self) { option in
-                Button(option.title) {
-                    state.show(option)
-                }
-                .disabled(history.range(option) == nil)
-            }
-        } label: {
-            title(history, range: range)
-        }
-        #if os(macOS)
-            .menuStyle(.borderlessButton)
-        #endif
-        .fixedSize()
-    }
-
-    /// With the focus on: what the diff shows, with the presets and the commits to pick from in a
-    /// popover, so the diff has the height.
+    /// With the Mac's focus on, and on iOS: what the diff shows, with the presets and the commits to
+    /// pick from in a popover (a sheet on a phone), so the diff has the height.
     private func rangeButton(_ history: CommitHistory, range: CommitRange) -> some View {
         Button { showsRanges.toggle() } label: {
             HStack(spacing: 4) {
-                title(history, range: range)
-                Text("· \(Self.count(history.commits.count, "commit"))").foregroundStyle(.secondaryText)
+                title(history, range: range).foregroundStyle(rangeStyle)
+                if state.selection.isEmpty { commitCount(history) }
                 Image(systemName: "chevron.down").font(.caption2.weight(.semibold)).foregroundStyle(.tertiaryText)
             }
-            .fixedSize()
+            #if os(macOS)
+                .fixedSize()
+            #endif
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .help("Choose which commits' changes to show")
-        .popover(isPresented: $showsRanges, arrowEdge: .bottom) {
+        .popover(isPresented: $showsRanges, arrowEdge: Self.pickerArrowEdge) { rangePicker(history) }
+    }
+
+    /// Below the bar on both, where the room is: the Mac names the button's edge, iOS the popover's.
+    private static var pickerArrowEdge: Edge {
+        #if os(macOS)
+            .bottom
+        #else
+            .top
+        #endif
+    }
+
+    /// Beside the range's name; on a phone it gives way to a big diff's numbers, all or nothing.
+    @ViewBuilder
+    private func commitCount(_ history: CommitHistory) -> some View {
+        let text = Text("· \(Self.count(history.commits.count, "commit"))").foregroundStyle(.secondaryText)
+        #if os(macOS)
+            text
+        #else
+            ViewThatFits(in: .horizontal) {
+                text.fixedSize()
+                Color.clear.frame(width: 0, height: 0)
+            }
+        #endif
+    }
+
+    /// In the accent's color while the diff shows less than all of the PR.
+    private var rangeStyle: AnyShapeStyle {
+        #if os(iOS)
+            if !isChosen(.all) { return AnyShapeStyle(.tint) }
+        #endif
+        return AnyShapeStyle(.primary)
+    }
+
+    /// Whether the diff shows this preset, rather than what was picked of the commits or a link's.
+    private func isChosen(_ preset: CommitHistory.Preset) -> Bool {
+        state.selection.isEmpty && state.linkedRange == nil && (state.preset ?? .all) == preset
+    }
+
+    #if os(iOS)
+        /// One list of the presets and the commits, as tall as its rows as far as there is room (the
+        /// system sees to that), or a sheet that starts at half a phone's height. A pick puts it away.
+        private func rangePicker(_ history: CommitHistory) -> some View {
+            List {
+                Section {
+                    ForEach(CommitHistory.Preset.allCases, id: \.self) { option in
+                        Button {
+                            state.show(option)
+                            showsRanges = false
+                        } label: {
+                            HStack {
+                                Text(option.title)
+                                    .foregroundStyle(history.range(option) == nil ? .tertiaryText : AnyShapeStyle(Color.primary))
+                                Spacer(minLength: 8)
+                                if isChosen(option) { Image(systemName: "checkmark").fontWeight(.semibold) }
+                            }
+                        }
+                        .disabled(history.range(option) == nil)
+                        .accessibilityAddTraits(isChosen(option) ? .isSelected : [])
+                        .listRowInsets(.vertical, 0)
+                    }
+                }
+                Section(Self.count(history.commits.count, "Commit")) { compactRows(history) }
+            }
+            // Not the bar's caption, which what comes out of it takes on.
+            .font(.subheadline)
+            // Closer than the system's rows, which are for a few choices in larger type.
+            .environment(\.defaultMinListRowHeight, RowMetrics.commitRowHeight)
+            .listSectionSpacing(.compact)
+            .contentMargins(.vertical, 16, for: .scrollContent)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { listWidth = $0 }
+            .onChange(of: state.selection) { showsRanges = false }
+            .frame(
+                minWidth: 340, idealWidth: 560,
+                minHeight: 200, idealHeight: CGFloat(history.compactRows.count + CommitHistory.Preset.allCases.count) * RowMetrics.commitRowHeight + 76
+            )
+            .presentationDetents([.medium, .large])
+            .presentationDragIndicator(.visible)
+        }
+    #else
+        private func rangePicker(_ history: CommitHistory) -> some View {
             VStack(alignment: .leading, spacing: 0) {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(CommitHistory.Preset.allCases, id: \.self) { option in
-                        let isChosen = state.selection.isEmpty && state.linkedRange == nil && (state.preset ?? .all) == option
                         Button {
                             state.show(option)
                             showsRanges = false
                         } label: {
                             HStack(spacing: 6) {
-                                Image(systemName: "checkmark").opacity(isChosen ? 1 : 0)
+                                Image(systemName: "checkmark").opacity(isChosen(option) ? 1 : 0)
                                 Text(option.title)
                                 Spacer(minLength: 0)
                             }
@@ -430,12 +525,12 @@ struct CommitsView: View {
                 Divider()
                 // Stays open: a stretch of commits takes more than one click.
                 list(history)
-                    .frame(height: min(CGFloat(listRowCount(history)) * RowMetrics.commitRowHeight + 10, 360))
+                    .frame(height: min(CGFloat(history.rows.count) * RowMetrics.commitRowHeight + 10, 360))
             }
             .font(.callout)
             .frame(width: 520)
         }
-    }
+    #endif
 
     private static func count(_ count: Int, _ noun: String) -> String {
         "\(count) \(noun)\(count == 1 ? "" : "s")"
@@ -447,11 +542,17 @@ struct CommitsView: View {
         guard !state.selection.isEmpty || state.linkedRange != nil else { return Text((state.preset ?? .all).title) }
         switch range {
         case let .commit(oid):
+            #if os(iOS)
+                // By its headline, as the list has it.
+                if let commit = history.commit(matching: oid) {
+                    return Text(verbatim: String(TitlePrefix.split(commit.messageTitle).rest.replacing("`", with: "")))
+                }
+            #endif
             return Text("Commit \(sha(history.commit(matching: oid)?.shortOid ?? String(oid.prefix(7))))")
         case let .compare(base, head):
             let indices = history.commits.indices.filter { state.selection.contains(history.commits[$0].oid) }
             if let low = indices.first, let high = indices.last {
-                return Text("\(high - low + 1) commits")
+                return Text("\(high - low + 1) of \(Self.count(history.commits.count, "commit"))")
             }
             if state.linkedRange != nil {
                 // Up to a commit, from the branch the PR is to; or between two.
@@ -558,11 +659,12 @@ private struct CommitRow: View {
     let pullURL: String
     /// The force pushes folded into the row (iOS lists them in the commit's menu, not as rows).
     var pushes: [CommitHistory.Push] = []
+    var select: () -> Void = {}
     var selectPush: ((CommitHistory.Push) -> Void)?
     var extend: (() -> Void)?
 
-    /// A size under the page's text on iOS, as the diff's file headers below are; the Mac's
-    /// rows are a size up from those, as its list rows are.
+    /// The Mac's rows are a size up from the diff's file headers below, as its list rows are; iOS's
+    /// are close, so in small type.
     #if os(macOS)
         static let font = Font.callout
         static let textStyle = PlatformFont.TextStyle.callout
@@ -581,7 +683,7 @@ private struct CommitRow: View {
                 .help("\(commit.tooltipMessage())\n\n\(byline)")
                 .contextMenu { menu }
         #else
-            line
+            Button(action: select) { line }
                 .contextMenu { menu } preview: {
                     CommitMessageCard(commit: commit)
                 }
@@ -623,12 +725,15 @@ private struct CommitRow: View {
                     .frame(width: 7, height: 7)
             }
             AvatarView(login: commit.author, size: 16)
-            Text(commit.shortOid)
-                .font(Self.font.monospaced())
-                .foregroundStyle(.secondaryText)
+            // Not on iOS: it says little beside the headline, which wants the room. The menu copies it.
+            #if os(macOS)
+                Text(commit.shortOid)
+                    .font(Self.font.monospaced())
+                    .foregroundStyle(.secondaryText)
+            #endif
             // Merges in gray: they are rarely what a review is about.
             Text(itemTitle: commit.messageTitle, shortenedTags: shortensTags)
-                .foregroundStyle(commit.isMerge ? .secondaryText : AnyShapeStyle(.primary))
+                .foregroundStyle(commit.isMerge ? .secondaryText : AnyShapeStyle(Color.primary))
                 .lineLimit(1)
                 .truncationMode(.tail)
             Spacer(minLength: 4)
@@ -653,6 +758,10 @@ private struct CommitRow: View {
                 .monospacedDigit()
         }
         .font(Self.font)
+        #if os(iOS)
+            // Not the button's tint, which a missing avatar's circle took on.
+            .foregroundStyle(Color.primary)
+        #endif
     }
 
     private var ciColor: Color {

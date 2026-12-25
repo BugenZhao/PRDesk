@@ -166,7 +166,7 @@ Both apps compile `Shared/`; each adds its own views and platform parts. Put new
   `RowMarks` (what the Turn, Review and CI columns show, for both lists), filter parsing, sections
   and sorting, state icons
 - `Shared/Sources/App` — `AppModel` (the `@Observable` main-actor state both apps drive),
-  `DetailPages` (the detail's web pages and what the Commits tab shows, `CommitsState`, kept by the
+  `DetailPages` (the detail's web pages and what the Changes tab shows, `CommitsState`, kept by the
   window so they outlive the views)
 - `Shared/Sources/Support` — `Platform` (opening links, the pasteboard, the badge count),
   `AgentSession` (the board's Session links: agent names, rewrites to desktop-app links),
@@ -178,7 +178,7 @@ Both apps compile `Shared/`; each adds its own views and platform parts. Put new
   fills with JSON from `TimelineDocument` / `FilesDocument` and `detail.js` patches in place by
   block id), `WebResources`, `AvatarSchemeHandler`
 - `Shared/Sources/UI` — SwiftUI views both apps use: the composer, checks, header components, the
-  Commits tab, the trees beside the pages (`TreeList`: a diff's files, a conversation's
+  Changes tab, the trees beside the pages (`TreeList`: a diff's files, a conversation's
   `ConversationOutline`), the stack panel and rail, alerts (`ModelAlerts`, which also shows each
   app's own `BotSendSheet`); `PlatformStyles` for what differs (fonts to measure with, checkboxes, link buttons, row heights)
 - `Shared/Resources` — the web pages' styles and scripts (`Web/`, with highlight.js, and VS Code's
@@ -544,7 +544,7 @@ are used off the main actor); no glass on content (cards, chips, rows).
   on pixels), never remembered. The window's `minSize` is the list's minimum and the pane's width as
   it is, not the least it may be: a window set narrower was widened again right after, unless the pane
   gives way in the window's own resize notification (`windowDidResize`).
-- The focus (`DetailFocus`) makes a second `DetailView` over the list; the pages and the Commits
+- The focus (`DetailFocus`) makes a second `DetailView` over the list; the pages and the Changes
   tab's state are the window's (`DetailPages`), so they move rather than start over. SwiftUI
   updates the view going away once more after making the new one: a representable that takes the
   shared web view at every update took it back, and the focus was blank. A container takes it as

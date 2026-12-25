@@ -198,7 +198,7 @@ struct Reaction: Codable, Equatable, Sendable {
     }
 }
 
-/// One commit of a PR, for the Commits tab.
+/// One commit of a PR, for the Changes tab.
 struct PRCommit: Codable, Equatable, Identifiable, Sendable {
     var oid: String
     var shortOid: String

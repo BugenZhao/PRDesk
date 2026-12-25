@@ -46,7 +46,7 @@ struct TimelineDocument {
         item: Item, detail: ItemDetail, previousSeenAt: Date?, start: ConversationStart = .firstNew,
         showAutomated: Bool, linked: ItemLink.Place? = nil, people: some TimelinePeople
     ) {
-        // A pushed commit's line names it by its short sha, which the Commits tab's list has too.
+        // A pushed commit's line names it by its short sha, which the Changes tab's list has too.
         let commits = Dictionary((detail.commits ?? []).map { ($0.shortOid, $0) }) { first, _ in first }
         let builder = Builder(people: people, previousSeenAt: previousSeenAt, commits: commits)
         // On a staging PR the parity agent is who the viewer is talking to.
