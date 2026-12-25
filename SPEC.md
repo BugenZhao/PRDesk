@@ -550,7 +550,6 @@ well
 | `z` | Open in Zed: the PR's code, at the line being read (§6) |
 | `l` | Go to the linked PR: the other end of a parity pair (§3.2), whichever tab it is in: a staging PR's adopted or promoted upstream PR, or an upstream PR's staging PR; else a fork PR's twin upstream, or its fork PR (§3.4) (also Go to Linked PR in the row's context menu) |
 | `a` | Add to Desk: keep an item opened from a link (§6), in Triage |
-| `c` | Focus the comment box |
 | `⌥⌘C` | In Changes, copy the diff's selected lines as a Markdown `diff` block (§6), wherever the keyboard is |
 | `⌘R` | Sync now |
 | `⌘1` / `⌘2` / `⌘3` | Switch to Dashboard / Parity / Inbox |
@@ -1334,9 +1333,9 @@ unless the Mac's badges are read (below), the orgs to tie them to by hand (§5);
 GitHub.
 
 **Keys.** With a keyboard attached the Mac's keys work (§4.5), and the iPad's menu bar lists them:
-`j` / `k` and `esc`, `w` / `b` / `s` / `m`, `1` / `2` / `3` / `0`, `p`, `n`, `o`, `u`, `c`, `l`,
+`j` / `k` and `esc`, `w` / `b` / `s` / `m`, `1` / `2` / `3` / `0`, `p`, `n`, `o`, `u`, `l`,
 `t`, `r` (🚀, asking first, with room for a note; 👀 / 🔥 / 🫴 are in the menu without a key), `/`, ⌘R, ⌘1–3, ⌥⌘1–3,
-⌘[ / ⌘], ⇧⌘C; and ⌘B, the iPad's own, for the list. They act on the selected item and give way to typing in a text field.
+⌘[ / ⌘], ⇧⌘C; and the iPad's own, ⌘B for the list and `c` for the composer. They act on the selected item and give way to typing in a text field.
 
 **Badges.** The iPad doesn't work out affiliations (§5) or merged counts itself: that takes many
 requests a day, which are the Mac's to spend, and two devices with entries set by hand on each

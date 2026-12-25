@@ -21,7 +21,6 @@ struct ItemTableView: NSViewRepresentable {
     var onSort: (ItemSort) -> Void
     var onToggleSection: (ListSection) -> Void
     var onFocusFilter: () -> Void
-    var onFocusComposer: () -> Void
     var onToggleFocus: () -> Void
     var onToggleDetail: () -> Void
     var onSwitchDetailTab: () -> Void
@@ -351,7 +350,6 @@ struct ItemTableView: NSViewRepresentable {
             case "j", "J": move(by: 1)
             case "k", "K": move(by: -1)
             case "/": parent.onFocusFilter()
-            case "c": parent.onFocusComposer()
             // Held down, these would go back and forth.
             case "d": if !event.isARepeat { parent.onToggleFocus() }
             case "i": if !event.isARepeat { parent.onToggleDetail() }

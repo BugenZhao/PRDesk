@@ -37,10 +37,6 @@ struct ComposerCard: View {
         .composerGround(focused: focused)
         .composes(session, about: item)
         .confirmsClosing(session, item: item)
-        .onChange(of: model.composerFocusRequest) {
-            session.isPreviewing = false
-            focused = true
-        }
         .onChange(of: focused) {
             guard !focused else { return isActive = true }
             Task {

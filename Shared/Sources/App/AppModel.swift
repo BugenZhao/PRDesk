@@ -475,6 +475,7 @@ final class AppModel {
     /// Single keys are commands.
     var takesSingleKeys: Bool { !isFocusingFilter && !isComposing }
     private(set) var tableFocusRequest = 0
+    /// Asks for the composer, by an iPad's `c`.
     private(set) var composerFocusRequest = 0
 
     private(set) var affiliations = Affiliations() {
