@@ -282,7 +282,7 @@ html.focused .file.current > .fhead::after {
 .fname > .rest { flex-shrink: 1e10; }
 .fname > .folder, .fname > .long { flex-shrink: 1e5; }
 .fname > .long { min-width: 10ch; }
-.fname > .base { flex-shrink: 1; color: inherit; font-weight: 600; }
+.fname > .base { flex-shrink: 1; color: inherit; font-weight: 500; }
 .fname > .from, .fname > .dir { direction: rtl; text-align: left; }
 .fname .into { margin: 0 .3em; }
 .fstat { font-variant-numeric: tabular-nums; flex: none; display: inline-flex; gap: 6px; }
