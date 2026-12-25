@@ -3,8 +3,8 @@ import SwiftUI
 
 /// The detail pane's width. A double-click on its divider takes the pane to the widest it may be
 /// (1000 pt, or what leaves the list its minimum), and another, with the pane at the widest however it got
-/// there, puts it back to the width it had before (its usual width when there's none: widened
-/// before a relaunch). And the pane comes back from the focus (`DetailFocus`) as wide as it was.
+/// there, puts it back to the width it had before (its least, the one it has at launch, when there's
+/// none: widened before a relaunch). And the pane comes back from the focus (`DetailFocus`) as wide as it was.
 ///
 /// SwiftUI's inspector has no width to set, only its range, and shown again it is at a width of its
 /// own: this moves the divider of the `NSSplitView` it is in, as a drag would, a frame at a time.
@@ -22,8 +22,6 @@ final class DetailWidth {
     /// A view in the pane, to find the split view from.
     fileprivate weak var anchor: NSView?
     fileprivate var range: ClosedRange<CGFloat> = 0 ... 0
-    /// The pane's usual width, to go back to when there's no other.
-    fileprivate var idealWidth: CGFloat = 0
     /// What the list keeps beside the pane.
     fileprivate var listMinWidth: CGFloat = 0
     private var mouseMonitor: Any?
@@ -38,9 +36,9 @@ final class DetailWidth {
     private func toggle() {
         guard let pane = pane() else { return }
         if isAtWidest(pane) {
-            var width = (restoreWidth ?? idealWidth).clamped(to: range)
+            var width = restoreWidth ?? range.lowerBound
             // Gone back to, it would be the widest too (the window got narrower since).
-            if width >= range.upperBound - 1 { width = idealWidth.clamped(to: range) }
+            if width >= range.upperBound - 1 { width = range.lowerBound }
             setWidth(width, of: pane)
         } else {
             restoreWidth = pane.view.frame.width
@@ -212,13 +210,11 @@ extension DetailWidth {
     /// Put in the detail pane: tells `DetailWidth` where the pane is and how wide it may get.
     struct Anchor: NSViewRepresentable {
         let range: ClosedRange<CGFloat>
-        let idealWidth: CGFloat
         let listMinWidth: CGFloat
 
         func makeNSView(context _: Context) -> AnchorView { AnchorView() }
 
         func updateNSView(_ view: AnchorView, context _: Context) {
-            DetailWidth.shared.idealWidth = idealWidth
             DetailWidth.shared.listMinWidth = listMinWidth
             DetailWidth.shared.range = range
         }

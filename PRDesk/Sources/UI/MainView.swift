@@ -16,8 +16,8 @@ struct MainView: View {
     @State private var pages = DetailPages()
 
     private static let listMinWidth: CGFloat = 560
-    private static let detailMinWidth: CGFloat = 360
-    private static let detailIdealWidth: CGFloat = 480
+    /// The width the detail pane has at launch, and the least it may have.
+    private static let detailMinWidth: CGFloat = 480
     /// The tree and a conversation about as wide as the focus reads one (`DetailView.readingWidth`).
     /// The rest of a window 2048 pt wide has every column of the list, and most titles whole.
     private static let detailWidestWidth: CGFloat = 1000
@@ -114,10 +114,8 @@ struct MainView: View {
                 if DetailFocus.shared.hasWindow { Color.clear } else { DetailView(pages: pages) }
             }
             .modifier(PaneToolbar(isShown: showsPane.wrappedValue))
-            .background(DetailWidth.Anchor(
-                range: Self.detailMinWidth ... detailMaxWidth, idealWidth: Self.detailIdealWidth, listMinWidth: Self.listMinWidth
-            ))
-            .inspectorColumnWidth(min: Self.detailMinWidth, ideal: Self.detailIdealWidth, max: detailMaxWidth)
+            .background(DetailWidth.Anchor(range: Self.detailMinWidth ... detailMaxWidth, listMinWidth: Self.listMinWidth))
+            .inspectorColumnWidth(min: Self.detailMinWidth, ideal: Self.detailMinWidth, max: detailMaxWidth)
         }
         .overlay {
             if isFocused {
