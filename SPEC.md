@@ -536,7 +536,7 @@ well
 | `⌘1` / `⌘2` / `⌘3` | Switch to Dashboard / Parity / Inbox |
 | `f`, `⌥⌘1` / `⌥⌘2` | Switch a PR's detail between Conversation and Commits / to either, while typing too |
 | `i`, `⌘I` | Show / hide the detail pane (kept across relaunches); in the focus, back to the list with the pane hidden. `⌘I` works while typing too |
-| `d`, `⌘D` | Focus on Detail: the detail has the whole window, for reviewing; again, Back to List (§6, Focus); `⌘D` works while typing too. Also the button at the pane's top left. A double-click on the pane's divider widens it to what the list leaves it, and back |
+| `d`, `⌘D` | Focus on Detail: the detail has the whole window, for reviewing; again, Back to List (§6, Focus); `⌘D` works while typing too. Also the button at the pane's top left. A double-click on the pane's divider widens it as far as it goes, and back: 1000 pt, the tree and a conversation about as wide as in the focus, or what leaves the list its 560 |
 | In the focus | `d` or `esc` back to the list; `⇧J` / `⇧K` the list's next / previous item; `j` / `k` the next / previous comment or thread in Conversation, file in Commits, where `v` marks the current file (the outlined one) viewed and goes to the next that isn't. The rest are as in the list |
 | `⌃⌥⌘D` | Global: open the issue / PR of Yab's current tab in the desk (§6, back to the desk from the browser) |
 | `⌘V` | Outside text fields (in the list or the detail pages, or with nothing focused), open the issue / PR the link on the clipboard points to |

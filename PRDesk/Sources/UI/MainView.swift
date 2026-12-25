@@ -18,6 +18,9 @@ struct MainView: View {
     private static let listMinWidth: CGFloat = 560
     private static let detailMinWidth: CGFloat = 360
     private static let detailIdealWidth: CGFloat = 480
+    /// The tree and a conversation about as wide as the focus reads one (`DetailView.readingWidth`).
+    /// The rest of a window 2048 pt wide has every column of the list, and most titles whole.
+    private static let detailWidestWidth: CGFloat = 1000
 
     /// The filter's width: 220 where there's room, 120 beside a wide detail pane. The toolbar
     /// neither shrinks an item nor takes a new width for one it has (it overlapped its neighbors),
@@ -26,11 +29,11 @@ struct MainView: View {
     /// and the toolbar overlaps the items rather than moving one into its overflow menu).
     private var filterWidth: CGFloat { hasRoomForFilter || pickerWidth == 0 ? 220 : 120 }
 
-    /// The widest the detail pane may get: what leaves the list its minimum. A fixed maximum lets a
-    /// drag of the divider past the list's minimum widen the window instead.
+    /// The widest the detail pane may get, less where that wouldn't leave the list its minimum: a fixed
+    /// maximum alone lets a drag of the divider past the list's minimum widen the window instead.
     private var detailMaxWidth: CGFloat {
-        guard width > 0 else { return 1000 }
-        return max(Self.detailMinWidth, width - Self.listMinWidth - 1)
+        guard width > 0 else { return Self.detailWidestWidth }
+        return min(Self.detailWidestWidth, max(Self.detailMinWidth, width - Self.listMinWidth - 1))
     }
 
     private var isFocused: Bool { DetailFocus.shared.isOn }

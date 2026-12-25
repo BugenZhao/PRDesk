@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 /// The detail pane's width. A double-click on its divider takes the pane to the widest it may be
-/// (what leaves the list its minimum), and another, with the pane at the widest however it got
+/// (1000 pt, or what leaves the list its minimum), and another, with the pane at the widest however it got
 /// there, puts it back to the width it had before (its usual width when there's none: widened
 /// before a relaunch). And the pane comes back from the focus (`DetailFocus`) as wide as it was.
 ///
