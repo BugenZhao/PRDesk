@@ -853,8 +853,7 @@ the iPad to read rather than work out again (§9, Badges).
     `.min.js`, …), deleted and merely renamed ones, any of more than 400 changed lines, and those
     viewed. A file opened or folded by hand stays so in both, and the one being read stays in its
     place, and open, on going from one to the other. File headers stick
-    while scrolling; syntax highlighting by extension (highlight.js, the old and
-    new sides highlighted separately); copying leaves out line numbers and +/-, and Copy as
+    while scrolling; code is colored by its language (see **Colors**); copying leaves out line numbers and +/-, and Copy as
     Diff Block (`⌥⌘C`, or right-clicking a selection, on the Mac) copies its lines whole with them, as a
     Markdown `diff` code block under the file's name (side by side, both sides' lines), with the PR and
     what of it is shown first (`owner/repo#1 @ 0123abc`, all of it as of that commit; `owner/repo#1 commit
@@ -884,6 +883,17 @@ the iPad to read rather than work out again (§9, Badges).
     a faint `~`; where it does (Python, YAML, Markdown, any language not known, and within strings of
     several lines) both lines, faint, with spaces added or taken at a line's end marked. Copy as Diff
     Block has them as GitHub does
+  - **Colors**: a file is colored as a whole, its old and new sides apart: from the diff alone a hunk
+    that starts within a string or comment came out inside out (one in ten of vllm's Rust hunks, one in
+    fifty of its Python's). Rust and Python are parsed (tree-sitter), and names told apart by the
+    file's scopes: types teal, functions and macros purple, constants and enum variants blue, and
+    parameters orange wherever their function uses them; variables, fields and Python's `self` stay
+    black, to keep the page calm. What another file would tell isn't known. The other languages have
+    highlight.js, as have those two in Lockdown Mode, which has no WebAssembly. The diff shows at once
+    with the colors of its hunks, and takes the file's as it nears the screen, off the main thread, its
+    rows and what is marked in them staying as they are (while some of it is selected, after that). The
+    text is the one the lines around the changes come from: one REST request a changed file, none for
+    one added or deleted whole, nor for JSON and TOML, whose lines read the same alone
   - **The current file**: the one the tree has selected and, in the Mac's focus, `j`, `k` and `v` are
     for, outlined there in the accent color on its header. It is the file at the top as the diff
     scrolls; over the last screenful the place that counts goes down to the foot, so the last files

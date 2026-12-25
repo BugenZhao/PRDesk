@@ -182,7 +182,8 @@ Both apps compile `Shared/`; each adds its own views and platform parts. Put new
   `ConversationOutline`), the stack panel and rail, alerts (`ModelAlerts`, which also shows each
   app's own `BotSendSheet`); `PlatformStyles` for what differs (fonts to measure with, checkboxes, link buttons, row heights)
 - `Shared/Resources` — the web pages' styles and scripts (`Web/`, with highlight.js, and VS Code's
-  differ as `scripts/bundle-vscode-diff.mjs` makes it from npm), the asset
+  differ and tree-sitter as `scripts/bundle-vscode-diff.mjs` and `bundle-tree-sitter.mjs` make them from npm;
+  `highlighter.js` colors whole files in a worker), the asset
   catalog, the app icon
 - `PRDesk/Sources` — the Mac: the app entry, `AppModel+Mac` (mouse buttons, Yab), the list (an
   `NSTableView` with drawn cells, `UI/ItemTable/`; `ItemContextMenu` is its rows' menu and the focus's ⋯), the detail pane, `BotSendSheet`, `WebDocument+Mac` (find bar,

@@ -709,33 +709,10 @@ const PRDesk = (() => {
   }
 
   /**
-   * Splits highlighted HTML into lines, closing and reopening spans across line breaks; also the
-   * line breaks within a string (`stringBreaks`), by the index of the line before each.
-   */
-  function splitHighlighted(html) {
-    const lines = [];
-    const stringBreaks = [];
-    const open = [];
-    let line = "";
-    for (const token of html.match(/<span[^>]*>|<\/span>|\n|[^<\n]+/g) || []) {
-      if (token === "\n") {
-        lines.push(line + "</span>".repeat(open.length));
-        line = open.join("");
-        if (open.some((span) => span.includes("hljs-string"))) stringBreaks.push(lines.length - 1);
-      } else {
-        if (token.startsWith("<span")) open.push(token);
-        else if (token === "</span>") open.pop();
-        line += token;
-      }
-    }
-    lines.push(line + "</span>".repeat(open.length));
-    return { lines, stringBreaks };
-  }
-
-  /**
    * Highlights each hunk twice, as the old and as the new code, so constructs spanning lines
    * (strings, comments) color the way they read on each side; returns HTML per line, and the
-   * lines (by index) that start within a string, and that end in one.
+   * lines (by index) that start within a string, and that end in one. It is what shows until the
+   * whole file is colored (`askForColors`): a hunk that starts within a string comes out wrong.
    */
   function highlightLines(lines, language) {
     const result = lines.map((line) => escapeHTML(line.text));
@@ -757,7 +734,7 @@ const PRDesk = (() => {
       } catch {
         return;
       }
-      const split = splitHighlighted(highlighted);
+      const split = codeColors.split(highlighted);
       split.lines.forEach((html, i) => { if (i < indexes.length) result[indexes[i]] = html; });
       for (const i of split.stringBreaks) {
         inString.end.add(indexes[i]);
@@ -771,6 +748,150 @@ const PRDesk = (() => {
     }
     return { code: result, inString };
   }
+
+  // MARK: Colors from the whole file
+
+  /** Languages whose lines read the same without those around them: not worth a request each. */
+  const linewiseLanguages = new Set(["json", "ini", "plaintext"]);
+
+  /** Longer texts keep the colors of their hunks. */
+  const colorLimit = 2_000_000;
+
+  let highlighter = null;
+  let resolveHighlighter = null;
+  const colorJobs = new Map();
+  let colorJobCount = 0;
+
+  /** The worker coloring files (`highlighter.js`), or null without one; its parts come from the app. */
+  function loadHighlighter() {
+    if (!highlighter) {
+      highlighter = new Promise((resolve) => { resolveHighlighter = resolve; });
+      post({ type: "loadHighlighter" });
+    }
+    return highlighter;
+  }
+
+  function startHighlighter(source, modules) {
+    try {
+      const url = URL.createObjectURL(new Blob([source, "\ncodeColors.serve();"], { type: "text/javascript" }));
+      const worker = new Worker(url);
+      worker.onmessage = ({ data }) => {
+        colorJobs.get(data.id)?.(data.sides);
+        colorJobs.delete(data.id);
+      };
+      worker.onerror = () => {
+        highlighter = Promise.resolve(null);
+        for (const resolve of colorJobs.values()) resolve([]);
+        colorJobs.clear();
+      };
+      worker.postMessage({ modules });
+      resolveHighlighter?.(worker);
+    } catch {
+      resolveHighlighter?.(null);
+    }
+  }
+
+  /** Has a file colored as a whole, once, as it nears the screen; its text comes from the app. */
+  function askForColors(element) {
+    if (element._asksForColors) return;
+    element._asksForColors = true;
+    const language = languageFor(element._file.name);
+    if (!language || linewiseLanguages.has(language) || !hunksOf(element).length) return;
+    if (!isExpandable(element)) {
+      const [{ lines }] = hunksOf(element);
+      const side = (kind) => lines.filter((line) => line.kind === kind).map((line) => line.text);
+      colorWhole(element, side("a"), side("d"));
+    } else if (element._fileText) {
+      colorWhole(element, element._fileText);
+    } else {
+      askForText(element);
+    }
+  }
+
+  /** The file before the change: the new one with the diff taken back. */
+  function oldText(element, text) {
+    const lines = [];
+    let next = 0;
+    for (const hunk of hunksOf(element)) {
+      for (; next < hunk.now - 1; next++) lines.push(text[next]);
+      for (const line of hunk.lines) if (line.kind !== "a") lines.push(line.text);
+      next = hunk.nowEnd - 1;
+    }
+    for (; next < text.length; next++) lines.push(text[next]);
+    return lines;
+  }
+
+  async function colorWhole(element, now, old = null) {
+    const isDeleting = hunksOf(element).some((hunk) => hunk.lines.some((line) => line.kind === "d"));
+    old ??= isDeleting ? oldText(element, now) : [];
+    const texts = [now, old].map((lines) => (lines.length ? lines.join("\n") : null));
+    if (texts.some((text) => text?.length > colorLimit)) return;
+    const worker = await loadHighlighter();
+    if (!worker || files.elements.get(element.dataset.path) !== element) return;
+    const id = ++colorJobCount;
+    const sides = await new Promise((resolve) => {
+      colorJobs.set(id, resolve);
+      worker.postMessage({ id, language: languageFor(element._file.name), texts });
+    });
+    if (texts.some((text, i) => text !== null && !sides[i])) return;
+    element._colors = sides.map((side) => ({ lines: side?.lines ?? [], stringBreaks: new Set(side?.stringBreaks) }));
+    recolor(element);
+  }
+
+  /** As `highlightLines`, from the colors of the whole file. */
+  function wholeColors([now, old], lines) {
+    const inString = { start: new Set(), end: new Set() };
+    const code = lines.map((line, i) => {
+      const side = line.kind === "d" ? old : now;
+      const index = (line.kind === "d" ? line.old : line.now) - 1;
+      if (side.stringBreaks.has(index - 1)) inString.start.add(i);
+      if (side.stringBreaks.has(index)) inString.end.add(i);
+      return side.lines[index] ?? escapeHTML(line.text);
+    });
+    return { code, inString };
+  }
+
+  /**
+   * Shows the new colors in the rows there are, which stay as they are: the text is the same. While
+   * some of it is selected, once it no longer is, as the selection would go with what it is in.
+   */
+  function recolor(element) {
+    if (!element._built) return;
+    if (isSelectionIn(element)) {
+      element._waitsForSelection = true;
+      return;
+    }
+    const lines = composeLines(element);
+    const { code, inString } = wholeColors(element._colors, lines);
+    const quiet = quietLines(lines, languageFor(element._file.name), inString);
+    // What is a string's whitespace wasn't known from the hunk: other rows, then.
+    if (quiet.symmetricDifference(element._quiet).size) {
+      if (element.classList.contains("collapsed")) buildDiff(element); else rebuildDiff(element);
+      return;
+    }
+    const isSideBySide = element.children[1].classList.contains("split");
+    element.querySelectorAll(".l").forEach((row, index) => {
+      const [left, right] = element._rows[index];
+      if (lines[right ?? left].kind === "g") return;
+      const cells = row.querySelectorAll(".c");
+      const shown = isSideBySide ? [left, right] : [right];
+      shown.forEach((i, side) => { if (i !== null) cells[side].innerHTML = lineHTML(lines[i], code[i], quiet.has(i)).html; });
+    });
+  }
+
+  function isSelectionIn(element) {
+    const selection = getSelection();
+    return !selection.isCollapsed && selection.rangeCount > 0 && selection.getRangeAt(0).intersectsNode(element);
+  }
+
+  addEventListener("selectionchange", () => {
+    if (document.documentElement.dataset.page !== "files") return;
+    for (const element of files.elements.values()) {
+      if (!element._waitsForSelection || isSelectionIn(element)) continue;
+      element._waitsForSelection = false;
+      recolor(element);
+    }
+  }, { capture: true });
 
   // MARK: What changed in a change
 
@@ -1006,6 +1127,17 @@ const PRDesk = (() => {
     return { html: html.replace(/^((?:<span[^>]*>)*)[ \t]+/, (_, spans) => spans + spaces), indent };
   }
 
+  /** A line as it shows: its highlighted code with what changed in it marked, and its indentation. */
+  function lineHTML({ text, twin, changed }, code, isQuiet) {
+    let marked = code;
+    if (changed) marked = markParts(marked, changed);
+    // Spaces at a line's end that its other side doesn't have, which nothing else shows.
+    if (twin && !isQuiet && endSpaces(text) !== endSpaces(twin.text)) {
+      marked = markParts(marked, [[text.trimEnd().length, text.length]]);
+    }
+    return hangingIndent(marked, text);
+  }
+
   // Copies of the diff get ordinary spaces back.
   addEventListener("copy", (event) => {
     if (document.documentElement.dataset.page !== "files") return;
@@ -1099,8 +1231,8 @@ const PRDesk = (() => {
     const lines = composeLines(element);
     findChanges(element);
     const language = languageFor(file.name);
-    const { code, inString } = highlightLines(lines, language);
-    const quiet = quietLines(lines, language, inString);
+    const { code, inString } = element._colors ? wholeColors(element._colors, lines) : highlightLines(lines, language);
+    const quiet = element._quiet = quietLines(lines, language, inString);
     const width = String(lines.reduce((max, line) => Math.max(max, line.old || 0, line.now || 0), 0)).length;
     diff.style.setProperty("--nw", `${Math.max(2, width)}ch`);
     // A file added or deleted whole has one side only.
@@ -1108,14 +1240,7 @@ const PRDesk = (() => {
     diff.classList.toggle("split", split);
     const number = (n, side = "") => `<span class="n${side}" data-n="${n ?? ""}"></span>`;
     const content = (i, side = "") => {
-      const { text, twin, changed } = lines[i];
-      let marked = code[i];
-      if (changed) marked = markParts(marked, changed);
-      // Spaces at a line's end that its other side doesn't have, which nothing else shows.
-      if (twin && !quiet.has(i) && endSpaces(text) !== endSpaces(twin.text)) {
-        marked = markParts(marked, [[text.trimEnd().length, text.length]]);
-      }
-      const { html, indent } = hangingIndent(marked, text);
+      const { html, indent } = lineHTML(lines[i], code[i], quiet.has(i));
       return `<span class="c${side}"${indent ? ` style="--i: ${indent}ch"` : ""}>${html}</span>`;
     };
     /** A line's classes: one whose whitespace alone changed is faint (`dim`), or as if unchanged (`quiet`). */
@@ -1320,11 +1445,22 @@ const PRDesk = (() => {
 
   /** Shows what was asked for, once the file's text is here: the app fetches it, once a file. */
   function showExpanded(element, gap) {
+    if (!element._text && element._fileText) {
+      element._text = element._fileText;
+      element._textState = "ready";
+    }
     if (element._text) return rebuildDiff(element, placeOf(element, gap));
     element._gap = gap;
     if (element._textState === "loading") return;
     element._textState = "loading";
     element.classList.add("loading");
+    askForText(element);
+  }
+
+  /** Asks the app for the file's text, for its colors or the lines between the changes. */
+  function askForText(element) {
+    if (element._asksForText) return;
+    element._asksForText = true;
     post({ type: "fileText", key: files.key, path: element.dataset.path });
   }
 
@@ -1343,13 +1479,20 @@ const PRDesk = (() => {
   /** The app's answer: the file's text at the head of what is shown, or null if it has none. */
   function setFileText(key, path, text) {
     const element = files.elements.get(path);
-    if (key !== files.key || !element || element._textState !== "loading") return;
-    element.classList.remove("loading");
-    const place = placeOf(element, element._gap);
+    if (key !== files.key || !element?._asksForText) return;
+    element._asksForText = false;
     const lines = text === null ? null : text.split("\n");
     if (lines && lines[lines.length - 1] === "") lines.pop();
     // The text must be the one the diff leads to, or the lines between would be others'.
     const agrees = lines && hunksOf(element).every((hunk) => hunk.lines.every((line) => line.kind === "d" || lines[line.now - 1] === line.text));
+    if (agrees) {
+      element._fileText = lines;
+      if (element._asksForColors && !element._colors) colorWhole(element, lines);
+    }
+    // Only its colors wanted it.
+    if (element._textState !== "loading") return;
+    element.classList.remove("loading");
+    const place = placeOf(element, element._gap);
     element._textState = !lines ? "failed" : agrees ? "ready" : "changed";
     if (agrees) element._text = lines;
     else element._shown.clear();
@@ -1422,6 +1565,7 @@ const PRDesk = (() => {
     holdingPlace(() => {
       for (const { target, isIntersecting } of entries) target.classList.toggle("near", isIntersecting);
     });
+    for (const { target, isIntersecting } of entries) if (isIntersecting && target.isConnected) askForColors(target.closest(".file"));
   }, { rootMargin: "2000px 0px" });
 
   /**
@@ -2070,6 +2214,7 @@ const PRDesk = (() => {
     viewFileAndStep,
     selectedDiffBlock,
     mermaidLoaded() { resolveMermaid?.(); },
+    startHighlighter,
     setFileText,
     toggleWholeFile(path) { toggleWholeFile(files.elements.get(path)); },
     showWholeFile(path) {

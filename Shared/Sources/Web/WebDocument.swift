@@ -45,8 +45,8 @@ final class WebDocument: NSObject {
     /// how new each was (`ConversationOutline.Anchor.newAt`) by the outline's id.
     var entriesSeen: ((String, [String: Date]) -> Void)?
 
-    /// Fetches a changed file's text as the document of that key leaves it, by path, for the lines
-    /// between the changes; nil when it can't.
+    /// Fetches a changed file's text as the document of that key leaves it, by path, for its colors and
+    /// the lines between the changes; nil when it can't.
     var loadFileText: ((String) async -> String?)?
 
     #if os(macOS)
@@ -278,6 +278,10 @@ extension WebDocument: WKScriptMessageHandler {
             pageReady()
         case "loadMermaid":
             webView.evaluateJavaScript(WebResources.mermaidJS)
+        case "loadHighlighter":
+            webView.callAsyncJavaScript(
+                "PRDesk.startHighlighter(source, modules)", arguments: WebResources.highlighter, in: nil, in: .page
+            )
         case "loginMenu":
             if let login = body["login"] as? String { showMenu(.login(login), at: point) }
         case "reactionMenu":

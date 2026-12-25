@@ -8,13 +8,26 @@ enum WebResources {
     private static let detailJS = text("detail", "js") + "\nwindow.PRDesk = PRDesk;"
     private static let highlightJS = [text("highlight.min", "js"), text("hljs-cmake.min", "js"), text("hljs-dockerfile.min", "js")]
     private static let differJS = text("vscode-diff", "js")
+    private static let highlighterJS = text("highlighter", "js")
 
     /// Mermaid, which draws the diagrams in bodies: megabytes, so only sent to a page that has one
     /// (`loadMermaid` in `detail.js`), and read from the bundle on first use.
     static let mermaidJS = text("mermaid.min", "js") + "\nPRDesk.mermaidLoaded();"
 
+    /// What colors whole files, as `PRDesk.startHighlighter` takes it (`loadHighlighter` in `detail.js`):
+    /// the script of its worker, and tree-sitter's WebAssembly in base64. Megabytes too, so sent on the
+    /// first diff shown.
+    static let highlighter: [String: Any] = [
+        "source": (highlightJS + [text("tree-sitter", "js"), highlighterJS]).joined(separator: "\n"),
+        "modules": [
+            "runtime": base64("web-tree-sitter", "wasm"),
+            "rust": base64("tree-sitter-rust", "wasm"),
+            "python": base64("tree-sitter-python", "wasm"),
+        ],
+    ]
+
     static func scripts(for kind: WebDocument.Kind) -> [String] {
-        (kind == .files ? highlightJS + [differJS] : []) + [detailJS]
+        (kind == .files ? highlightJS + [highlighterJS, differJS] : []) + [detailJS]
     }
 
     static func page(_ kind: WebDocument.Kind) -> String {
@@ -48,6 +61,14 @@ enum WebResources {
             return ""
         }
         return text
+    }
+
+    private static func base64(_ name: String, _ ext: String) -> String {
+        guard let url = Bundle.main.url(forResource: name, withExtension: ext), let data = try? Data(contentsOf: url) else {
+            assertionFailure("Missing web resource \(name).\(ext)")
+            return ""
+        }
+        return data.base64EncodedString()
     }
 }
 
