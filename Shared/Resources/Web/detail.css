@@ -19,6 +19,10 @@
   /* The edge of a file and the line under its header, which tell files apart: the header is the
      code's own white, as a gray one (tried) looked out of place and ran into the ground. */
   --file-edge: color-mix(in srgb, var(--label) 26%, transparent);
+  --file-radius: 6px;
+  /* About the ground under the page, which the page doesn't know (the Mac's inspector, tinted by
+     the desktop): only for the few pixels outside a held header's corners. */
+  --ground: light-dark(#ededed, #262628);
 }
 @media (prefers-color-scheme: dark) {
   :root { --diff-added: rgb(46, 161, 66); --diff-removed: rgb(217, 54, 51); --diff-gray: rgb(153, 153, 153); }
@@ -39,6 +43,7 @@ html[data-platform="phone"] { -webkit-text-size-adjust: 100%; zoom: 1.2; }
 html[data-platform="phone"] {
   --secondary: rgba(0, 0, 0, .5); --tertiary: rgba(0, 0, 0, .26);
   --accent: rgb(0, 122, 255); --card: #fff; --text-bg: #fff;
+  --ground: light-dark(#f2f2f7, #000); --file-radius: 12px;
 }
 @media (prefers-color-scheme: dark) {
   html[data-platform="phone"] {
@@ -55,7 +60,6 @@ html[data-platform="phone"] :is(.fhead, .vbox, .card .head, .card > .preview, .r
 }
 /* Rounder there, as the system's own cards and cells are. */
 html[data-platform="phone"] .card { border-radius: 14px; }
-html[data-platform="phone"] .file { border-radius: 12px; }
 html[data-platform="phone"] :is(.rc, .md pre) { border-radius: 9px; }
 html[data-platform="phone"] .rc-hunk { border-radius: 6px; }
 #root { padding: 10px; display: flex; flex-direction: column; gap: 8px; }
@@ -64,9 +68,9 @@ html[data-platform="phone"] .rc-hunk { border-radius: 6px; }
    where it was, in line with the header's. */
 @media (max-width: 500px) {
   html[data-platform="phone"] #root { padding-left: 0; padding-right: 0; }
-  html[data-platform="phone"] :is(.card, .file) {
-    border-radius: 0; border-left: none; border-right: none;
-  }
+  html[data-platform="phone"] { --file-radius: 0px; }
+  html[data-platform="phone"] .card { border-radius: 0; }
+  html[data-platform="phone"] :is(.card, .fhead, .fhead::before, .file > .diff) { border-left: none; border-right: none; }
   html[data-platform="phone"] .card.new { border-width: 1.5px 0; padding: 9px 10px; }
 }
 #root:empty { display: none; }
@@ -240,24 +244,31 @@ html[data-platform="phone"] .reactions > .icon-link::after { content: ""; positi
    By the file before alone: a file opened by a click then stays where it was clicked. */
 html[data-page="files"] #root { gap: 16px; }
 .file.collapsed + .file { margin-top: -11px; }
-.file {
-  border: 1px solid var(--file-edge); border-radius: 6px; background: var(--text-bg);
-  overflow: clip; overflow-clip-margin: 0;
+.file { border-radius: var(--file-radius); overflow: clip; overflow-clip-margin: 0; }
+.file > .diff {
+  border: 1px solid var(--file-edge); border-top: none; background: var(--text-bg);
+  border-radius: 0 0 var(--file-radius) var(--file-radius);
 }
 .fhead {
   /* Held at the top while its diff scrolls by: below the bars on iOS, where the page scrolls
-     beneath them (`--bars`, set with the insets). */
+     beneath them (`--bars`, set with the insets). Its corners are round there too: it has its own
+     edge (`::before`), and the ground's color outside the corners, over the lines passing below.
+     An edge around the whole file ran on past the corners, and a file can't be cut there without
+     a cut that moves at each step of a scroll. */
   position: sticky; top: var(--bars, 0px); z-index: 2; display: flex; align-items: center; gap: 6px;
-  padding: 5px 8px; font-size: 11px; background: var(--text-bg); white-space: nowrap;
+  padding: 5px 8px; border: 1px solid transparent; font-size: 11px; background: var(--ground); white-space: nowrap;
   -webkit-user-select: none; user-select: none; cursor: default;
 }
-.file:not(.collapsed) > .fhead { border-bottom: 1px solid var(--file-edge); }
+.fhead::before {
+  content: ""; position: absolute; inset: -1px; z-index: -1; pointer-events: none;
+  border: 1px solid var(--file-edge); background: var(--text-bg);
+}
+.fhead::before, .fhead::after { border-radius: var(--file-radius) var(--file-radius) 0 0; }
+.file.collapsed > .fhead::before, .file.collapsed > .fhead::after { border-radius: var(--file-radius); }
 /* The file the focus's keys are for (`currentFile`), `v` above all. */
 html.focused .file.current > .fhead::after {
-  content: ""; position: absolute; inset: 0; pointer-events: none;
-  border: 2px solid var(--accent); border-radius: 6px 6px 0 0;
+  content: ""; position: absolute; inset: -1px; pointer-events: none; border: 2px solid var(--accent);
 }
-html.focused .file.current.collapsed > .fhead::after { border-radius: 6px; }
 .file.collapsed > .diff { display: none; }
 .fname { display: flex; min-width: 0; font-family: var(--mono); }
 .fname > .dir { overflow: hidden; text-overflow: ellipsis; min-width: 1.5em; color: var(--secondary); }
