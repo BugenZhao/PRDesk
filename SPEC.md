@@ -489,6 +489,9 @@ well
   that say so (§4.1). Column widths, order and visibility
   persist
 - Rows are about 20 pt tall, text 11–12 pt, with monospaced digits in number columns
+- Monospaced is for code and what is read letter by letter: diffs, inline code, commits' SHAs, branch
+  names. Names read as names are in the system font: files' paths (a diff's headers, the trees, over a
+  review comment), checks
 
 ### 4.3 Colors
 

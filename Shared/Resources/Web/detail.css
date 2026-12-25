@@ -192,7 +192,7 @@ html[data-platform="phone"] .reactions > .icon-link::after { content: ""; positi
 .rc { background: color-mix(in srgb, var(--text-bg) 60%, transparent); border-radius: 6px; padding: 8px; margin-top: 8px; }
 .card > .body > .rc:first-child { margin-top: 0; }
 .rc-head { display: flex; align-items: center; gap: 4px; font-size: 10px; margin-bottom: 4px; color: var(--secondary); }
-.rc-path { font-family: var(--mono); color: var(--label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; min-width: 0; }
+.rc-path { color: var(--label); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; min-width: 0; }
 .rc-hunk { font: 11px/15px var(--mono); border-radius: 4px; overflow: hidden; margin-bottom: 6px; }
 .rc-hunk > div { white-space: pre; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
 .rc-hunk > .a { background: rgba(46, 160, 67, .15); }
@@ -273,10 +273,12 @@ html.focused .file.current > .fhead::after {
 /* A path (`filePath`), with what its file is about in bold. Short of room, a renamed file's old path
    goes first, then the folders on the way, both from their start, and what follows the bold name. The
    crate stays, but for the end of a long one. */
-.fname { display: flex; flex: 1; min-width: 0; overflow: hidden; font-family: var(--mono); white-space: pre; }
-.fname > span { flex: none; min-width: 2.2ch; /* `…/` */ overflow: hidden; text-overflow: ellipsis; color: var(--secondary); }
+.fname { display: flex; flex: 1; min-width: 0; overflow: hidden; white-space: pre; }
+/* What may be cut keeps room for `…/`; the rest is as wide as it is (a `›` was given that room too). */
+.fname > span { flex: none; min-width: 2.2ch; overflow: hidden; text-overflow: ellipsis; color: var(--secondary); }
 /* Each gives way so much more than the next that not a fraction of a point is taken from that one
    before it must be: it would have an ellipsis of its own. */
+.fname > .crate:not(.long), .fname > .arrow, .fname > [class=""] { min-width: 0; }
 .fname > .from { flex-shrink: 1e20; }
 .fname > .dir { flex-shrink: 1e15; }
 .fname > .rest { flex-shrink: 1e10; }
