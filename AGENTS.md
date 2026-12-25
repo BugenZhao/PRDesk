@@ -739,3 +739,8 @@ are used off the main actor); no glass on content (cards, chips, rows).
   hairline seams. The `.icns` that `actool` emits is a flat iOS 26-style fallback; judge the
   design by what the OS draws instead: compile with `actool` into a throwaway `.app` (needs an
   executable and `CFBundleIconName`) and render `NSWorkspace.shared.icon(forFile:)`.
+  Icon Composer's `ictool` (inside `Icon Composer.app`) renders the other appearances:
+  `ictool X.icon --export-image --output-file o.png --platform iOS --rendition Dark --width 1024
+  --height 1024 --scale 1`. Spare icons are kept in `docs/app-icons/`, outside every target, so they
+  aren't in the apps: `ink-desk` and `blue-branches` (the icon until December 2026). To use one,
+  put it in the place of `AppIcon.icon`.
