@@ -122,6 +122,10 @@ final class HTMLBodyCoordinator: NSObject, WKNavigationDelegate, WKScriptMessage
         controller.add(WeakMessageHandler(self), name: "height")
         let configuration = WKWebViewConfiguration()
         configuration.userContentController = controller
+        #if !os(macOS)
+            // An iPad's own (desktop) leaves the text at its size whatever the zoom.
+            configuration.defaultWebpagePreferences.preferredContentMode = .mobile
+        #endif
         return configuration
     }
 
@@ -175,9 +179,10 @@ enum HTMLTemplate {
         private static let accent = ""
         /// Or it is laid out for a desktop's width and shrunk to the view.
         private static let viewport = #"<meta name="viewport" content="width=device-width, initial-scale=1">"#
-        /// The text is as large as in the pages (`WebDocumentView`), by the viewer's text size too.
+        /// The text (13 px) is as large as in the editor it takes the place of (`ComposerEditor`), at any
+        /// text size of the viewer's.
         private static var zoom: String {
-            " html { zoom: \(min(1.2 * UIFontMetrics(forTextStyle: .body).scaledValue(for: 100) / 100, 2.2)); -webkit-text-size-adjust: 100%; }"
+            " html { zoom: \(UIFont.preferredFont(forTextStyle: .body).pointSize / 13); -webkit-text-size-adjust: 100%; }"
         }
     #endif
 

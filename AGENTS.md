@@ -319,7 +319,9 @@ are used off the main actor); no glass on content (cards, chips, rows).
 - The pages' web views are `.mobile` content mode on iOS: an iPad's default (desktop) sizes text
   by rules of its own, and CSS `zoom` on the root then moved the boxes and left the text at
   13 px. The zoom is set from Swift (`PRDesk.setTextScale`: 1.2 times the Dynamic Type factor).
-  `@ScaledMetric` of 1 comes back rounded to 1 at every size; scale 100 and divide.
+  `@ScaledMetric` of 1 comes back rounded to 1 at every size; scale 100 and divide. The composer's
+  preview (`HTMLBodyView`) is a web view of its own and needs the same; its zoom makes the text the
+  editor's size.
 - The list switcher is a real `UITabBar` on its own (`ListTabBar`): the user requires the
   system's selection lens, which only the real control has (a SwiftUI imitation in the bar's
   glass was tried and rejected for lacking it, and felt slow). A tab bar isn't made for a
