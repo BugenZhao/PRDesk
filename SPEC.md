@@ -805,7 +805,7 @@ the iPad to read rather than work out again (§9, Badges).
     beside the diff where the tab is 900 pt wide or more, else in a popover from the bar's first
     button, which also puts the tree away. Each file has its +/− without tests, a test file all in
     gray, a check once viewed; a folder folded has the sum. A folder has the check once all in it
-    is viewed, and a light one while only tests are left (how many, on hover);
+    is viewed, and a light one, in the tests' gray, while only tests are left (how many, on hover);
     a filter doesn't change that. The file being read is selected as the
     diff scrolls, picking one goes to it (and opens it), and a field filters them by path. Folding a
     folder, here and in the outline, slides what is in it back under it, with the rows below;
