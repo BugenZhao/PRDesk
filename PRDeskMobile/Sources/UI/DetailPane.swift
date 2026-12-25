@@ -5,8 +5,8 @@ import SwiftUI
 /// shows the model's selection, and its pages belong to the desk, so a layout change keeps them.
 ///
 /// The page gets the whole pane: the header lies over its top and scrolls away with it, under
-/// the bar, whose title then names the item; the composer stays folded into a button in the bar
-/// at the pane's foot until asked for.
+/// the bar, whose title then names the item; the composer is a button in the bar at the pane's
+/// foot, and a sheet or a popover once asked for.
 struct DetailPane: View {
     @Environment(AppModel.self) private var model
     let pages: DetailPages
@@ -21,11 +21,11 @@ struct DetailPane: View {
     /// How much of the pane the system's bars cover, which the pages reach under.
     @State private var bars = EdgeInsets()
     @State private var headerHeight: CGFloat = 0
-    /// The composer is open over the conversation's foot, and how tall it is.
     @State private var isComposing = false
-    @State private var composerHeight: CGFloat = 0
-    /// The pane's height between the bars, and the keyboard when it is up.
-    @State private var paneHeight: CGFloat = 0
+    /// Where a phone's sheet for it opens, and whether it has been pulled down to half the window: by
+    /// its height, as the system doesn't write the detent of a sheet it has made of a popover.
+    @State private var composerDetent = PresentationDetent.large
+    @State private var isComposerHalfUp = false
     @State private var renameText: String?
     /// The pane is wide enough for the file tree to be beside the diff.
     @State private var hasRoomForTree = false
@@ -45,10 +45,9 @@ struct DetailPane: View {
                     .background {
                         ActivePage(scrolls: scrolls, item: item) { scroll in
                             VStack(spacing: 0) {
-                                Color.clear.frame(height: max(0, scroll.chromeHeight - min(headerOffset(scroll), 3000)))
+                                Color.clear.frame(height: max(0, scroll.chromeHeight - min(scroll.offset, 3000)))
                                 Color.pageGround.ignoresSafeArea(edges: .bottom)
                             }
-                            .animation(.snappy(duration: 0.25), value: headerLift)
                         }
                     }
                     // Laid over the pages rather than inset above them: a scroll view of pages
@@ -70,10 +69,8 @@ struct DetailPane: View {
                                 headerHeight = $0
                                 scrolls.setHeader(height: $0)
                             }
-                            // It goes with the page showing, up and away or down when pulled,
-                            // and out of the composer's way.
-                            .offset(y: -min(headerOffset(scroll), 3000))
-                            .animation(.snappy(duration: 0.25), value: headerLift)
+                            // It goes with the page showing, up and away or down when pulled.
+                            .offset(y: -min(scroll.offset, 3000))
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .clipped()
@@ -85,16 +82,9 @@ struct DetailPane: View {
                     // Asked for by key (c): the composer opens, in the conversation.
                     .onChange(of: model.composerFocusRequest) { compose(item) }
                     .toolbar { toolbar(item) }
-                    .toolbarVisibility(isComposing ? .hidden : .automatic, for: .bottomBar)
-                    // The page goes up with the header where it can, so the room the header
-                    // leaves shows the conversation rather than the page's empty top.
-                    .onChange(of: headerLift) { _, lift in
-                        let scrollView = pages.timeline.webView.scrollView
-                        let end = scrollView.contentSize.height - scrollView.bounds.height
-                        let target = min(lift, end)
-                        if scrollView.contentOffset.y < target {
-                            scrollView.setContentOffset(CGPoint(x: 0, y: target), animated: true)
-                        }
+                    .onChange(of: isComposing, initial: true) {
+                        pages.composer.isInSight = isComposing
+                        model.isComposing = isComposing
                     }
                     .alert("Rename", isPresented: Binding(get: { renameText != nil }, set: { if !$0 { renameText = nil } })) {
                         TextField("Title", text: Binding(get: { renameText ?? "" }, set: { renameText = $0 }))
@@ -109,47 +99,33 @@ struct DetailPane: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // Over the bar at the pane's foot, or over the composer, above the keyboard.
+        // Over the bar at the pane's foot.
         .overlay(alignment: .bottom) {
             WriteStatus(isShown: showsWrites)
-                .padding(.bottom, isComposing ? composerHeight + 8 : 8)
+                .padding(.bottom, 8)
                 .padding(.horizontal, 16)
         }
         .onGeometryChange(for: EdgeInsets.self) { $0.safeAreaInsets } action: { bars = $0 }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { paneHeight = $0 }
         .onGeometryChange(for: Bool.self) { $0.size.width >= CommitsState.widthForTree } action: { hasRoomForTree = $0 }
         .navigationBarTitleDisplayMode(.inline)
-    }
-
-    /// How far the header moves up for the composer: all of itself where the pane, with the
-    /// keyboard up, has no room for both (an iPad mini on its side), or the field being typed in
-    /// would lie under it.
-    private var headerLift: CGFloat {
-        isComposing && paneHeight - headerHeight < composerHeight + 60 ? headerHeight : 0
-    }
-
-    /// How far up the header is: with the page, down too when that is pulled past its top, which
-    /// makes the room the system's refresh control shows in.
-    private func headerOffset(_ scroll: PageScroll) -> CGFloat {
-        headerLift > 0 ? max(scroll.offset, headerLift) : scroll.offset
     }
 
     /// Opens the composer, in the conversation.
     private func compose(_ item: Item) {
         guard !isComposing else { return }
         if item.kind == .pullRequest { model.detailTab = .conversation }
-        withAnimation(.snappy(duration: 0.25)) { isComposing = true }
+        isComposing = true
     }
 
     /// In the pane's bar: the item in two lines once the header's title has scrolled under the
     /// bar, the item elsewhere (its linked PR, its agent session, GitHub), and everything else about it. In the
-    /// bar at the pane's foot, back and forward, and the composer's button while it is folded away.
+    /// bar at the pane's foot, back and forward, and the composer's button.
     @ToolbarContentBuilder
     private func toolbar(_ item: Item) -> some ToolbarContent {
         // In the title's own place, which the system keeps between the bar's buttons.
         ToolbarItem(placement: .title) {
             ActivePage(scrolls: scrolls, item: item) { scroll in
-                BarTitle(item: item, isShown: scroll.isChromeAway || headerLift > 0) { scrollToTop(item) }
+                BarTitle(item: item, isShown: scroll.isChromeAway) { scrollToTop(item) }
             }
         }
         // One capsule for where else the item is, where the bar has the room; the menu in one
@@ -191,11 +167,10 @@ struct DetailPane: View {
                 hasRoom: hasRoomForTree
             )
         }
-        // Always there, and the bar hidden while the composer is open: taking the item out as
-        // the keyboard came up left the pane laid out a hundred points too high.
         ToolbarSpacer(.flexible, placement: .bottomBar)
         ToolbarItem(placement: .bottomBar) {
             ComposeButton(item: item) { compose(item) }
+                .popover(isPresented: $isComposing) { composer(item) }
         }
     }
 
@@ -238,42 +213,40 @@ struct DetailPane: View {
         }
     }
 
-    /// The conversation, with the composer over its foot when open, which the page leaves room
-    /// under its end for.
+    /// The conversation, which leaves room under its end for the composer where that is a sheet over
+    /// its lower half.
     private func conversation(_ item: Item, _ detail: ItemDetail) -> some View {
         Conversation(item: item, detail: detail, state: pages.conversation(of: item), showAutomated: showAutomated)
-            .overlay(alignment: .bottom) {
-                if isComposing {
-                    composer(item, detail)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
-            }
             .onChange(of: isComposing, initial: true) { setBottomRoom() }
-            .onChange(of: composerHeight) { setBottomRoom() }
-            // A comment that went out leaves nothing to keep the composer open for.
-            .onChange(of: detail.entries.count) {
-                withAnimation(.snappy(duration: 0.25)) { isComposing = false }
-            }
+            .onChange(of: isComposerHalfUp) { setBottomRoom() }
     }
 
-    /// Room under the last comment for the composer over the page's foot (the bar there is the
-    /// system's, which the page keeps clear of already).
+    /// Room under the last comment for the sheet over the window's lower half.
     private func setBottomRoom() {
-        scrolls.conversation.bottomRoom = isComposing ? composerHeight + 12 : 0
+        let isHalf = isComposing && !showsLinks && isComposerHalfUp
+        scrolls.conversation.bottomRoom = isHalf ? windowHeight / 2 : 0
     }
 
-    /// The composer, open: the Mac's, on one card of glass floating over the page (and over the
-    /// keyboard), its buttons the system's glass ones. One of them folds it away again; what is
-    /// written stays as the item's draft.
-    private func composer(_ item: Item, _ detail: ItemDetail) -> some View {
-        ComposerView(item: item, detail: detail) {
-            withAnimation(.snappy(duration: 0.25)) { isComposing = false }
+    private var windowHeight: CGFloat { pages.timeline.webView.window?.bounds.height ?? 0 }
+
+    /// At its button on an iPad, whose conversation a sheet in the middle would cover; on a phone the
+    /// system makes a sheet of the popover. Beside either the page can still be scrolled and read.
+    @ViewBuilder
+    private func composer(_ item: Item) -> some View {
+        Group {
+            if let detail = model.detail, detail.id == item.id {
+                ComposerSheet(session: pages.composer, item: item, detail: detail)
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
         }
-        .glassEffect(.regular, in: .rect(cornerRadius: 24))
-        .padding(.horizontal, 10)
-        .padding(.bottom, 8)
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { composerHeight = $0 }
-        .onAppear { model.requestComposerFocus() }
+        .frame(idealWidth: 480, idealHeight: 380)
+        .onGeometryChange(for: Bool.self) { [height = windowHeight] in
+            $0.size.height + $0.safeAreaInsets.bottom < height * 0.7
+        } action: { isComposerHalfUp = $0 }
+        .presentationDetents([.medium, .large], selection: $composerDetent)
+        .presentationBackgroundInteraction(showsLinks ? .enabled : .enabled(upThrough: .medium))
+        .presentationCompactAdaptation(horizontal: showsLinks ? .popover : .sheet, vertical: .sheet)
     }
 }
 
@@ -640,22 +613,24 @@ private struct TreePresentation: ViewModifier {
     }
 }
 
-/// The composer, folded away: a button in the bar at the pane's foot, which grows a word when a
-/// draft waits behind it. A view of its own, so a draft being typed redraws only this.
+/// The composer's button in the bar at the pane's foot, which grows a word when a draft waits behind
+/// it. A view of its own, so a draft being typed redraws only this; and one button throughout, whose
+/// label changes: with one for each, the composer it presents was made anew at the first letter typed,
+/// and forgot the verdict picked.
 private struct ComposeButton: View {
     @Environment(AppModel.self) private var model
     let item: Item
     let action: () -> Void
 
     var body: some View {
-        if model.draft(for: item.id).isEmpty {
-            Button("Comment or Review", systemImage: "square.and.pencil", action: action)
-        } else {
-            Button(action: action) {
-                Label("Draft", systemImage: "square.and.pencil").labelStyle(.titleAndIcon)
+        let hasDraft = !model.draft(for: item.id).isEmpty
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Image(systemName: "square.and.pencil")
+                if hasDraft { Text("Draft") }
             }
-            .accessibilityLabel("Continue Draft")
         }
+        .accessibilityLabel(hasDraft ? "Continue Draft" : "Comment or Review")
     }
 }
 

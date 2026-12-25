@@ -469,6 +469,11 @@ final class AppModel {
     /// The filter was asked for by key and isn't there to type in yet: keys meanwhile are meant
     /// for it, and are no commands (iOS, where the list may have to come back first).
     @ObservationIgnored private(set) var isFocusingFilter = false
+    /// The composer is open over the page (iOS): keys are for it, and with its text not in the
+    /// keyboard (the preview) they would be commands on what is behind.
+    @ObservationIgnored var isComposing = false
+    /// Single keys are commands.
+    var takesSingleKeys: Bool { !isFocusingFilter && !isComposing }
     private(set) var tableFocusRequest = 0
     private(set) var composerFocusRequest = 0
 
@@ -1204,14 +1209,14 @@ final class AppModel {
         }
     }
 
-    func submit(_ submission: Submission, body: String, item: Item, detail: ItemDetail) async throws {
+    func submit(_ submission: Submission, body: String, on item: Item) async throws {
         let verb = switch submission {
         case .comment: "Comment on"
         case .approve: "Approve"
         case .requestChanges: "Request changes on"
         }
         try await withActivity("\(verb) #\(item.number)") {
-            try await engine.submit(submission, body: body, subjectID: detail.id)
+            try await engine.submit(submission, body: body, subjectID: item.id)
         }
         setDraft("", for: item.id)
         hint([.item, .timeline], [item.id])
@@ -1254,13 +1259,13 @@ final class AppModel {
     }
 
     /// Closes the item, posting `comment` on it first unless it is empty.
-    func close(_ item: Item, detail: ItemDetail, reason: CloseReason?, comment: String) async throws {
+    func close(_ item: Item, reason: CloseReason?, comment: String) async throws {
         try await withActivity(comment.isEmpty ? "Close #\(item.number)" : "Comment on and close #\(item.number)") {
             if !comment.isEmpty {
-                try await engine.submit(.comment, body: comment, subjectID: detail.id)
+                try await engine.submit(.comment, body: comment, subjectID: item.id)
                 setDraft("", for: item.id)
             }
-            try await engine.close(subjectID: detail.id, isPullRequest: item.kind == .pullRequest, reason: reason)
+            try await engine.close(subjectID: item.id, isPullRequest: item.kind == .pullRequest, reason: reason)
         }
         hint([.item, .timeline], [item.id])
         updateState(item) { $0.seenAt = Date() }

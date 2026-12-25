@@ -30,7 +30,6 @@ struct BotSendSheet: View {
                 .frame(height: 72)
                 .scrollContentBackground(.hidden)
                 .padding(4)
-                .background(.background, in: .rect(cornerRadius: 6))
                 .overlay(alignment: .topLeading) {
                     if note.isEmpty {
                         Text("Note for \(pending.request.botName) (optional)")
@@ -40,7 +39,7 @@ struct BotSendSheet: View {
                             .allowsHitTesting(false)
                     }
                 }
-                .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
+                .composerGround(focused: noteFocused)
             if !pending.hasWebhook {
                 Text(pending.missingWebhook)
                     .font(.caption)

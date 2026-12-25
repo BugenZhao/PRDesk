@@ -399,7 +399,7 @@ parity, so they are on the Dashboard, in a group of their own.
 │ ▾ Desk 9                                          │ [Status ▾] [Priority ▾] [Pin] [Draft]  [>_] [⟳] [↗]│
 │ ▾ Triage 180                                      │ ☐ Show automated · 12 comments  Expand / Collapse  │
 │ ▸ Tray 31                                         │ ...timeline...                                     │
-│                                                   │ ┌ Comment box ──────────── Comment / Approve … ┐  │
+│                                                   │ ┌ Comment or review… ───────── ••• [Approve ▾] ┐  │
 ├───────────────────────────────────────────────────┴────────────────────────────────────────────────────┤
 └ Status bar: j/k move · w/b/s/m … (shortcut hints)   BugenZhao · vllm-project/vllm · Board #56 · 403 items · Synced 12s ago · API quota 4,821 left ┘
 ```
@@ -730,13 +730,10 @@ the iPad to read rather than work out again (§9, Badges).
     the labels folded into popovers where they don't fit, and the actions at the end. (Beside the
     list it is whole: that is where triage is done, which reads it)
   - A conversation is 820 pt wide, in the middle of the window, under the tabs, whatever is beside
-    it (nearer the start only where it would come to the composer), the outline in the margin before
-    it (only in a window with less margin than it takes does it move aside). The composer is a column of 300 pt
-    at the trailing edge, from the top, growing with the text: what is read stays in sight while
-    writing. Its buttons are the preview (an eye) and Comment, whose menu has Approve, Request
-    changes and Close; with nothing written yet all of the button is that menu. In a window too
-    narrow for the 820 pt between the two (about 1440 pt with the outline, 1170 without), it is
-    under the conversation, as wide, with all its buttons in a row
+    it, the outline in the margin before it (only in a window with less margin than it takes does it
+    move aside). The composer (Writes, below) is under it, in line with its cards and as wide: a
+    column beside the conversation was tried, whose lines were short and which took the eyes back and
+    forth. Its text grows to 40% of the window's height before it scrolls
   - Changes has its list of commits in a popover from the range's name, as on iOS, leaving the
     height to the diff
 - **Actions**: Status (Triage / Desk / Tray / Shelf / Attic), Priority (High / Medium / Low /
@@ -1009,12 +1006,22 @@ the iPad to read rather than work out again (§9, Badges).
   Space or `⇥` takes it (on iOS a tap on it too), `↓` `↑` go to the next who fits, `esc` puts it
   away, typing on ignores it, and `⌘Z` takes back the name alone. Only at a line's end, and not
   while an input method composes
-- **Writes**: a Markdown comment box at the bottom (with preview, `⌘↩` sends); open items can be
-  closed: PRs directly, issues as completed / not planned. With text in the box, it's posted as a
-  comment first and then closed (Close with comment). Closing asks for confirmation and has no
-  shortcut
-  - PRs: Comment / Approve / Request changes, submitted as a whole review with a body
-  - Issues: Comment only
+- **Writes**: a Markdown composer under the conversation, one card in line with the cards above it
+  (iPad and iPhone: §9). Open items can be closed: PRs directly, issues as completed / not planned.
+  With text written, it's posted as a comment first and then closed (Close with Comment); should the
+  closing then fail, the text is gone from the composer, as it is posted. Closing asks for
+  confirmation and has no shortcut
+  - Empty and without the keyboard, the composer is one row: the placeholder, ••• and Approve. With
+    either it is open: the text, growing up to 200 pt before it scrolls, over a row with the preview (a page of
+    text), the parity agent's drafted comment where there is one, and ••• (Close) at the start, and
+    Approve and Comment at the end. Opening it leaves the conversation where it is; one read at its
+    end stays at its end
+  - Comment is the prominent button, and `⌘↩`. Approve needs no text and takes what there is; its
+    menu has Request Changes, which needs some. Both are whole reviews with a body. Issues, closed
+    items and the viewer's own PRs have Comment only
+  - While something is sent a spinner is in the row and nothing else can be; a failure is said there,
+    in red, and the text stays. For an item no longer shown it is an alert
+  - What is written is kept as the item's draft, and is the same in the pane and in the focus
   - Inline code comments are for v2, in Changes
 
 ## 7. Local state (SQLite)
@@ -1270,7 +1277,7 @@ A pull request's Conversation and Changes are pages side by side: a swipe turns 
 tabs, and each keeps its own place. Changes loads when first shown or swiped towards.
 
 A write (§4's status bar lists them) says how it goes in a capsule of glass over the pane's foot,
-above the bar there or the open composer, in the Mac status bar's words: a spinner, then a green
+above the bar there, in the Mac status bar's words: a spinner, then a green
 check for three seconds; a failure takes it away and is an alert. Touches go through it. Not while
 the list floats over the pane, whose own button says it. Wherever it was made, a write that goes
 through and one that fails are also felt, on an iPhone (an iPad has nothing to feel them by).
@@ -1290,16 +1297,21 @@ The page gets the whole pane:
   the list has them. No CI status there. Touching it scrolls back to the top. The header's stack, labels, dates and
   the board's Comment also fold away under a chevron
 - Pulled past its top the page gives as any scroll view does, and the header goes down with it
-- The composer is folded into a button of the system's bar at the pane's foot (in every tab; it
-  goes to the conversation), which grows the word Draft when one waits. Open, the bar is hidden and
-  it is one card of glass floating over the page's foot,
-  above the keyboard: the text lies on the card, and under it are the system's own glass buttons
-  with the labels the system gives them (⌄ to fold it, preview and ••• as circles of one size,
-  Approve, and Comment as the prominent one), all of one height. Sending folds it too, as soon as
-  it is through. Scrolling
-  the page puts the keyboard away. Where the keyboard leaves no room for the header and the
-  composer both (an iPad mini on its side, a phone), the header moves up out of the way, the page
-  with it, and the bar's title names the item
+- The composer is a button of the system's bar at the pane's foot (in every tab; it goes to the
+  conversation), which grows the word Draft when one waits. It opens as a new message in Mail does: a
+  sheet on a phone, a popover at the button on an iPad, beside which the conversation can still be
+  read and scrolled. In its bar are ✕, Review and the item's number, and Send; under it Comment,
+  Approve and Request Changes as segments, which say what Send will do; then the text, and over the
+  keyboard the preview, the drafted comment and ••• (Close). Issues, closed items and the viewer's
+  own PRs have no segments, and the title is Comment
+  - It is a comment each time it opens: a verdict is always one just picked. Send (`⌘↩` on a keyboard)
+    waits for text unless it is Approve
+  - While something is sent a spinner is in Send's place. It closes once that is through; a failure is
+    said over the text, which stays, or in an alert if the sheet was put away meanwhile. ✕, or
+    pulling it down, keeps the text as the draft
+  - Without the keyboard a phone's sheet can be pulled down to half the window; the conversation then
+    scrolls behind it, up to its last comment
+  - While it is open, a keyboard's single keys are no commands, in the preview neither
 - In the pages a tap does what a click does on the Mac: folds a card, opens a file's diff, marks
   it viewed, reacts
 - The page runs to the window's foot, under the home indicator, with room left under its end

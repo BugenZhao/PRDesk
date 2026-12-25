@@ -25,7 +25,7 @@ struct DeskCommands: Commands {
             Divider()
             Button("Sync Now") { Task { await model.sync() } }
                 .keyboardShortcut("r")
-            Button("Filter") { model.requestFilterFocus() }
+            Button("Filter") { if model.takesSingleKeys { model.requestFilterFocus() } }
                 .keyboardShortcut("/", modifiers: [])
             Divider()
             Button("Dashboard") { model.mode = .dashboard }
@@ -44,9 +44,9 @@ struct DeskCommands: Commands {
         }
 
         CommandMenu("Go") {
-            Button("Next Item") { if !model.isFocusingFilter { model.moveSelection(by: 1) } }
+            Button("Next Item") { if model.takesSingleKeys { model.moveSelection(by: 1) } }
                 .keyboardShortcut("j", modifiers: [])
-            Button("Previous Item") { if !model.isFocusingFilter { model.moveSelection(by: -1) } }
+            Button("Previous Item") { if model.takesSingleKeys { model.moveSelection(by: -1) } }
                 .keyboardShortcut("k", modifiers: [])
             // Out of choosing first, the open item staying.
             Button("Deselect") {
@@ -72,7 +72,7 @@ struct DeskCommands: Commands {
             Button("Copy Link") { perform(.copyLink) }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
                 .disabled(!hasTargets)
-            Button("Comment or Review") { if !model.isFocusingFilter { model.requestComposerFocus() } }
+            Button("Comment or Review") { if model.takesSingleKeys { model.requestComposerFocus() } }
                 .keyboardShortcut("c", modifiers: [])
                 .disabled(!model.hasSelection)
             Divider()
@@ -125,7 +125,7 @@ struct DeskCommands: Commands {
     }
 
     private func perform(_ action: ItemAction) {
-        guard !model.isFocusingFilter else { return }
+        guard model.takesSingleKeys else { return }
         if model.isChoosing, !Self.takesOne(action) {
             model.perform(action, on: model.chosenItems.map(\.id))
             return

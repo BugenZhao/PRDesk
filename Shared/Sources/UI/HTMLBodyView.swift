@@ -152,7 +152,7 @@ enum HTMLTemplate {
     static func page(_ body: String) -> String {
         """
         <!doctype html>
-        <html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">
+        <html><head><meta charset="utf-8"><meta name="color-scheme" content="light dark">\(viewport)
         <style>\(css)</style></head>
         <body><div id="content" class="md">\(body)</div>
         <script>
@@ -169,14 +169,22 @@ enum HTMLTemplate {
     /// Links in the Mac's accent, as in the pages (`markdown.css` falls back to the system's blue).
     #if os(macOS)
         private static let accent = " --accent: -apple-system-control-accent;"
+        private static let viewport = ""
+        private static let zoom = ""
     #else
         private static let accent = ""
+        /// Or it is laid out for a desktop's width and shrunk to the view.
+        private static let viewport = #"<meta name="viewport" content="width=device-width, initial-scale=1">"#
+        /// The text is as large as in the pages (`WebDocumentView`), by the viewer's text size too.
+        private static var zoom: String {
+            " html { zoom: \(min(1.2 * UIFontMetrics(forTextStyle: .body).scaledValue(for: 100) / 100, 2.2)); -webkit-text-size-adjust: 100%; }"
+        }
     #endif
 
-    static let css = """
+    static var css: String { """
     :root { color-scheme: light dark;\(accent) }
     html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
     body { font: 13px -apple-system, system-ui, sans-serif; color: CanvasText; }
     #content { display: flow-root; }
-    """ + WebResources.markdownCSS
+    """ + zoom + WebResources.markdownCSS }
 }

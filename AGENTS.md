@@ -90,7 +90,10 @@ that way. `--stderr <file>` gives its output. Quit it as soon as the test is ove
 
 - The own bundle id keeps it apart from `com.bugenzhao.PRDesk` (the installed copy and
   `scripts/install.sh`, which quits that id) and gives it its own preferences (collapsed sections,
-  column widths). `open` without `-n` may just activate another copy.
+  column widths, drafts). Test copies share those, whatever their `TESTHOME`: a draft written in one is in
+  the next. `open` without `-n` may just activate another copy.
+- The bots' send sheet reads the bot's webhook from the Keychain, where a test copy hangs on the
+  system's prompt for the installed app's item (`SecItemCopyMatching` on the main thread).
 - Drive it with computer use in the background (`app_screenshot`, `app_click`, `app_menu`,
   `app_zoom` on `com.bugenzhao.PRDesk.perftest`), so the user keeps working. Menu commands go
   through `app_menu`; context menus can't be opened in the background.
@@ -166,8 +169,8 @@ Both apps compile `Shared/`; each adds its own views and platform parts. Put new
   `RowMarks` (what the Turn, Review and CI columns show, for both lists), filter parsing, sections
   and sorting, state icons
 - `Shared/Sources/App` — `AppModel` (the `@Observable` main-actor state both apps drive),
-  `DetailPages` (the detail's web pages and what the Changes tab shows, `CommitsState`, kept by the
-  window so they outlive the views)
+  `DetailPages` (the detail's web pages, what the Changes tab shows, `CommitsState`, and what is being
+  written, `ComposerSession`, kept by the window so they outlive the views)
 - `Shared/Sources/Support` — `Platform` (opening links, the pasteboard, the badge count),
   `AgentSession` (the board's Session links: agent names, rewrites to desktop-app links),
   `DeviceRole` (only the Mac, the primary, follows the board with rules and prefetches details),
@@ -177,7 +180,7 @@ Both apps compile `Shared/`; each adds its own views and platform parts. Put new
 - `Shared/Sources/Web` — the detail pages: `WebDocument` (one long-lived `WKWebView` that Swift
   fills with JSON from `TimelineDocument` / `FilesDocument` and `detail.js` patches in place by
   block id), `WebResources`, `AvatarSchemeHandler`
-- `Shared/Sources/UI` — SwiftUI views both apps use: the composer, checks, header components, the
+- `Shared/Sources/UI` — SwiftUI views both apps use: the parts of the composer (`Composer`), checks, header components, the
   Changes tab, the trees beside the pages (`TreeList`: a diff's files, a conversation's
   `ConversationOutline`), the stack panel and rail, alerts (`ModelAlerts`, which also shows each
   app's own `BotSendSheet`); `PlatformStyles` for what differs (fonts to measure with, checkboxes, link buttons, row heights)
@@ -186,13 +189,13 @@ Both apps compile `Shared/`; each adds its own views and platform parts. Put new
   `highlighter.js` colors whole files in a worker), the asset
   catalog, the app icon
 - `PRDesk/Sources` — the Mac: the app entry, `AppModel+Mac` (mouse buttons, Yab), the list (an
-  `NSTableView` with drawn cells, `UI/ItemTable/`; `ItemContextMenu` is its rows' menu and the focus's ⋯), the detail pane, `BotSendSheet`, `WebDocument+Mac` (find bar,
+  `NSTableView` with drawn cells, `UI/ItemTable/`; `ItemContextMenu` is its rows' menu and the focus's ⋯), the detail pane, `ComposerCard`, `BotSendSheet`, `WebDocument+Mac` (find bar,
   menus), `WebImages+Mac`, `Yab/YabFrontTab` for ⌃⌥⌘D (SPEC §6),
   `Zed/ReadingWorktree` for Open in Zed (SPEC §6)
 - `PRDeskMobile/Sources` — the iPad and iPhone (SPEC §9): `UI/DeskView` (a split view: the list
   as the detail's sidebar, or a page on a phone, by `DeskLayout`), `ListPane` and `ItemRowView` (a SwiftUI `List`; rows of
   two lines or one, columns by `RowDensity`), `ChosenItems` (the bar for several chosen items), `DetailPane` (its header scrolls away with the
-  page, `Shared/Sources/UI/PageChrome`), `ItemMenu`, `PageMenu` (the pages' menus, as popovers), `BotSendSheet`,
+  page, `Shared/Sources/UI/PageChrome`), `ItemMenu`, `PageMenu` (the pages' menus, as popovers), `ComposerSheet`, `BotSendSheet`,
   `SettingsView`, `DeskCommands` (the menu bar and the Mac's keys), `ListTransition` (the list going to the Full-Width List and back; its rows' part is `ListWidth`), `DeskSplitView` (the split view as UIKit has it); and the
   platform parts: its `WebImages`, `AvatarCache` and web view host
 
@@ -367,10 +370,15 @@ are used off the main actor); no glass on content (cards, chips, rows).
 - Liquid Glass (read `SwiftUI-Implementing-Liquid-Glass-Design.md` first; the exported skills
   don't cover it): buttons are the system's glass ones (`.buttonStyle(.glass)`, `.glassProminent`
   for the one that matters) with the labels the system gives them, which are the label color,
-  not the tint; never bordered or tinted-blue buttons. The composer is one card of glass with
-  those buttons on it, which the user chose over a field and buttons floating apart. Give the
-  buttons of a row labels of one height (symbols in a square frame), or a chevron and an eye come
-  out as circles of two sizes.
+  not the tint; never bordered or tinted-blue buttons. Give the buttons of a row labels of one height
+  (symbols in a square frame), or two symbols come out as circles of two sizes.
+- The composer, as the user chose it: on the Mac one card under the conversation (not a column beside
+  it, whose lines were short and which took the eyes back and forth), on iOS a sheet or a popover with
+  the verdict as segments and one Send (a card of glass over the page, with all its buttons on it, came
+  before and was not native and without order). The preview's symbol is `text.page`: the user rejected
+  the eye as unpleasant to look at, so don't bring it back; `doc.richtext` is muddy at the Mac's size.
+- macOS draws a button with a menu (`Menu(primaryAction:)`) gray, `.borderedProminent` or not: the
+  prominent one of a row has to be a plain `Button`, with the menu on another.
 - A foreground style set around a view takes over the labels of the buttons and menus inside it
   (a prominent button's white comes out black, a bar's `Menu` all but vanishes).
 - Gray text and symbols in a view an iPad shows take `.secondaryText` / `.tertiaryText`
@@ -452,9 +460,21 @@ are used off the main actor); no glass on content (cards, chips, rows).
   as it doesn't count for a column's minimum. Without the box (`display: block` on the table)
   the table can only be as wide as the pane or its longest words.
 - A bottom-bar item taken out of `.toolbar` in the same change that brings the keyboard up left
-  the detail pane laid out about a hundred points too high (header over the bar, composer under
-  the keyboard). The composer's button stays in the toolbar and the bar is hidden with
-  `toolbarVisibility` instead.
+  the detail pane laid out about a hundred points too high (header over the bar, what was at its foot
+  under the keyboard). Leave the item in; a bar can be hidden with `toolbarVisibility`.
+- A sheet's own `.bottomBar` stays under the keyboard: what is to be over it goes in
+  `safeAreaBar(edge: .bottom)`.
+- One `.popover` with `presentationCompactAdaptation` is the popover on an iPad and the sheet on a
+  phone, detents and all (`DetailPane.composer`), but the detent a sheet made that way is pulled to
+  is not written to `presentationDetents(selection:)`: it is read off the sheet's height. And the view it is on must stay
+  one view: on a button that was another once there was a draft, the sheet was made anew at the
+  first letter typed and forgot the verdict picked.
+- A menu bar command with a single key (`j`, `w`) also acts while a sheet is open whose text doesn't
+  have the keyboard: with the preview showing, `j` moved the list behind it, and `w` would have set a
+  board field. `AppModel.takesSingleKeys` is asked first.
+- What writes acts on what it holds itself, not on an item a view passes it: a ⌘↩ just after a change
+  of item was seen (twice, then not again) sending the text to the item before, whose button
+  SwiftUI still had. `ComposerSession` sends for its own `item`.
 - A touch on the detail's pager while it slides to a tab stops it at the nearest page with the
   `ScrollPosition` still naming the tab asked for: once the scroll is idle after a touch, the
   tab is set from the offset (`onScrollPhaseChange`). Only after a touch: a pager just made
@@ -510,7 +530,8 @@ are used off the main actor); no glass on content (cards, chips, rows).
   project drives the installed app by bundle id (`XCUIApplication(bundleIdentifier:)`,
   `XCUIDevice.shared.orientation`), launched with the debug flags, and writes screenshots to a
   host path. Give gestures in points from elements' frames: on a phone on its side the header
-  takes most of the height, and a swipe there is the system's back gesture.
+  takes most of the height, and a swipe there is the system's back gesture. Its `typeKey(.return)` and
+  `.escape` do nothing in the simulator; `typeKey("\n", modifierFlags: .command)` is ⌘↩.
 - The split view's edge swipe (the list out over the detail, iPad upright) gives way to any
   horizontal scroll view's pan under the finger once that pan begins, even one at its start with
   bounces off, or made to wait on an edge recognizer of our own. The detail's pager turns its pan

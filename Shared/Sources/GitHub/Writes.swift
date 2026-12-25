@@ -76,7 +76,7 @@ func isDryRun(_ what: @autoclosure () -> String) -> Bool {
 
 extension SyncEngine {
     func submit(_ submission: Submission, body: String, subjectID: String) async throws {
-        if isDryRun("submit \(String(describing: submission)) on \(subjectID)") { return }
+        if isDryRun("submit \(String(describing: submission)) on \(subjectID): \(body)") { return }
         if let event = submission.reviewEvent {
             struct Input: Encodable, Sendable { let pullRequestId: String; let event: String; let body: String }
             struct Variables: Encodable, Sendable { let input: Input }

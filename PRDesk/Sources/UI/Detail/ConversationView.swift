@@ -3,7 +3,6 @@ import SwiftUI
 
 /// The timeline: comment and review cards plus compact event lines, in one web page
 /// (`TimelineDocument`) under a native bar of options, over the composer, with its outline beside.
-/// In the focus the composer is beside it too, on the other side, where the window has the room.
 ///
 /// The document takes long to make, all the more for a long conversation: it is made here, where
 /// nothing goes by the width, or it was made anew for every step of the pane's divider.
@@ -52,88 +51,72 @@ private struct ConversationLayout: View {
     @AppStorage("showAutomated") private var showAutomated = false
     @AppStorage("showsOutline") private var showsOutline = true
     @State private var width: CGFloat = 0
+    /// Asked for in the focus only, for the composer.
+    @State private var height: CGFloat = 0
     private var hasRoomForOutline: Bool { width >= CommitsState.widthForTree }
     private var isOutlineBeside: Bool { showsOutline && hasRoomForOutline }
 
     /// This is the pane's, with the focus over it. The inspector keeps what was in it when it is put
-    /// away, and a hidden composer went on taking ⌘↩: it sent its own text, not the one in sight. Made
-    /// again as the focus goes, it also has what was written there.
+    /// away, and a hidden composer went on taking ⌘↩: it sent its own text, not the one in sight.
     private var isUnderFocus: Bool { readingWidth == nil && DetailFocus.shared.isOn && !DetailFocus.shared.isLeaving }
 
-    private static let composerWidth: CGFloat = 300
     /// The least margin on each side of what is read.
     private static let margin: CGFloat = 26
-    /// The composer has a column of its own: in the focus, as long as what is read keeps its width.
-    private var isComposerBeside: Bool {
-        guard let readingWidth else { return false }
-        return width - Self.composerWidth - (showsOutline ? CommitsState.treeWidth : 0) >= readingWidth + 2 * Self.margin
-    }
-    /// The composer's column, with its divider.
-    private var composerInset: CGFloat { isComposerBeside ? Self.composerWidth + 1 : 0 }
-
-    /// What is left empty before the page's middle, so that what is read is in the window's, under the
-    /// tabs, and not in that of what the composer leaves; less where it would come to the composer.
-    /// The page does the same by its own width (`setReadingWidth`), which it has at every step.
-    private var readingOffset: CGFloat {
-        guard let readingWidth, isComposerBeside else { return 0 }
-        return max(0, min(composerInset, width - composerInset - readingWidth - 2 * Self.margin))
-    }
+    /// How tall the composer's text gets, the end of the conversation staying in sight over it.
+    private var composerTextHeight: CGFloat { readingWidth == nil ? 200 : max(120, height * 0.4) }
 
     /// What the outline takes of the page's width: nothing where the margin beside what is read is
-    /// as wide, and the page then stays where it is with the outline or without. Beside the composer
-    /// it always is (`isComposerBeside`).
+    /// as wide, and the page then stays where it is with the outline or without.
     private var outlineInset: CGFloat {
         let margin = readingWidth.map { (width - $0) / 2 } ?? 0
-        return isOutlineBeside && !isComposerBeside && margin < CommitsState.treeWidth ? CommitsState.treeWidth : 0
+        return isOutlineBeside && margin < CommitsState.treeWidth ? CommitsState.treeWidth : 0
     }
 
     var body: some View {
-        HStack(spacing: 0) {
+        VStack(spacing: 0) {
+            toolbar(cardCount: document.cardCount)
+                .padding(.horizontal, 10)
+                .frame(maxWidth: readingWidth ?? .infinity)
+                .frame(maxWidth: .infinity)
+                .padding(.leading, max(outlineInset, Self.margin))
+                .padding(.trailing, readingWidth == nil ? 0 : Self.margin)
+                .overlay(alignment: .leading) { outlineButton.padding(.leading, 10) }
+                .padding(.vertical, 5)
+            Divider()
             VStack(spacing: 0) {
-                toolbar(cardCount: document.cardCount)
-                    .padding(.horizontal, 10)
-                    .frame(maxWidth: readingWidth ?? .infinity)
-                    .frame(maxWidth: .infinity)
-                    .padding(.leading, max(outlineInset, Self.margin + readingOffset))
-                    .padding(.trailing, readingWidth == nil ? 0 : Self.margin)
-                    .overlay(alignment: .leading) { outlineButton.padding(.leading, 10) }
-                    .padding(.vertical, 5)
-                Divider()
-                VStack(spacing: 0) {
-                    // In the page rather than around it: it scrolls from the margins too, and its scroll
-                    // bar is at the pane's edge.
-                    WebDocumentView(document: page, key: item.id, payload: document.payload, readingWidth: readingWidth, trailingColumn: composerInset)
-                    if !isComposerBeside, !isUnderFocus {
-                        Divider().padding(.leading, isOutlineBeside ? CommitsState.treeWidth - outlineInset : 0)
-                        ComposerView(item: item, detail: detail)
-                            .frame(maxWidth: readingWidth ?? .infinity)
-                            .frame(maxWidth: .infinity)
-                    }
-                }
-                .padding(.leading, outlineInset)
-                .overlay(alignment: .leading) {
-                    if isOutlineBeside {
-                        HStack(spacing: 0) {
-                            Group {
-                                if holdsOutline { Color.clear } else { OutlineView(state: state).id(item.id) }
-                            }
-                            .frame(width: CommitsState.treeWidth)
-                            Divider()
-                        }
-                        .transition(.move(edge: .leading))
-                    }
+                // In the page rather than around it: it scrolls from the margins too, and its scroll
+                // bar is at the pane's edge.
+                WebDocumentView(document: page, key: item.id, payload: document.payload, readingWidth: readingWidth)
+                if !isUnderFocus {
+                    Divider().padding(.leading, isOutlineBeside ? CommitsState.treeWidth - outlineInset : 0)
+                    // Its edges are the cards': the page's own padding is as wide.
+                    ComposerCard(session: pages.composer, item: item, detail: detail, maxTextHeight: composerTextHeight)
+                        .frame(maxWidth: readingWidth ?? .infinity)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity)
                 }
             }
-            .slidesTree(showsOutline)
-            if isComposerBeside {
-                Divider()
-                ComposerView(item: item, detail: detail, isColumn: true).frame(width: Self.composerWidth)
+            .padding(.leading, outlineInset)
+            .overlay(alignment: .leading) {
+                if isOutlineBeside {
+                    HStack(spacing: 0) {
+                        Group {
+                            if holdsOutline { Color.clear } else { OutlineView(state: state).id(item.id) }
+                        }
+                        .frame(width: CommitsState.treeWidth)
+                        Divider()
+                    }
+                    .transition(.move(edge: .leading))
+                }
             }
         }
+        .slidesTree(showsOutline)
         // In the pane only whether the outline fits is asked, and the steps between change nothing.
         .onGeometryChange(for: CGFloat.self) { [readingWidth] in
             readingWidth == nil ? ($0.size.width >= CommitsState.widthForTree ? CommitsState.widthForTree : 0) : $0.size.width
         } action: { width = $0 }
+        .onGeometryChange(for: CGFloat.self) { [readingWidth] in readingWidth == nil ? 0 : $0.size.height } action: { height = $0 }
         .onChange(of: document.outline, initial: true) { _, outline in state.outline = outline }
         .onAppear {
             page.loginMenu = { [model] login in Self.loginMenu(login, model: model) }

@@ -160,17 +160,14 @@ struct WebDocumentView: NSViewRepresentable {
     let payload: String
     /// How wide the page is read, in the middle of a wider container; nil for all of it.
     var readingWidth: CGFloat?
-    /// How wide the column after the page is: the middle is that of the two together.
-    var trailingColumn: CGFloat = 0
 
     func makeNSView(context _: Context) -> WebDocumentContainer {
-        let container = WebDocumentContainer(document: document, readingWidth: readingWidth, trailingColumn: trailingColumn)
+        let container = WebDocumentContainer(document: document, readingWidth: readingWidth)
         document.render(key: key, payload: payload)
         return container
     }
 
     func updateNSView(_ container: WebDocumentContainer, context _: Context) {
-        container.trailingColumn = trailingColumn
         container.readingWidth = readingWidth
         if document.webView.window == nil { container.claim() }
         document.render(key: key, payload: payload)
@@ -192,15 +189,11 @@ final class WebDocumentContainer: NSView, @MainActor NSTextFinderBarContainer {
     var readingWidth: CGFloat? {
         didSet { if readingWidth != oldValue, webView?.superview === self { sendReadingWidth() } }
     }
-    var trailingColumn: CGFloat {
-        didSet { if trailingColumn != oldValue, webView?.superview === self { sendReadingWidth() } }
-    }
     private weak var webView: NSView?
 
-    init(document: WebDocument, readingWidth: CGFloat?, trailingColumn: CGFloat) {
+    init(document: WebDocument, readingWidth: CGFloat?) {
         self.document = document
         self.readingWidth = readingWidth
-        self.trailingColumn = trailingColumn
         super.init(frame: .zero)
         Self.all.add(self)
     }
@@ -237,7 +230,7 @@ final class WebDocumentContainer: NSView, @MainActor NSTextFinderBarContainer {
     private var isInStage: Bool { DetailFocus.shared.stage.map(isDescendant(of:)) ?? false }
 
     private func sendReadingWidth() {
-        document.setting("width", "PRDesk.setReadingWidth(\(readingWidth.map { "\(Int($0))" } ?? "null"), \(Int(trailingColumn)))")
+        document.setting("width", "PRDesk.setReadingWidth(\(readingWidth.map { "\(Int($0))" } ?? "null"))")
     }
 
     override func viewDidMoveToWindow() {

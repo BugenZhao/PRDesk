@@ -2,12 +2,14 @@ import SwiftUI
 
 /// The detail's web pages and what the Changes tab shows, kept above the panes: the detail moves
 /// (beside the list or over the whole window on the Mac, between columns on an iPad), and the
-/// pages with their scroll positions and loaded diffs, and the range picked, must outlive that.
+/// pages with their scroll positions and loaded diffs, the range picked, and what is being written
+/// must outlive that.
 @MainActor
 final class DetailPages {
     let timeline = WebDocument(kind: .timeline)
     let commits = WebDocument(kind: .files)
     var all: [WebDocument] { [timeline, commits] }
+    let composer = ComposerSession()
 
     private var latestReview: CommitsState?
     private var latestConversation: ConversationState?
