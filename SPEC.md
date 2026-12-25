@@ -829,8 +829,8 @@ the iPad to read rather than work out again (§9, Badges).
     tests (unless there is nothing else), generated files (by name: lock files, `_pb2.py`,
     `.min.js`, …), deleted and merely renamed ones, any of more than 400 changed lines, and those
     viewed. A file opened or folded by hand stays so in both, and the one being read stays in its
-    place, and open, on going from one to the other. Long file names drop the directory part, file
-    headers stick while scrolling; syntax highlighting by extension (highlight.js, the old and
+    place, and open, on going from one to the other. File headers stick
+    while scrolling; syntax highlighting by extension (highlight.js, the old and
     new sides highlighted separately); copying leaves out line numbers and +/-, and Copy as
     Diff Block (`⌥⌘C`, or right-clicking a selection, on the Mac) copies its lines whole with them, as a
     Markdown `diff` code block under the file's name (side by side, both sides' lines), with the PR and
@@ -839,6 +839,17 @@ the iPad to read rather than work out again (§9, Badges).
     makes no link or mention of it; soft wrap can be
     toggled, and all files expanded or collapsed; an expanded file's diff is generated only when
     it nears the screen, and filled in before ⌘F finds
+  - **A file's path**, in its header, is shortened by two rules, the same for a file in every PR.
+    `rust/src/`, where all of vllm's crates are, is left out, and `›` is between a part of a crate and
+    the files in it: `chat › renderer/deepseek.rs` (its `src`, not named), `chat/tests › chat.rs`,
+    `parser/benches › utils/unified.rs`; what is beside those has none (`chat/Cargo.toml`). And the bold
+    name is the last one that tells what the file is about, passing over those that only say what kind
+    it is (`mod.rs`, `lib.rs`, `main.rs`, `tests.rs`, `test_utils.rs`, `build.rs`, `Cargo.toml`,
+    `Cargo.lock`, `README.md`, `AGENTS.md`, `CLAUDE.md`, `__init__.py`, `conftest.py`, and folders named
+    `src`, `tests`, `benches`, `examples`): chat › renderer/**ergo**/tests.rs, **chat**/Cargo.toml. No two
+    files of vllm come out the same. Without the room, the folders before the bold name are cut from
+    their start, then the crate gives way; whatever is left out leaves an ellipsis. The tooltip, Copy
+    Path and the tree have the whole path
   - **What changed in a line**: the lines are GitHub's, with their numbers and counts, gone over with
     VS Code's differ (the page does it as a file is built, from the patch alone): the parts changed are
     a deeper red or green. Lines nearly all new are left as whole lines, but for one between lines

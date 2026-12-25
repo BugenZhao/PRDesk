@@ -1484,14 +1484,69 @@ const PRDesk = (() => {
       + `<span style="${tint("--diff-removed", share(file.deletions, testDeletions))}">−${file.deletions}</span></span>`;
   }
 
+  /** Names that say what kind of file it is, not what it is about: the name before them does. */
+  const genericFiles = new Set(["mod.rs", "lib.rs", "main.rs", "tests.rs", "test_utils.rs", "build.rs", "Cargo.toml", "Cargo.lock",
+    "README.md", "AGENTS.md", "CLAUDE.md", "__init__.py", "conftest.py"]);
+  const genericFolders = new Set(["src", "tests", "benches", "examples"]);
+
+  /**
+   * A path as its file's header has it, in parts: where it begins (`top`), the folders on the way
+   * (`dir`), the name that tells it (`base`) and what kind of file of that it is (`rest`).
+   * vllm's crates are all in `rust/src`, which is left out, and `›` is between a part of a crate and
+   * the files in it, its `src` not named: `chat › renderer/ergo/mod.rs`, `chat/tests › chat.rs`.
+   */
+  function pathParts(path) {
+    const inCrate = path.match(/^rust\/src\/([^/]+)\/(?:(src|tests|benches|examples)\/)?(.+)$/);
+    const names = (inCrate ? inCrate[3] : path).split("/");
+    const separators = names.map((_, i) => i < names.length - 1 ? "/" : "");
+    if (inCrate) {
+      const [, crate, folder] = inCrate;
+      const isNamed = folder && folder !== "src";
+      names.unshift(crate, ...(isNamed ? [folder] : []));
+      separators.unshift(...(isNamed ? ["/", "›"] : [folder ? "›" : "/"]));
+    }
+    let base = names.length - 1;
+    if (genericFiles.has(names[base])) {
+      const named = names.findLastIndex((name, i) => i < base && !genericFolders.has(name));
+      if (named >= 0) base = named;
+    }
+    const text = (from, to) => names.slice(from, to).map((name, i) => name + separators[from + i]).join("");
+    // The top goes on to the `›`, where there is one before the base.
+    const top = Math.min(separators.indexOf("›") + 1 || 1, base);
+    return { top: text(0, top), dir: text(top, base), base: names[base], rest: separators[base] + text(base + 1) };
+  }
+
+  /**
+   * A file's path in its header, with what `detail.css` needs to leave parts of it out by the room
+   * there is, always with one ellipsis for them. In characters, the font being of one width: with
+   * `--whole`, the top is whole and the folders are cut; with `--top`, the top is cut and the folders
+   * are left out; with less, the top is left out and the folders are cut. `--from` has room for a
+   * renamed file's old path too.
+   */
+  function filePath(file) {
+    const html = (text) => escapeHTML(text).replace("›", `<span class="into">›</span>`);
+    const span = (name, text) => text ? `<span class="${name}">${html(text)}</span>` : "";
+    // Cut at its start, where it is laid out from the right; its text still reads from the left.
+    const cutAtStart = (name, text) => text ? `<span class="${name}"><bdi>${html(text)}</bdi></span>` : "";
+    // `›` is about two with its margins.
+    const room = (text) => text.length + (text.includes("›") ? 1 : 0);
+    const { top, dir, base, rest } = pathParts(file.name);
+    const from = file.previous ? pathParts(file.previous) : null;
+    const name = room(base + rest) + (from ? 3 : 0);
+    const whole = name + room(top) + 3;
+    const style = [
+      ...(dir && top ? [`--whole: ${whole}`, `--top: ${Math.min(whole, name + 10)}`, `--top-size: ${room(top)}`, `--dir-size: ${room(dir)}`] : []),
+      ...(from ? [`--from: ${name + room(top + dir) + 8}`] : []),
+    ].join("; ");
+    const title = file.previous ? `${file.previous} → ${file.name}` : file.name;
+    return `<span class="fname" title="${escapeHTML(title)}"${style ? ` style="${style}"` : ""}>`
+      + (from ? cutAtStart("from", from.top + from.dir + from.base + from.rest) + span("arrow", " → ") : "")
+      + span("top", top) + cutAtStart("dir", dir) + span("base", base) + span("rest", rest) + "</span>";
+  }
+
   function fileHead(file) {
-    const slash = file.name.lastIndexOf("/");
-    const dir = slash >= 0 ? file.name.slice(0, slash + 1) : "";
-    const base = file.name.slice(slash + 1);
-    const from = file.previous ? `<span class="dir">${escapeHTML(file.previous)} → </span>` : "";
     return `<i class="sym chev s-chevron-right"></i><i class="sym ${file.symbol}"></i>`
-      + `<span class="fname" title="${escapeHTML(file.previous ? `${file.previous} → ${file.name}` : file.name)}">${from}<span class="dir">${escapeHTML(dir)}</span><span class="base">${escapeHTML(base)}</span></span>`
-      + `<span class="spacer"></span>`
+      + filePath(file)
       + `<button class="icon-link whole-act" title="Show the whole file, or the changes alone"><i class="sym s-arrow-up-and-down-text-horizontal"></i></button>`
       + fileStat(file)
       + `<span class="vbox"><i class="sym s-square"></i><i class="sym s-checkmark-square-fill"></i></span>`

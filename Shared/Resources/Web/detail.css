@@ -270,9 +270,33 @@ html.focused .file.current > .fhead::after {
   content: ""; position: absolute; inset: -1px; pointer-events: none; border: 2px solid var(--accent);
 }
 .file.collapsed > .diff { display: none; }
-.fname { display: flex; min-width: 0; font-family: var(--mono); }
-.fname > .dir { overflow: hidden; text-overflow: ellipsis; min-width: 1.5em; color: var(--secondary); }
-.fname > .base { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+/* A path (`filePath`), with what its file is about in bold. Short of room, the folders on the way go
+   first, from their start, then the top; the bold name stays whole. */
+.fname {
+  display: flex; flex: 1; min-width: 0; overflow: hidden; container-type: inline-size;
+  font-family: var(--mono); white-space: pre;
+}
+.fname > span { flex: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--secondary); }
+/* Each gives way so much more than the next that not a fraction of a point is taken from that one
+   before it must be: it would have an ellipsis of its own. */
+.fname > .from { flex-shrink: 1000000000000000; }
+.fname > .dir { flex-shrink: 10000000000; }
+.fname > .top { flex-shrink: 100000; min-width: 2.2ch; }
+.fname > .rest { flex-shrink: 1; }
+.fname > .base { max-width: 100%; color: inherit; font-weight: 600; }
+.fname > .from, .fname > .dir { direction: rtl; text-align: left; }
+.fname .into { margin: 0 .3em; }
+/* Shown or not by the room there is: a length times 10000 is either no limit or below 0. Where one of
+   the top and the folders is left out, the other is a little short of its size, for the ellipsis. */
+.fname > .from { max-width: calc((100cqi - var(--from) * 1ch) * 10000); }
+.fname[style*="--top"] > .top {
+  min-width: 0;
+  max-width: min((100cqi - var(--top) * 1ch) * 10000, max((100cqi - var(--whole) * 1ch) * 10000, (var(--top-size) - 2) * 1ch));
+}
+.fname[style*="--top"] > .dir {
+  min-width: clamp(0px, (var(--top) * 1ch - 100cqi) * 10000, 2.2ch);
+  max-width: max((100cqi - var(--whole) * 1ch) * 10000, min((var(--top) * 1ch - 100cqi) * 10000, (var(--dir-size) - 1) * 1ch));
+}
 .fstat { font-variant-numeric: tabular-nums; flex: none; display: inline-flex; gap: 6px; }
 /* GitHub's "Viewed" checkbox, shown once the marks are known. */
 .vbox {
@@ -337,7 +361,7 @@ html[data-platform="phone"] .fhead > :is(.vbox, .file-more)::after { content: ""
 .l.quiet > .c::before, .split .c.w.quiet::before { content: "~"; color: var(--tertiary); }
 /* Tests (`TestCode`). A test file is gray in its header; in another file, its test lines are
    marked at the edge of their numbers, which stay put when unwrapped lines scroll. */
-.file.test .fname, .file.test .fname > .dir { color: var(--tertiary); }
+.file.test .fname, .file.test .fname > span { color: var(--tertiary); }
 .l.t > .n:nth-child(2) { box-shadow: inset -2px 0 var(--tertiary); }
 /* The lines a link named, over an addition's or a deletion's own color. */
 .l.on { background-image: linear-gradient(rgba(255, 196, 0, .24), rgba(255, 196, 0, .24)); }
