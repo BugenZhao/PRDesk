@@ -6,12 +6,12 @@
 # setup-bridge.sh has been run: a bridge then runs for the install alone, after the devices in
 # reach without it are done (it would stand in for those too). Their secrets and data stay: a device is first set up with setup-device.sh,
 # which also registers it for the provisioning profile.
+# It only installs: the app isn't opened, which on a locked device would ask for it to be unlocked.
 #
 #   scripts/install-devices.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-BUNDLE=com.bugenzhao.PRDesk.mobile
 # The team of this Mac's development certificate; never written into the project. Found by its
 # full name: an expired one may come first by "Apple Development".
 IDENTITY=$(security find-identity -v -p codesigning | awk -F'"' '/Apple Development/ {print $2; exit}')
@@ -104,21 +104,13 @@ failed=0
 install() {
   xcrun devicectl device install app --device "$1" "$APP" >/dev/null 2>&1 </dev/null
 }
-# A locked device takes the install and not the launch: the new copy is there when it is opened.
-relaunch() {
-  if xcrun devicectl device process launch --device "$1" --terminate-existing "$BUNDLE" >/dev/null 2>&1 </dev/null; then
-    echo "Installed $COMMIT$3 and relaunched: $2"
-  else
-    echo "Installed $COMMIT$3 (locked, not relaunched): $2"
-  fi
-}
 print -r -- "$DEVICES" | while IFS=$'\t' read -r id reach name; do
   if [[ "$reach" == "no" ]]; then
     echo "Not in reach, left as it is: $name"
   elif [[ "$reach" == "deaf" ]]; then
     echo "Online in Tailscale, but takes no installs (is it on Wi-Fi?), left as it is: $name"
   elif [[ "$reach" == "yes" ]]; then
-    if install "$id"; then relaunch "$id" "$name" ""; else echo "Couldn't install on $name"; failed=1; fi
+    if install "$id"; then echo "Installed $COMMIT: $name"; else echo "Couldn't install on $name"; failed=1; fi
   fi
 done
 
@@ -145,7 +137,7 @@ if [[ -n "$AWAY" ]]; then
   BRIDGE_PID=$!
   print -r -- "$AWAY" | while IFS=$'\t' read -r id reach name; do
     if install_bridged "$id"; then
-      relaunch "$id" "$name" " over Tailscale"
+      echo "Installed $COMMIT over Tailscale: $name"
     else
       echo "Couldn't install over Tailscale on $name (see ~/Library/Logs/XcodeTailscaleBridge.log)"
       failed=1

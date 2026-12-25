@@ -44,7 +44,8 @@ An iPhone on cellular alone, online in Tailscale, refused the connection (iOS wa
 installs), and the script says so before it builds.
 It depends on what Apple doesn't document (`remotepairingd`'s log, the ports it picks), so a
 system update can break it. Not after every change, which
-would stop the app in the user's hand all day: when pushing, or when asked. A new device is set
+would stop the app in the user's hand all day: when pushing, or when asked. It only installs: never
+launch the app on a device after it, or ask for one to be unlocked. A new device is set
 up once with `setup-device.sh` (below). Every install is stamped with its commit
 (`PRDESK_COMMIT` → `AppVersion`), which Settings shows with how far `main` has moved on since, as
 a note: that is how to tell which device has what.
