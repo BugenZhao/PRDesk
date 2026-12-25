@@ -138,8 +138,23 @@ struct TreeList<Node: TreeNode, Label: View, Menu: View>: View {
     #endif
 }
 
+extension View {
+    /// The tree beside a page slides in and out as it is shown and put away, the page giving way.
+    func slidesTree(_ isShown: Bool) -> some View {
+        #if os(macOS)
+            // Or it slides out over the list, beside the pane.
+            animation(TreeMetrics.sliding, value: isShown).clipped()
+        #else
+            // Not clipped: the page reaches out of here, under the bars.
+            animation(TreeMetrics.sliding, value: isShown)
+        #endif
+    }
+}
+
 @MainActor
 enum TreeMetrics {
+    static let sliding = Animation.snappy(duration: 0.3)
+
     /// About as long as the Mac's own list takes when its triangle is clicked.
     static let folding = Animation.snappy(duration: 0.25)
 

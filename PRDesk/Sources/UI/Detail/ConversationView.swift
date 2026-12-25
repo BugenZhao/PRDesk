@@ -120,9 +120,11 @@ private struct ConversationLayout: View {
                             .frame(width: CommitsState.treeWidth)
                             Divider()
                         }
+                        .transition(.move(edge: .leading))
                     }
                 }
             }
+            .slidesTree(showsOutline)
             if isComposerBeside {
                 Divider()
                 ComposerView(item: item, detail: detail, isColumn: true).frame(width: Self.composerWidth)

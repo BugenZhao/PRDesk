@@ -609,6 +609,9 @@ are used off the main actor); no glass on content (cards, chips, rows).
   trees' folders slide theirs by a `Transition` of our own (`FoldTransition`). A `LazyVStack` makes only
   the rows in sight at the end of the change, so a long folder has a gap at its foot on the way. On the Mac
   the system's outline list slides by itself, given that the change is made in `withAnimation`.
+- The tree beside a page slides by `slidesTree`, an `.animation(value:)` on what holds both, as on iOS
+  the button is elsewhere. The page is laid out anew at each step and keeps up: every frame on the Mac,
+  two or three late at its right edge on iOS. Not clipped on iOS, where the page reaches under the bars.
 - A test copy behind other windows has its pages hidden (`document.visibilityState`): rendering,
   `resize` and observers come up to a second late there. Pictures drawn in the process
   (`cacheDisplay`) show the system's selections and materials black or blank.

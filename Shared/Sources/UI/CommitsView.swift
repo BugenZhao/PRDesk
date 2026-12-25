@@ -476,6 +476,7 @@ struct CommitsView: View {
                     if showsTree, hasRoomForTree { treeColumn }
                     WebDocumentView(document: page, key: "\(item.id)#\(range.key)", payload: loaded.payload)
                 }
+                .slidesTree(showsTree)
             }
         } else if let error = state.error {
             ContentUnavailableView {
@@ -502,14 +503,18 @@ struct CommitsView: View {
     /// The file tree beside the diff.
     @ViewBuilder private var treeColumn: some View {
         #if os(macOS)
-            Group {
-                if holdsTree { Color.clear } else { FileTreeView(state: state) }
+            HStack(spacing: 0) {
+                Group {
+                    if holdsTree { Color.clear } else { FileTreeView(state: state) }
+                }
+                .frame(width: CommitsState.treeWidth)
+                Divider()
             }
-            .frame(width: CommitsState.treeWidth)
-            Divider()
+            .transition(.move(edge: .leading))
         #else
             ScrollingTree { FileTreeView(state: state, bottomRoom: $0, isColumn: true) }
                 .frame(width: CommitsState.treeWidth)
+                .transition(.move(edge: .leading))
         #endif
     }
 

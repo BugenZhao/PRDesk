@@ -720,9 +720,11 @@ private struct Conversation: View {
             if showsOutline, width >= CommitsState.widthForTree {
                 ScrollingTree { OutlineView(state: state, bottomRoom: $0, isColumn: true).id(item.id) }
                     .frame(width: CommitsState.treeWidth)
+                    .transition(.move(edge: .leading))
             }
             WebDocumentView(document: page, key: item.id, payload: document.payload)
         }
+        .slidesTree(showsOutline)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: document.outline, initial: true) { _, outline in state.outline = outline }
         .followsLink(opened, to: document.linkedPlace, detail: detail, state: state)
