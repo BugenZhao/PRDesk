@@ -193,7 +193,7 @@ private struct FileTreeLabel: View {
                 Image(systemName: "folder").foregroundStyle(.secondaryText).frame(width: symbolWidth).accessibilityHidden(true)
                 Text(folder.name)
                     .truncationMode(.head)
-                    .foregroundStyle(folder.isTest ? .tertiaryText : .secondaryText)
+                    .foregroundStyle(folder.isTest ? AnyShapeStyle(.secondaryText) : AnyShapeStyle(.primary))
                 Spacer(minLength: 4)
                 // Open, its files say it.
                 if !isOpen { size(folder.additions, folder.deletions, isTest: false) }
@@ -213,7 +213,7 @@ private struct FileTreeLabel: View {
                     .accessibilityLabel(file.status.capitalized)
                 Text(file.name)
                     .truncationMode(.middle)
-                    .foregroundStyle(file.isTest ? AnyShapeStyle(.tertiaryText) : isViewed ? AnyShapeStyle(.secondaryText) : AnyShapeStyle(.primary))
+                    .foregroundStyle(file.isTest || isViewed ? AnyShapeStyle(.secondaryText) : AnyShapeStyle(.primary))
                 Spacer(minLength: 4)
                 if file.isTest {
                     size(file.additions, file.deletions, isTest: true)
@@ -227,8 +227,7 @@ private struct FileTreeLabel: View {
         }
     }
 
-    /// Its room is there without it, so the sizes line up. Light, in the tests' gray, where only tests
-    /// are left.
+    /// Its room is there without it, so the sizes line up. Light where only tests are left.
     private func check(_ isShown: Bool, isLight: Bool = false, label: String) -> some View {
         Image(systemName: "checkmark")
             .font(.caption2.weight(.semibold))
@@ -251,10 +250,10 @@ private struct FileTreeLabel: View {
     private func size(_ additions: Int, _ deletions: Int, isTest: Bool) -> some View {
         HStack(spacing: 4) {
             if additions > 0 {
-                Text(verbatim: "+\(additions)").foregroundStyle(isTest ? AnyShapeStyle(.tertiaryText) : AnyShapeStyle(Color.diffAdded))
+                Text(verbatim: "+\(additions)").foregroundStyle(isTest ? AnyShapeStyle(.secondaryText) : AnyShapeStyle(Color.diffAdded))
             }
             if deletions > 0 {
-                Text(verbatim: "−\(deletions)").foregroundStyle(isTest ? AnyShapeStyle(.tertiaryText) : AnyShapeStyle(Color.diffRemoved))
+                Text(verbatim: "−\(deletions)").foregroundStyle(isTest ? AnyShapeStyle(.secondaryText) : AnyShapeStyle(Color.diffRemoved))
             }
         }
         .font(.caption.monospacedDigit())
@@ -280,7 +279,7 @@ private struct FileTreeLabel: View {
     }
 
     private static func color(_ file: ChangedFile) -> AnyShapeStyle {
-        if file.isTest { return AnyShapeStyle(.tertiaryText) }
+        if file.isTest { return AnyShapeStyle(.secondaryText) }
         return switch file.status {
         case "added": AnyShapeStyle(.green)
         case "removed": AnyShapeStyle(.red)
