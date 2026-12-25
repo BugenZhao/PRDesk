@@ -344,6 +344,9 @@ panel first (the note can be empty; `⌘↩` sends, `esc` cancels). Nothing is d
 status bar shows the send, and what it leads to shows on the board (🔥 → Desk, 👀 / 🔥 / 🫴 → a
 Session link, 🫴 → a staging PR if adopted; 🚀 → Merging, which the app sets itself). The local database keeps the last send of each kind (when, and the
 note), which is what makes a send a re-send; the context menu checks the kinds already sent.
+On the iPad and iPhone the panel is a sheet laid out as a new message in Mail, of the system's own
+controls: ✕ and Send in the bar around the request and its bot, the item, and the note over all the
+rest. Several items are one row there (how many, their numbers), which opens the list of them.
 
 **Webhooks**: Richard Loop and Merger each have a webhook routine, the same receivers agent
 sessions reach with `notify-bot` (`scripts/notify-bot` in `richard`, which keeps each as

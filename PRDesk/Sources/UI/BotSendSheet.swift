@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Sends items to a Grok Bot with an optional note: shown for every merge, for re-sends, and when
-/// the viewer holds ⌥ to add a note (SPEC §3.3).
+/// the viewer holds ⌥ to add a note (SPEC §3.3). The iPad and iPhone have a sheet of their own.
 struct BotSendSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -13,6 +13,7 @@ struct BotSendSheet: View {
     private static let listedItems = 6
 
     var body: some View {
+        let excess = pending.excess(note: note)
         VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.headline)
             VStack(alignment: .leading, spacing: 2) {
@@ -42,7 +43,7 @@ struct BotSendSheet: View {
                 }
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
             if let excess {
-                Text("\(excess) characters too long for a draft in Grok Bot: shorten the note, send fewer items, or set the bot's webhook in Settings.")
+                Text(PendingBotSend.excessMessage(excess))
                     .font(.caption)
                     .foregroundStyle(.red)
             }
@@ -50,7 +51,7 @@ struct BotSendSheet: View {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button(sendTitle) {
+                Button(pending.sendTitle) {
                     model.sendToBot(pending.request, items: pending.items, note: note)
                     dismiss()
                 }
@@ -61,24 +62,8 @@ struct BotSendSheet: View {
             }
         }
         .padding(20)
-        #if os(macOS)
-            .frame(width: 440)
-        #else
-            .frame(maxHeight: .infinity, alignment: .top)
-            .presentationDetents([.medium])
-        #endif
+        .frame(width: 440)
         .onAppear { noteFocused = true }
-    }
-
-    /// How much too long the message is, as it would go out.
-    private var excess: Int? {
-        let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        return GrokBot.excess(of: GrokBot.message(pending.request, items: pending.items, note: note.isEmpty ? nil : note), for: pending.request)
-    }
-
-    /// Without a webhook the phone hands the message to Grok Bot as a draft, sent from there.
-    private var sendTitle: String {
-        GrokBot.sendsDirectly(pending.request) ? "Send" : "Open in Grok Bot"
     }
 
     private var title: String {

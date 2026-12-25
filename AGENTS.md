@@ -173,25 +173,25 @@ Both apps compile `Shared/`; each adds its own views and platform parts. Put new
   `DeviceRole` (only the Mac, the primary, follows the board with rules and prefetches details),
   `AvatarStore`
 - `Shared/Sources/Bots` — `GrokBot` messages (SPEC §3.3), posted to a bot's webhook routine
-  (`BotHook`, kept in the Keychain) from either app
+  (`BotHook`, kept in the Keychain) from either app; `PendingBotSend`, what both send sheets go by
 - `Shared/Sources/Web` — the detail pages: `WebDocument` (one long-lived `WKWebView` that Swift
   fills with JSON from `TimelineDocument` / `FilesDocument` and `detail.js` patches in place by
   block id), `WebResources`, `AvatarSchemeHandler`
 - `Shared/Sources/UI` — SwiftUI views both apps use: the composer, checks, header components, the
   Commits tab, the trees beside the pages (`TreeList`: a diff's files, a conversation's
-  `ConversationOutline`), the stack panel and rail, the bot send sheet, alerts; `PlatformStyles`
-  for what differs (fonts to measure with, checkboxes, link buttons, row heights)
+  `ConversationOutline`), the stack panel and rail, alerts (`ModelAlerts`, which also shows each
+  app's own `BotSendSheet`); `PlatformStyles` for what differs (fonts to measure with, checkboxes, link buttons, row heights)
 - `Shared/Resources` — the web pages' styles and scripts (`Web/`, with highlight.js, and VS Code's
   differ as `scripts/bundle-vscode-diff.mjs` makes it from npm), the asset
   catalog, the app icon
 - `PRDesk/Sources` — the Mac: the app entry, `AppModel+Mac` (mouse buttons, Yab), the list (an
-  `NSTableView` with drawn cells, `UI/ItemTable/`; `ItemContextMenu` is its rows' menu and the focus's ⋯), the detail pane, `WebDocument+Mac` (find bar,
+  `NSTableView` with drawn cells, `UI/ItemTable/`; `ItemContextMenu` is its rows' menu and the focus's ⋯), the detail pane, `BotSendSheet`, `WebDocument+Mac` (find bar,
   menus), `WebImages+Mac`, `Yab/YabFrontTab` for ⌃⌥⌘D (SPEC §6),
   `Zed/ReadingWorktree` for Open in Zed (SPEC §6)
 - `PRDeskMobile/Sources` — the iPad and iPhone (SPEC §9): `UI/DeskView` (a split view: the list
   as the detail's sidebar, or a page on a phone, by `DeskLayout`), `ListPane` and `ItemRowView` (a SwiftUI `List`; rows of
   two lines or one, columns by `RowDensity`), `ChosenItems` (the bar for several chosen items), `DetailPane` (its header scrolls away with the
-  page, `Shared/Sources/UI/PageChrome`), `ItemMenu`, `PageMenu` (the pages' menus, as popovers),
+  page, `Shared/Sources/UI/PageChrome`), `ItemMenu`, `PageMenu` (the pages' menus, as popovers), `BotSendSheet`,
   `SettingsView`, `DeskCommands` (the menu bar and the Mac's keys), `ListTransition` (the list going to the Full-Width List and back; its rows' part is `ListWidth`), `DeskSplitView` (the split view as UIKit has it); and the
   platform parts: its `WebImages`, `AvatarCache` and web view host, and, for a bot without a
   webhook, a Grok sender that opens Grok Bot with the message as a draft

@@ -43,16 +43,6 @@ enum ItemAction {
     case askReviewer
 }
 
-/// A send to a Grok Bot waiting in the send sheet: every merge, any request the items were
-/// already sent with, and any the viewer asked to add a note to.
-struct PendingBotSend: Identifiable {
-    let id = UUID()
-    var request: BotRequest
-    var items: [Item]
-    /// How many of `items` were sent with this request before.
-    var resends: Int
-}
-
 @MainActor
 @Observable
 final class AppModel {
