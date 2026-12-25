@@ -13,7 +13,6 @@ struct BotSendSheet: View {
     private static let listedItems = 6
 
     var body: some View {
-        let excess = pending.excess(note: note)
         VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.headline)
             VStack(alignment: .leading, spacing: 2) {
@@ -42,22 +41,22 @@ struct BotSendSheet: View {
                     }
                 }
                 .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.separator))
-            if let excess {
-                Text(PendingBotSend.excessMessage(excess))
+            if !pending.hasWebhook {
+                Text(pending.missingWebhook)
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(.secondaryText)
             }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                Button(pending.sendTitle) {
+                Button("Send") {
                     model.sendToBot(pending.request, items: pending.items, note: note)
                     dismiss()
                 }
                 .keyboardShortcut(.return, modifiers: .command)
                 .buttonStyle(.borderedProminent)
-                .disabled(excess != nil)
+                .disabled(!pending.hasWebhook)
                 .help("Send (⌘↩)")
             }
         }

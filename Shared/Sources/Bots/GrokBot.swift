@@ -45,11 +45,9 @@ enum BotRequest: String, CaseIterable, Codable, Sendable {
     var role: BotRole { self == .merge ? .merger : .assistant }
 
     var botName: String { role.botName }
-    var bot: String { role.bot }
 }
 
 /// The two bots requests go to, each reached by the webhook of a routine that wakes it (`BotHook`).
-/// The phone also takes each bot's id, for a draft when it has no webhook.
 enum BotRole: String, CaseIterable, Sendable {
     case assistant
     case merger
@@ -58,17 +56,7 @@ enum BotRole: String, CaseIterable, Sendable {
         BotRequest.allCases.filter { $0.role == self }.map(\.emoji).joined(separator: " ")
     }
 
-    private var defaultBot: String { self == .merger ? GrokBot.defaultMergeBot : GrokBot.defaultAssistantBot }
-
-    /// The bot by id (set on the phone, for drafts) or name.
-    var bot: String {
-        let key = self == .merger ? GrokBot.mergeBotKey : GrokBot.assistantBotKey
-        let name = UserDefaults.standard.string(forKey: key)?.trimmingCharacters(in: .whitespaces) ?? ""
-        return name.isEmpty ? defaultBot : name
-    }
-
-    /// The bot's name to show: a bot set by id (as the phone's are) goes by its usual name.
-    var botName: String { UUID(uuidString: bot) == nil ? bot : defaultBot }
+    var botName: String { self == .merger ? "Merger" : "Richard Loop" }
 }
 
 enum GrokBotError: LocalizedError {
@@ -77,20 +65,14 @@ enum GrokBotError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case let .noHook(bot): "Set \(bot)'s webhook in Settings → Grok Bot."
+        case let .noHook(bot): "Set \(bot)'s webhook in Settings."
         case let .failed(message): message
         }
     }
 }
 
-/// Messages to Grok Bots, posted to the bot's webhook (`BotHook`). Without one the phone opens
-/// Grok Bot with them as a draft (`GrokBot+Link.swift`); the Mac can't send them.
+/// Messages to Grok Bots, posted to the bot's webhook (`BotHook`).
 enum GrokBot {
-    static let assistantBotKey = "grokBotAssistant"
-    static let mergeBotKey = "grokBotMerger"
-    static let defaultAssistantBot = "Richard Loop"
-    static let defaultMergeBot = "Merger"
-
     /// The message for `request` on `items`: the emoji, then one line per item with its link and
     /// title, as the viewer would paste them into the chat; the viewer's note last, after a blank line.
     static func message(_ request: BotRequest, items: [Item], note: String? = nil) -> String {

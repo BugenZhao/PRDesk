@@ -9,19 +9,17 @@ struct PendingBotSend: Identifiable {
     var items: [Item]
     /// How many of `items` were sent with this request before.
     var resends: Int
+    /// Nothing goes out without the bot's webhook. Looked up once, as the sheet opens: it is in the
+    /// Keychain.
+    let hasWebhook: Bool
 
-    /// Without a webhook the phone hands the message to Grok Bot as a draft, sent from there.
-    var sendTitle: String {
-        GrokBot.sendsDirectly(request) ? "Send" : "Open in Grok Bot"
+    init(request: BotRequest, items: [Item], resends: Int) {
+        self.request = request
+        self.items = items
+        self.resends = resends
+        hasWebhook = BotHook.stored(for: request.role) != nil
     }
 
-    /// How much too long the message is, as it would go out with `note`.
-    func excess(note: String) -> Int? {
-        let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        return GrokBot.excess(of: GrokBot.message(request, items: items, note: note.isEmpty ? nil : note), for: request)
-    }
-
-    static func excessMessage(_ excess: Int) -> String {
-        "\(excess) characters too long for a draft in Grok Bot: shorten the note, send fewer items, or set the bot's webhook in Settings."
-    }
+    /// Said under the note where there is no webhook, and Send is off.
+    var missingWebhook: String { "Set \(request.botName)'s webhook in Settings to send." }
 }

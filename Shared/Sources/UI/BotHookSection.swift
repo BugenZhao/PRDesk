@@ -2,9 +2,6 @@ import SwiftUI
 
 /// Settings for the bots' webhooks (`BotHook`): a URL and a secret for each, kept in the Keychain.
 struct BotHookSection: View {
-    /// Says what happens to a bot's sends without a webhook, which is the platform's.
-    let fallback: String
-
     var body: some View {
         ForEach(BotRole.allCases, id: \.self) { role in
             Section {
@@ -13,7 +10,7 @@ struct BotHookSection: View {
                 Text("\(role.emojis) \(role.botName) webhook")
             } footer: {
                 if role == BotRole.allCases.last {
-                    Text("The URL and secret of the bot's webhook routine, as `notify-bot` keeps them in `~/.config/grokbot-hooks/` (the secret bare or as its `Authorization: Bearer …` line). Kept in this device's Keychain. \(fallback)")
+                    Text("The URL and secret of the bot's webhook routine, as `notify-bot` keeps them in `~/.config/grokbot-hooks/` (the secret bare or as its `Authorization: Bearer …` line). Kept in this device's Keychain. Nothing can be sent to a bot without its webhook.")
                         .foregroundStyle(.secondaryText)
                         .textSelection(.enabled)
                 }

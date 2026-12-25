@@ -134,7 +134,7 @@ private struct TokenSettingsView: View {
 private struct GrokBotSettingsView: View {
     var body: some View {
         Form {
-            BotHookSection(fallback: "e, f, d and r in the list send the selected items (merging asks first); a bot needs its webhook for them.")
+            BotHookSection()
         }
         .settingsPage()
     }

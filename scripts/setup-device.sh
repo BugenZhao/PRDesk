@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Installs PR Desk (Release) on a connected iPad or iPhone and hands it this Mac's secrets and
-# settings: the GitHub token, the bots' webhooks and ids, the badges repository. They travel in
+# settings: the GitHub token, the bots' webhooks, the badges repository. They travel in
 # one file over the cable into the app's own container, which the app imports at its next launch
 # and deletes (SetupImport). Nothing is printed.
 #
@@ -59,8 +59,6 @@ chmod 700 "$DIR"
 TOKEN=$(security find-generic-password -s "$MAC" -a github-token -w 2>/dev/null || gh auth token) \
 HOOK_ASSISTANT=$(security find-generic-password -s "$MAC" -a grokbot-hook-assistant -w 2>/dev/null || true) \
 HOOK_MERGER=$(security find-generic-password -s "$MAC" -a grokbot-hook-merger -w 2>/dev/null || true) \
-BOT_ASSISTANT=$(defaults read "$MAC" grokBotAssistant 2>/dev/null || true) \
-BOT_MERGER=$(defaults read "$MAC" grokBotMerger 2>/dev/null || true) \
 BADGES=$(defaults read "$MAC" badgesRepository 2>/dev/null || true) \
 python3 - "$DIR/setup.json" <<'PY'
 import json, os, sys
@@ -69,9 +67,8 @@ setup = {"token": env["TOKEN"], "hooks": {}, "settings": {}}
 for role, name in (("assistant", "HOOK_ASSISTANT"), ("merger", "HOOK_MERGER")):
     if env.get(name):
         setup["hooks"][role] = json.loads(env[name])
-for key, name in (("grokBotAssistant", "BOT_ASSISTANT"), ("grokBotMerger", "BOT_MERGER"), ("badgesRepository", "BADGES")):
-    if env.get(name):
-        setup["settings"][key] = env[name]
+if env.get("BADGES"):
+    setup["settings"]["badgesRepository"] = env["BADGES"]
 fd = os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
 with os.fdopen(fd, "w") as f:
     json.dump(setup, f)

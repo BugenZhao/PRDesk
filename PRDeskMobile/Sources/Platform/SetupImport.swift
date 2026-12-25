@@ -22,8 +22,8 @@ enum SetupImport {
         var settings: [String: String]?
     }
 
-    /// The preferences a setup may carry.
-    private static let settingKeys: Set<String> = [GrokBot.assistantBotKey, GrokBot.mergeBotKey, BadgeShare.repositoryKey]
+    /// The preferences a setup may carry; others in it (an older script's) are left out.
+    private static let settingKeys: Set<String> = [BadgeShare.repositoryKey]
 
     /// Before anything reads the token: at launch.
     static func run() {

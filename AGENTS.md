@@ -133,7 +133,7 @@ SIMCTL_CHILD_PRDESK_GITHUB_TOKEN="$(gh auth token)" xcrun simctl launch --termin
 - A real device: `scripts/setup-device.sh <name or udid>` builds Release for it (automatic
   signing with this Mac's development team, which needs an account in Xcode › Settings ›
   Accounts to register a new device), installs it with `devicectl`, and sends this Mac's token,
-  bot webhooks and ids and badges repository as one file into the app's Documents, which the app
+  bot webhooks and badges repository as one file into the app's Documents, which the app
   imports at launch and deletes (`SetupImport`). A Release build reads no environment and writes
   to GitHub for real.
 - Check both an iPad mini (on its side: list beside detail; upright: the list floats over it) and an iPhone,
@@ -194,9 +194,7 @@ Both apps compile `Shared/`; each adds its own views and platform parts. Put new
   two lines or one, columns by `RowDensity`), `ChosenItems` (the bar for several chosen items), `DetailPane` (its header scrolls away with the
   page, `Shared/Sources/UI/PageChrome`), `ItemMenu`, `PageMenu` (the pages' menus, as popovers), `BotSendSheet`,
   `SettingsView`, `DeskCommands` (the menu bar and the Mac's keys), `ListTransition` (the list going to the Full-Width List and back; its rows' part is `ListWidth`), `DeskSplitView` (the split view as UIKit has it); and the
-  platform parts: its `WebImages`, `AvatarCache` and web view host, and, for a bot without a
-  webhook, a Grok sender that opens Grok Bot with the message as a draft
-  (`grokbot://app/v1/prompt`)
+  platform parts: its `WebImages`, `AvatarCache` and web view host
 
 ## Apple's coding-assistant docs
 

@@ -12,7 +12,6 @@ struct BotSendSheet: View {
     @FocusState private var noteFocused: Bool
 
     var body: some View {
-        let excess = pending.excess(note: note)
         NavigationStack {
             VStack(alignment: .leading) {
                 items
@@ -34,11 +33,11 @@ struct BotSendSheet: View {
                     }
                     // With the text view's own 5 points, in line with the item.
                     .padding(.horizontal, 11)
-                if let excess {
-                    Text(PendingBotSend.excessMessage(excess))
+                if !pending.hasWebhook {
+                    Text(pending.missingWebhook)
                         .font(.footnote)
-                        .foregroundStyle(.red)
-                        .padding(.horizontal)
+                        .foregroundStyle(.secondaryText)
+                        .padding([.horizontal, .bottom])
                 }
             }
             // Coming back from the list of items too.
@@ -52,12 +51,12 @@ struct BotSendSheet: View {
                         .keyboardShortcut(.cancelAction)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(pending.sendTitle, role: .confirm) {
+                    Button("Send", role: .confirm) {
                         model.sendToBot(pending.request, items: pending.items, note: note)
                         dismiss()
                     }
                     .keyboardShortcut(.return, modifiers: .command)
-                    .disabled(excess != nil)
+                    .disabled(!pending.hasWebhook)
                 }
             }
         }
@@ -96,8 +95,7 @@ struct BotSendSheet: View {
         }
     }
 
-    /// The bot, and whether it was sent these before: under the title, which a long button leaves
-    /// little room on a phone.
+    /// The bot, and whether it was sent these before.
     private var recipient: String {
         let again = pending.resends == 0 ? "" : pending.resends == pending.items.count ? " · again" : " · \(pending.resends) again"
         return "to \(pending.request.botName)\(again)"

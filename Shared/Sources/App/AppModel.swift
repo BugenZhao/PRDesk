@@ -1955,9 +1955,8 @@ final class AppModel {
         rebuild()
         let what = items.count == 1 ? "#\(items[0].number)" : "\(items.count) items"
         Task {
-            let sent: Bool
             do {
-                sent = try await withActivity("\(request.emoji) \(what) → \(bot)") {
+                try await withActivity("\(request.emoji) \(what) → \(bot)") {
                     try await GrokBot.deliver(text, for: request)
                 }
             } catch {
@@ -1969,8 +1968,8 @@ final class AppModel {
             }
             for item in items { botSends[item.id]?[request]?.isSent = true }
             rebuild()
-            // Merger has the PR only once the message is out, not while it waits as a draft.
-            if request == .merge, sent { setMerging(items) }
+            // Merger has the PR only once the message is out.
+            if request == .merge { setMerging(items) }
             for item in items {
                 do {
                     try await db.updateState(item.id) { $0.setSent(at: now, note: note, for: request) }

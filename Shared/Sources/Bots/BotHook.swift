@@ -72,33 +72,9 @@ struct BotHook: Codable, Equatable, Sendable {
 }
 
 extension GrokBot {
-    /// Whether a send for `request` goes out from here, rather than waiting as a draft in Grok Bot.
-    static func sendsDirectly(_ request: BotRequest) -> Bool {
-        BotHook.stored(for: request.role) != nil
-    }
-
-    /// How much longer `text` is than the draft it would be for `request`'s bot can take; nil
-    /// where it fits, or goes out by the webhook, which has no such limit.
-    static func excess(of text: String, for request: BotRequest) -> Int? {
-        #if os(macOS)
-            nil
-        #else
-            sendsDirectly(request) || text.count <= maxDraftLength ? nil : text.count - maxDraftLength
-        #endif
-    }
-
-    /// Sends `text` for `request` by the bot's webhook; without one the phone leaves it as a draft
-    /// in Grok Bot. Returns whether it went out.
-    static func deliver(_ text: String, for request: BotRequest) async throws -> Bool {
-        if let hook = BotHook.stored(for: request.role) {
-            try await hook.post(text, bot: request.botName)
-            return true
-        }
-        #if os(macOS)
-            throw GrokBotError.noHook(request.botName)
-        #else
-            try await openDraft(text, to: request.bot)
-            return false
-        #endif
+    /// Sends `text` for `request` by the bot's webhook, the only way to it.
+    static func deliver(_ text: String, for request: BotRequest) async throws {
+        guard let hook = BotHook.stored(for: request.role) else { throw GrokBotError.noHook(request.botName) }
+        try await hook.post(text, bot: request.botName)
     }
 }

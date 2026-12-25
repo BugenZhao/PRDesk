@@ -7,8 +7,6 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var token = ""
     @State private var hasSavedToken = false
-    @AppStorage(GrokBot.assistantBotKey) private var assistantBot = ""
-    @AppStorage(GrokBot.mergeBotKey) private var mergeBot = ""
     @AppStorage(BadgeShare.repositoryKey) private var badgesRepository = ""
 
     private var trimmedToken: String { token.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -74,22 +72,7 @@ struct SettingsView: View {
                     Text("A classic token with the repo, notifications and project scopes, kept in this device's Keychain. Signed in as \(model.viewer ?? "nobody yet").")
                 }
 
-                Section {
-                    LabeledContent("👀 🔥 🫴") {
-                        TextField("Richard Loop's id", text: $assistantBot)
-                    }
-                    LabeledContent("🚀") {
-                        TextField("Merger's id", text: $mergeBot)
-                    }
-                } header: {
-                    Text("Grok Bot")
-                } footer: {
-                    Text("Bot ids as `grokbot agents` lists them, for bots without a webhook below: a send to one opens Grok Bot on the bot's chat with the message as a draft, and nothing goes out until you send it there.")
-                }
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-
-                BotHookSection(fallback: "With one set, sends go out from here.")
+                BotHookSection()
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)

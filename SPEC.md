@@ -13,7 +13,7 @@ implementation that doesn't consult the source of any existing tool. Two apps: t
 - Source of truth for triage and pins: the GitHub Project **Bugen's Board** (`vllm-project` #56), see §3.1
 - Out of scope: Claude / terminal panels, task items, collections, notes, IDE / worktree
   integration, but for showing a PR's code in Zed out of one worktree kept for that (§6, Open in Zed)
-- Grok Bot: the app only hands items to bots (§3.3), by their webhooks or as messages; it doesn't
+- Grok Bot: the app only hands items to bots (§3.3), by their webhooks; it doesn't
   run agents or read bot conversations or state
 
 ## 2. Tech stack
@@ -285,10 +285,9 @@ ledger: every stage is computed from state on GitHub.
 
 In Grok Bot chats I hand work to bots with emoji; the app uses the same vocabulary to send selected
 items to a bot, and results come back in Grok Bot as usual. The message is posted to the bot's
-webhook routine (below); without one set, the Mac can't send it and the phone opens Grok Bot with it
-as a draft. The message format, what each emoji does to the board and the Session field's
-format are part of the board contract (§3.1, `notes/bugens-board.md` in `richard`); this section
-covers how the app sends and shows them:
+webhook routine (below); without one set, nothing can be sent to it. The message format, what each
+emoji does to the board and the Session field's format are part of the board contract (§3.1,
+`notes/bugens-board.md` in `richard`); this section covers how the app sends and shows them:
 
 - 👀 Investigate (`e`) → Richard Loop: have the agent look into it further
 - 🔥 Track (`f`) → Richard Loop: add it to the Notion tracker for the next workday; Richard sets
@@ -357,9 +356,10 @@ secret (bare, or the `Authorization: Bearer …` line), kept in the device's Key
 POST of `{"message": …, "source": "PR Desk on the Mac"}` (or `…on the phone`) with the secret as a
 bearer token; the message is the same text as above, and only the routine's reply shows in the
 chat. The routine takes about 15–20 s to wake (a typed message gets its first reply in about 5), which
-doesn't matter here: the send is done once the POST is answered. With a webhook the phone sends
-directly too, and sets Merging after a 🚀 like the Mac; without one it opens the draft on the bot
-by its id, set in its Settings. In tests, dry-run only logs instead of sending.
+doesn't matter here: the send is done once the POST is answered. The phone sends the same way as the
+Mac. For a bot without its webhook the send panel still opens, with Send off and a line under the
+note saying to set it in Settings; a send that opens no panel says so in an alert. In tests, dry-run
+only logs instead of sending.
 
 ## 3.4 My PRs on the fork
 
