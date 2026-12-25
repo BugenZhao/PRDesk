@@ -270,33 +270,21 @@ html.focused .file.current > .fhead::after {
   content: ""; position: absolute; inset: -1px; pointer-events: none; border: 2px solid var(--accent);
 }
 .file.collapsed > .diff { display: none; }
-/* A path (`filePath`), with what its file is about in bold. Short of room, the folders on the way go
-   first, from their start, then the top; the bold name stays whole. */
-.fname {
-  display: flex; flex: 1; min-width: 0; overflow: hidden; container-type: inline-size;
-  font-family: var(--mono); white-space: pre;
-}
-.fname > span { flex: none; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--secondary); }
+/* A path (`filePath`), with what its file is about in bold. Short of room, a renamed file's old path
+   goes first, then the folders on the way, both from their start, and what follows the bold name. The
+   crate stays, but for the end of a long one. */
+.fname { display: flex; flex: 1; min-width: 0; overflow: hidden; font-family: var(--mono); white-space: pre; }
+.fname > span { flex: none; min-width: 2.2ch; /* `…/` */ overflow: hidden; text-overflow: ellipsis; color: var(--secondary); }
 /* Each gives way so much more than the next that not a fraction of a point is taken from that one
    before it must be: it would have an ellipsis of its own. */
-.fname > .from { flex-shrink: 1000000000000000; }
-.fname > .dir { flex-shrink: 10000000000; }
-.fname > .top { flex-shrink: 100000; min-width: 2.2ch; }
-.fname > .rest { flex-shrink: 1; }
-.fname > .base { max-width: 100%; color: inherit; font-weight: 600; }
+.fname > .from { flex-shrink: 1e20; }
+.fname > .dir { flex-shrink: 1e15; }
+.fname > .rest { flex-shrink: 1e10; }
+.fname > .folder, .fname > .long { flex-shrink: 1e5; }
+.fname > .long { min-width: 10ch; }
+.fname > .base { flex-shrink: 1; color: inherit; font-weight: 600; }
 .fname > .from, .fname > .dir { direction: rtl; text-align: left; }
 .fname .into { margin: 0 .3em; }
-/* Shown or not by the room there is: a length times 10000 is either no limit or below 0. Where one of
-   the top and the folders is left out, the other is a little short of its size, for the ellipsis. */
-.fname > .from { max-width: calc((100cqi - var(--from) * 1ch) * 10000); }
-.fname[style*="--top"] > .top {
-  min-width: 0;
-  max-width: min((100cqi - var(--top) * 1ch) * 10000, max((100cqi - var(--whole) * 1ch) * 10000, (var(--top-size) - 2) * 1ch));
-}
-.fname[style*="--top"] > .dir {
-  min-width: clamp(0px, (var(--top) * 1ch - 100cqi) * 10000, 2.2ch);
-  max-width: max((100cqi - var(--whole) * 1ch) * 10000, min((var(--top) * 1ch - 100cqi) * 10000, (var(--dir-size) - 1) * 1ch));
-}
 .fstat { font-variant-numeric: tabular-nums; flex: none; display: inline-flex; gap: 6px; }
 /* GitHub's "Viewed" checkbox, shown once the marks are known. */
 .vbox {

@@ -848,8 +848,9 @@ the iPad to read rather than work out again (§9, Badges).
     it is (`mod.rs`, `lib.rs`, `main.rs`, `tests.rs`, `test_utils.rs`, `build.rs`, `Cargo.toml`,
     `Cargo.lock`, `README.md`, `AGENTS.md`, `CLAUDE.md`, `__init__.py`, `conftest.py`, and folders named
     `src`, `tests`, `benches`, `examples`): chat › renderer/**ergo**/tests.rs, **chat**/Cargo.toml. No two
-    files of vllm come out the same. Without the room, the folders before the bold name are cut from
-    their start, then the crate gives way; whatever is left out leaves an ellipsis. The tooltip, Copy
+    files of vllm come out the same. The crate always shows: without the room, the folders before the
+    bold name are cut, from their start, then what follows it (`/tests.rs`), and only then the end of a
+    crate's name of more than 11 letters. Whatever is left out leaves an ellipsis. The tooltip, Copy
     Path and the tree have the whole path
   - **What changed in a line**: the lines are GitHub's, with their numbers and counts, gone over with
     VS Code's differ (the page does it as a file is built, from the patch alone): the parts changed are
