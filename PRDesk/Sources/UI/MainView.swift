@@ -115,7 +115,9 @@ struct MainView: View {
                 if DetailFocus.shared.hasWindow { Color.clear } else { DetailView(pages: pages) }
             }
             .modifier(PaneToolbar(isShown: showsPane.wrappedValue))
-            .background(DetailWidth.Anchor(range: Self.detailMinWidth ... detailMaxWidth, idealWidth: Self.detailIdealWidth))
+            .background(DetailWidth.Anchor(
+                range: Self.detailMinWidth ... detailMaxWidth, idealWidth: Self.detailIdealWidth, listMinWidth: Self.listMinWidth
+            ))
             .inspectorColumnWidth(min: Self.detailMinWidth, ideal: Self.detailIdealWidth, max: detailMaxWidth)
         }
         .overlay {

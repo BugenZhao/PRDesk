@@ -537,7 +537,9 @@ are used off the main actor); no glass on content (cards, chips, rows).
   without the slide (`disablesAnimations`), then moved. Hidden and shown, or after a relaunch, the
   inspector comes back at its own width, not one set this way, and every slide reports each width
   on the way: whether the pane is widened is read off its width (within a point: the divider sits
-  on pixels), never remembered.
+  on pixels), never remembered. The window's `minSize` is the list's minimum and the pane's width as
+  it is, not the least it may be: a window set narrower was widened again right after, unless the pane
+  gives way in the window's own resize notification (`windowDidResize`).
 - The focus (`DetailFocus`) makes a second `DetailView` over the list; the pages and the Commits
   tab's state are the window's (`DetailPages`), so they move rather than start over. SwiftUI
   updates the view going away once more after making the new one: a representable that takes the

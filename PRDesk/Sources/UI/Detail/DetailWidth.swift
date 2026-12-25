@@ -24,10 +24,13 @@ final class DetailWidth {
     fileprivate var range: ClosedRange<CGFloat> = 0 ... 0
     /// The pane's usual width, to go back to when there's no other.
     fileprivate var idealWidth: CGFloat = 0
+    /// What the list keeps beside the pane.
+    fileprivate var listMinWidth: CGFloat = 0
     private var mouseMonitor: Any?
     private weak var observedSplitView: NSSplitView?
     private weak var coveredSplitView: NSSplitView?
     private var resizeObserver: NSObjectProtocol?
+    private var windowObserver: NSObjectProtocol?
     private var animation: DividerAnimation?
 
     private init() {}
@@ -160,6 +163,12 @@ final class DetailWidth {
         ) { [weak self] _ in
             MainActor.assumeIsolated { self?.splitViewDidResize() }
         }
+        if let windowObserver { NotificationCenter.default.removeObserver(windowObserver) }
+        windowObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didResizeNotification, object: splitView.window, queue: nil
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.windowDidResize() }
+        }
         guard mouseMonitor == nil else { return }
         mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
             guard event.clickCount == 2 else { return event }
@@ -171,6 +180,16 @@ final class DetailWidth {
             }
             return handled ? nil : event
         }
+    }
+
+    /// The pane gives way at once in a window made narrower than the list's minimum and the pane (put
+    /// on a smaller display, say). SwiftUI takes the pane's width as it is, not the least it may be, for
+    /// the window's minimum, and widened the window again. A drag of the window's edge stops there.
+    private func windowDidResize() {
+        guard let pane = pane(), let window = pane.splitView.window, !window.inLiveResize,
+              !pane.splitView.isSubviewCollapsed(pane.view) else { return }
+        let room = max(range.lowerBound, window.frame.width - listMinWidth - pane.splitView.dividerThickness)
+        if pane.view.frame.width > room { place(room, pane) }
     }
 
     private func splitViewDidResize() {
@@ -194,11 +213,13 @@ extension DetailWidth {
     struct Anchor: NSViewRepresentable {
         let range: ClosedRange<CGFloat>
         let idealWidth: CGFloat
+        let listMinWidth: CGFloat
 
         func makeNSView(context _: Context) -> AnchorView { AnchorView() }
 
         func updateNSView(_ view: AnchorView, context _: Context) {
             DetailWidth.shared.idealWidth = idealWidth
+            DetailWidth.shared.listMinWidth = listMinWidth
             DetailWidth.shared.range = range
         }
     }
