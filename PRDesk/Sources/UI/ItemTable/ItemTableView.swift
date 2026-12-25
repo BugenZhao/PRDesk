@@ -368,7 +368,6 @@ struct ItemTableView: NSViewRepresentable {
                 case "n": .toggleRead
                 case "a": .addToDesk
                 case "o", "\r": .openInBrowser
-                case "u": .openAuthorProfile
                 // 👀 / 🔥 / 🫴 go only with ⌥, by the send panel: a message sent can't be taken
                 // back, which a stray key shouldn't do. 🚀 always asks first.
                 case "r": .sendToBot(.merge)

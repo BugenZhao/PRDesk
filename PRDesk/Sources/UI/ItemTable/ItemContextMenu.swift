@@ -45,7 +45,7 @@ final class ItemContextMenu: NSObject, NSMenuDelegate {
         MenuAction(title: Priority.low.optionName, action: .priority(.low), symbol: Priority.low.symbol, key: "3"),
         MenuAction(title: "No Priority", action: .priority(nil), symbol: "xmark", key: "0"),
         MenuAction(title: "Go to Linked PR", action: .openLinked, symbol: "arrow.left.arrow.right", key: "l"),
-        MenuAction(title: "Open Author's Profile", action: .openAuthorProfile, symbol: "person.crop.circle", key: "u"),
+        MenuAction(title: "Open Author's Profile", action: .openAuthorProfile, symbol: "person.crop.circle", key: ""),
         MenuAction(title: "👀 Investigate", action: .sendToBot(.investigate), key: ""),
         MenuAction(title: "👀 Investigate…", action: .sendToBot(.investigate, withNote: true), key: "", isAlternate: true),
         MenuAction(title: "🔥 Track", action: .sendToBot(.track), key: ""),

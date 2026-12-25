@@ -543,7 +543,7 @@ well
 | `p` | Pin / unpin |
 | `n` | Mark read; on a read item, mark unread until opened again or `n` is pressed, even if its notification was read (local only, GitHub notifications unchanged); opening it then shows the latest activity by others as new |
 | `o` / `↩`, `⌘O` | Open on GitHub, in the browser (`⌘O` works with any focus, on the current selection) |
-| `u`, `⇧⌘O` | Open the author's GitHub profile (also in the row's context menu; `⇧⌘O` works with any focus) |
+| `⇧⌘O` | Open the author's GitHub profile, with any focus (also in the row's context menu) |
 | `⇧⌘C`, `⌘C` | Copy GitHub links, one per line (`⇧⌘C` works with any focus: all selected items when the list is focused, otherwise the item in the detail; `⌘C` only in the list). Rows can also be dragged out sideways, as links with titles |
 | `⌥E` / `⌥F` / `⌥D`, `r` | Send to a Grok Bot: 👀 Investigate / 🔥 Track / 🫴 Adopt by the send panel, with room for a note; 🚀 Merge, which always opens the panel first (§3.3; `⌥R` too). No single key sends at once: a message can't be taken back, and a stray key mustn't send one |
 | `t` | Open the agent session (the board's Session field, the newest one; in the desktop app when there is one; §3.3) |
@@ -561,7 +561,7 @@ well
 | `⌘V` | Outside text fields (in the list or the detail pages, or with nothing focused), open the issue / PR the link on the clipboard points to |
 | `⌥↑` / `⌥↓` | Move along the selected PR's stack to the next level (toward the base / the top, §6) |
 
-A row's context menu has the commands that take an item, each with its key beside it, in groups:
+A row's context menu has the commands that take an item, with their keys beside them, in groups:
 where else the item is (Open on GitHub, Open Agent Session, Open in Zed, Copy Link); what I make of it (read,
 pin, then Status, Priority and Area as submenus, No Priority and No Area last); the PR on GitHub
 (Ready for Review or Convert to Draft for an open PR, Resume or Park for a staging PR, as the first PR
@@ -1333,9 +1333,9 @@ unless the Mac's badges are read (below), the orgs to tie them to by hand (§5);
 GitHub.
 
 **Keys.** With a keyboard attached the Mac's keys work (§4.5), and the iPad's menu bar lists them:
-`j` / `k` and `esc`, `w` / `b` / `s` / `m`, `1` / `2` / `3` / `0`, `p`, `n`, `o`, `u`, `l`,
+`j` / `k` and `esc`, `w` / `b` / `s` / `m`, `1` / `2` / `3` / `0`, `p`, `n`, `o`, `l`,
 `t`, `r` (🚀, asking first, with room for a note; 👀 / 🔥 / 🫴 are in the menu without a key), `/`, ⌘R, ⌘1–3, ⌥⌘1–3,
-⌘[ / ⌘], ⇧⌘C; and the iPad's own, ⌘B for the list and `c` for the composer. They act on the selected item and give way to typing in a text field.
+⌘[ / ⌘], ⇧⌘C; and the iPad's own: ⌘B for the list, `c` for the composer and `u` for the author's profile. They act on the selected item and give way to typing in a text field.
 
 **Badges.** The iPad doesn't work out affiliations (§5) or merged counts itself: that takes many
 requests a day, which are the Mac's to spend, and two devices with entries set by hand on each
