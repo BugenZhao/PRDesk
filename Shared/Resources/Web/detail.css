@@ -323,6 +323,18 @@ html[data-platform="phone"] .fhead > :is(.vbox, .file-more)::after { content: ""
 .l.a > .n { background: rgba(46, 160, 67, .10); }
 .l.d { background: rgba(248, 81, 73, .14); }
 .l.d > .n { background: rgba(248, 81, 73, .10); }
+/* What changed within a line (`findChanges`). */
+.ch.first { border-top-left-radius: 2px; border-bottom-left-radius: 2px; }
+.ch.last { border-top-right-radius: 2px; border-bottom-right-radius: 2px; }
+.a .ch { background: rgba(46, 160, 67, .32); }
+.d .ch { background: rgba(248, 81, 73, .30); }
+/* Lines whose whitespace alone changed: faint where it means something (Python); elsewhere as
+   unchanged ones, their old side left out, with a sign to say so. */
+.l.a.dim { background: rgba(46, 160, 67, .045); }
+.l.a.dim > .n { background: rgba(46, 160, 67, .06); }
+.l.d.dim { background: rgba(248, 81, 73, .045); }
+.l.d.dim > .n { background: rgba(248, 81, 73, .06); }
+.l.quiet > .c::before, .split .c.w.quiet::before { content: "~"; color: var(--tertiary); }
 /* Tests (`TestCode`). A test file is gray in its header; in another file, its test lines are
    marked at the edge of their numbers, which stay put when unwrapped lines scroll. */
 .file.test .fname, .file.test .fname > .dir { color: var(--tertiary); }
@@ -364,6 +376,10 @@ html[data-platform="phone"] .gap-steps { width: auto; }
 .split .n.a { background: rgba(46, 160, 67, .24); }
 .split .c.d { background: rgba(248, 81, 73, .14); }
 .split .n.d { background: rgba(248, 81, 73, .24); }
+.split .c.a.dim { background: rgba(46, 160, 67, .045); }
+.split .n.a.dim { background: rgba(46, 160, 67, .105); }
+.split .c.d.dim { background: rgba(248, 81, 73, .045); }
+.split .n.d.dim { background: rgba(248, 81, 73, .105); }
 .split .none { background: color-mix(in srgb, var(--secondary) 7%, transparent); }
 .split .n.t:is(.a, .d) { box-shadow: inset -2px 0 var(--tertiary); }
 .split[data-side="o"] .c.w, .split[data-side="w"] .c.o { -webkit-user-select: none; user-select: none; }
@@ -378,6 +394,8 @@ html[data-platform="phone"] .gap-steps { width: auto; }
 .nowrap .diff:not(.split) .l > .n:nth-child(2) { left: calc(var(--nw) + 10px); }
 .nowrap .diff:not(.split) .l.a > .n { background: linear-gradient(rgba(46, 160, 67, .24), rgba(46, 160, 67, .24)), var(--text-bg); }
 .nowrap .diff:not(.split) .l.d > .n { background: linear-gradient(rgba(248, 81, 73, .24), rgba(248, 81, 73, .24)), var(--text-bg); }
+.nowrap .diff:not(.split) .l.a.dim > .n { background: linear-gradient(rgba(46, 160, 67, .105), rgba(46, 160, 67, .105)), var(--text-bg); }
+.nowrap .diff:not(.split) .l.d.dim > .n { background: linear-gradient(rgba(248, 81, 73, .105), rgba(248, 81, 73, .105)), var(--text-bg); }
 /* Its ground as wide as the lines, its words in sight wherever they are scrolled to. */
 .nowrap .diff:not(.split) .gap-body { position: sticky; left: 0; flex: none; }
 .nowrap .diff:not(.split) .gap-heading { max-width: 36ch; }

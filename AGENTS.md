@@ -181,7 +181,8 @@ Both apps compile `Shared/`; each adds its own views and platform parts. Put new
   Commits tab, the trees beside the pages (`TreeList`: a diff's files, a conversation's
   `ConversationOutline`), the stack panel and rail, the bot send sheet, alerts; `PlatformStyles`
   for what differs (fonts to measure with, checkboxes, link buttons, row heights)
-- `Shared/Resources` — the web pages' styles and scripts (`Web/`, with highlight.js), the asset
+- `Shared/Resources` — the web pages' styles and scripts (`Web/`, with highlight.js, and VS Code's
+  differ as `scripts/bundle-vscode-diff.mjs` makes it from npm), the asset
   catalog, the app icon
 - `PRDesk/Sources` — the Mac: the app entry, `AppModel+Mac` (mouse buttons, Yab), the list (an
   `NSTableView` with drawn cells, `UI/ItemTable/`; `ItemContextMenu` is its rows' menu and the focus's ⋯), the detail pane, `WebDocument+Mac` (find bar,

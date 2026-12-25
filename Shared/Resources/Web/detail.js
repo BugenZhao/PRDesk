@@ -708,15 +708,20 @@ const PRDesk = (() => {
     return hunks;
   }
 
-  /** Splits highlighted HTML into lines, closing and reopening spans across line breaks. */
+  /**
+   * Splits highlighted HTML into lines, closing and reopening spans across line breaks; also the
+   * line breaks within a string (`stringBreaks`), by the index of the line before each.
+   */
   function splitHighlighted(html) {
     const lines = [];
+    const stringBreaks = [];
     const open = [];
     let line = "";
     for (const token of html.match(/<span[^>]*>|<\/span>|\n|[^<\n]+/g) || []) {
       if (token === "\n") {
         lines.push(line + "</span>".repeat(open.length));
         line = open.join("");
+        if (open.some((span) => span.includes("hljs-string"))) stringBreaks.push(lines.length - 1);
       } else {
         if (token.startsWith("<span")) open.push(token);
         else if (token === "</span>") open.pop();
@@ -724,16 +729,18 @@ const PRDesk = (() => {
       }
     }
     lines.push(line + "</span>".repeat(open.length));
-    return lines;
+    return { lines, stringBreaks };
   }
 
   /**
    * Highlights each hunk twice, as the old and as the new code, so constructs spanning lines
-   * (strings, comments) color the way they read on each side; returns HTML per line.
+   * (strings, comments) color the way they read on each side; returns HTML per line, and the
+   * lines (by index) that start within a string, and that end in one.
    */
   function highlightLines(lines, language) {
     const result = lines.map((line) => escapeHTML(line.text));
-    if (!language) return result;
+    const inString = { start: new Set(), end: new Set() };
+    if (!language) return { code: result, inString };
     const hunks = [];
     let current = null;
     lines.forEach((line, index) => {
@@ -750,14 +757,240 @@ const PRDesk = (() => {
       } catch {
         return;
       }
-      splitHighlighted(highlighted).forEach((html, i) => { if (i < indexes.length) result[indexes[i]] = html; });
+      const split = splitHighlighted(highlighted);
+      split.lines.forEach((html, i) => { if (i < indexes.length) result[indexes[i]] = html; });
+      for (const i of split.stringBreaks) {
+        inString.end.add(indexes[i]);
+        inString.start.add(indexes[i + 1]);
+      }
     };
     for (const hunk of hunks) {
       // Context lines take the new side's coloring.
       apply(hunk.old.filter((i) => lines[i].kind === "d").length ? hunk.old : []);
       apply(hunk.now);
     }
+    return { code: result, inString };
+  }
+
+  // MARK: What changed in a change
+
+  /** Time for finding what changed within a file's changes; past it the rest show as whole lines. */
+  const differBudget = 100;
+
+  /** Languages an indentation means nothing in, outside strings of several lines. */
+  const freeFormLanguages = new Set([
+    "c", "cpp", "objectivec", "rust", "go", "java", "kotlin", "swift", "javascript", "typescript", "json",
+    "css", "scss", "sql", "graphql", "cmake",
+  ]);
+
+  /**
+   * Goes over the runs of deletions and the additions after them, GitHub's lines, with VS Code's
+   * differ (`vscode-diff.js`), and leaves what it finds in them, once a file:
+   *
+   * - `steps`, on a run's first line: how its old and new lines go beside each other, as
+   *   `[old, new]` counts;
+   * - `twin`, on lines whose only change is the whitespace at their ends: the line's other side;
+   * - `changed`, on lines with a part changed: that part, as `[start, end)` pairs.
+   *
+   * Run by run rather than a hunk at once: it could take other lines for the unchanged ones than
+   * GitHub did, and found next to nothing more.
+   */
+  function findChanges(element) {
+    if (element._hasChanges) return;
+    element._hasChanges = true;
+    if (!window.vscodeDiff) return;
+    const end = performance.now() + differBudget;
+    for (const { lines } of hunksOf(element)) {
+      for (const [from, middle, to] of changeRuns(lines)) {
+        if (from === middle || middle === to) continue;
+        const left = end - performance.now();
+        if (left < 1) return;
+        const old = lines.slice(from, middle), now = lines.slice(middle, to);
+        const diff = vscodeDiff.computeDiff(old.map((line) => line.text), now.map((line) => line.text), {
+          ignoreTrimWhitespace: true, maxComputationTimeMs: Math.ceil(left), computeMoves: false,
+        });
+        if (diff.hitTimeout) return;
+        old[0].steps = stepsOf(diff.changes, old, now);
+        for (const change of diff.changes) markChange(change, old, now);
+      }
+    }
+  }
+
+  /** The runs of changed lines, as `[first, first added, end)`; every other line is outside them. */
+  function changeRuns(lines) {
+    const runs = [];
+    for (let index = 0; index < lines.length;) {
+      const from = index;
+      while (lines[index]?.kind === "d") index++;
+      const middle = index;
+      while (lines[index]?.kind === "a") index++;
+      if (index > from) runs.push([from, middle, index]); else index++;
+    }
+    return runs;
+  }
+
+  function stepsOf(changes, old, now) {
+    const steps = [];
+    let left = 0, right = 0;
+    const same = (until) => {
+      for (; left < until; left++, right++) {
+        steps.push([1, 1]);
+        if (old[left].text === now[right].text) continue;
+        old[left].twin = now[right];
+        now[right].twin = old[left];
+      }
+    };
+    for (const { original, modified } of changes) {
+      same(original.startLineNumber - 1);
+      steps.push([original.length, modified.length]);
+      left = original.endLineNumberExclusive - 1;
+      right = modified.endLineNumberExclusive - 1;
+    }
+    same(old.length);
+    return steps;
+  }
+
+  /**
+   * Marks the parts changed in one change. Not where nearly all of it is: whole lines say that.
+   * A new line between two that aren't is marked whole, or it would read as one that isn't new.
+   */
+  function markChange({ original, modified, innerChanges }, old, now) {
+    if (!innerChanges || original.isEmpty || modified.isEmpty) return;
+    const sides = [[old, original, "originalRange"], [now, modified, "modifiedRange"]].map(([lines, range, side]) => {
+      const marked = [];
+      for (let number = range.startLineNumber; number < range.endLineNumberExclusive; number++) {
+        const line = lines[number - 1];
+        marked.push({ line, ...changedPart(line.text, number, innerChanges.map((inner) => inner[side])) });
+      }
+      const isPart = (entry) => !entry.isWhole;
+      const first = marked.findIndex(isPart), last = marked.findLastIndex(isPart);
+      return first < 0 ? [] : marked.slice(first, last + 1);
+    });
+    const entries = sides.flat();
+    const sum = (count) => entries.reduce((total, entry) => total + count(entry), 0);
+    if (!sides[0].length || !sides[1].length || sum((entry) => entry.count) > sum((entry) => entry.length) * 0.7) return;
+    // A space alone is worth pointing out only where nothing else changed.
+    const isSpace = ({ line }) => ([start, end]) => !line.text.slice(start, end).trim();
+    const onlySpaces = entries.every((entry) => entry.parts.every(isSpace(entry)));
+    for (const entry of entries) {
+      const parts = onlySpaces ? entry.parts : entry.parts.filter((part) => !isSpace(entry)(part));
+      if (parts.length) entry.line.changed = parts;
+    }
+  }
+
+  /** What of a line's text, without the whitespace at its ends, is in the ranges. */
+  function changedPart(text, number, ranges) {
+    const start = text.length - text.trimStart().length, end = text.trimEnd().length;
+    const parts = [];
+    for (const range of ranges) {
+      if (number < range.startLineNumber || number > range.endLineNumber) continue;
+      let from = number === range.startLineNumber ? range.startColumn - 1 : 0;
+      let to = number === range.endLineNumber ? range.endColumn - 1 : text.length;
+      // Not half a character of two units (an emoji).
+      if (isLowSurrogate(text, from)) from--;
+      if (isLowSurrogate(text, to)) to++;
+      from = Math.max(from, start);
+      to = Math.min(to, end);
+      if (from < to) parts.push([from, to]);
+    }
+    const length = Math.max(0, end - start);
+    const count = parts.reduce((total, [from, to]) => total + to - from, 0);
+    const isWhole = count >= length * 0.8;
+    // An empty line is as those around it are.
+    return isWhole ? { parts: length ? [[start, end]] : [], count: length, length, isWhole } : { parts, count, length, isWhole };
+  }
+
+  function isLowSurrogate(text, index) {
+    const unit = text.charCodeAt(index);
+    return unit >= 0xdc00 && unit <= 0xdfff;
+  }
+
+  /**
+   * Highlighted HTML with parts of its text (`[start, end)`) marked: a span for each piece of one
+   * between the highlighter's own, the first and the last of them rounded.
+   */
+  function markParts(html, parts) {
+    let at = 0, result = "";
+    for (const token of html.match(/<[^>]+>|&[^;]+;|[^<&]+/g) || []) {
+      if (token[0] === "<") { result += token; continue; }
+      const isEntity = token[0] === "&";
+      const end = at + (isEntity ? 1 : token.length);
+      let done = at;
+      const take = (to) => { const text = isEntity ? (to > done ? token : "") : token.slice(done - at, to - at); done = to; return text; };
+      for (const [start, stop] of parts) {
+        const from = Math.max(start, at), to = Math.min(stop, end);
+        if (from >= to) continue;
+        result += take(from) + `<span class="ch${from === start ? " first" : ""}${to === stop ? " last" : ""}">${take(to)}</span>`;
+      }
+      result += take(end);
+      at = end;
+    }
     return result;
+  }
+
+  /**
+   * The lines (by index) shown as unchanged, though their whitespace did: their old side is left
+   * out. Not where that whitespace is a string's.
+   */
+  function quietLines(lines, language, inString) {
+    if (!freeFormLanguages.has(language)) return new Set();
+    const kept = new Set();
+    lines.forEach((line, i) => {
+      const { twin } = line;
+      if (!twin) return;
+      if (inString.start.has(i) || (inString.end.has(i) && endSpaces(line.text) !== endSpaces(twin.text))) kept.add(line).add(twin);
+    });
+    return new Set(lines.keys().filter((i) => lines[i].twin && !kept.has(lines[i])));
+  }
+
+  function endSpaces(text) {
+    return text.slice(text.trimEnd().length);
+  }
+
+  /**
+   * The diff's rows, as pairs of indexes into its lines, null for no line. In one column a row is
+   * one line (the same index twice), or both sides of one whose whitespace alone changed; those
+   * around it come as if it hadn't. In two, the old file's line and the new one's.
+   */
+  function rowsOf(lines, isSideBySide, quiet) {
+    const rows = [];
+    const one = (from, to) => { for (let i = from; i < to; i++) rows.push([i, i]); };
+    let index = 0;
+    for (const [from, middle, to] of changeRuns(lines)) {
+      one(index, from);
+      index = to;
+      let old = from, now = middle;
+      const beside = (left, right) => {
+        for (let i = 0; i < Math.max(left, right); i++) rows.push([i < left ? old + i : null, i < right ? now + i : null]);
+        old += left;
+        now += right;
+      };
+      const steps = lines[from].steps ?? [[middle - from, to - middle]];
+      if (isSideBySide) {
+        for (const [left, right] of steps) beside(left, right);
+        continue;
+      }
+      let left = 0, right = 0;
+      const flush = () => {
+        one(old, old + left);
+        one(now, now + right);
+        old += left;
+        now += right;
+        left = right = 0;
+      };
+      for (const step of steps) {
+        if (step[0] === 1 && step[1] === 1 && quiet.has(old + left) && lines[old + left].twin === lines[now + right]) {
+          flush();
+          beside(1, 1);
+        } else {
+          left += step[0];
+          right += step[1];
+        }
+      }
+      flush();
+    }
+    one(index, lines.length);
+    return rows;
   }
 
   /**
@@ -852,30 +1085,6 @@ const PRDesk = (() => {
       + `${note}<span class="gap-heading">${escapeHTML(line.heading)}</span></span></div>`;
   }
 
-  /**
-   * Two columns' rows: context on both sides, and a run of deletions beside the additions that
-   * follow it, line by line. A row is a pair of indexes into the lines, null for no line.
-   */
-  function pairLines(lines) {
-    const rows = [];
-    let index = 0;
-    while (index < lines.length) {
-      if (lines[index].kind === "x" || lines[index].kind === "g") {
-        rows.push([index, index]);
-        index++;
-        continue;
-      }
-      const deleted = index;
-      while (index < lines.length && lines[index].kind === "d") index++;
-      const added = index;
-      while (index < lines.length && lines[index].kind === "a") index++;
-      for (let i = 0; i < Math.max(added - deleted, index - added); i++) {
-        rows.push([deleted + i < added ? deleted + i : null, added + i < index ? added + i : null]);
-      }
-    }
-    return rows;
-  }
-
   /** Builds the diff's rows, anew when something about them changed. */
   function buildDiff(element) {
     const file = element._file;
@@ -888,7 +1097,10 @@ const PRDesk = (() => {
       return;
     }
     const lines = composeLines(element);
-    const code = highlightLines(lines, languageFor(file.name));
+    findChanges(element);
+    const language = languageFor(file.name);
+    const { code, inString } = highlightLines(lines, language);
+    const quiet = quietLines(lines, language, inString);
     const width = String(lines.reduce((max, line) => Math.max(max, line.old || 0, line.now || 0), 0)).length;
     diff.style.setProperty("--nw", `${Math.max(2, width)}ch`);
     // A file added or deleted whole has one side only.
@@ -896,16 +1108,25 @@ const PRDesk = (() => {
     diff.classList.toggle("split", split);
     const number = (n, side = "") => `<span class="n${side}" data-n="${n ?? ""}"></span>`;
     const content = (i, side = "") => {
-      const { html, indent } = hangingIndent(code[i], lines[i].text);
+      const { text, twin, changed } = lines[i];
+      let marked = code[i];
+      if (changed) marked = markParts(marked, changed);
+      // Spaces at a line's end that its other side doesn't have, which nothing else shows.
+      if (twin && !quiet.has(i) && endSpaces(text) !== endSpaces(twin.text)) {
+        marked = markParts(marked, [[text.trimEnd().length, text.length]]);
+      }
+      const { html, indent } = hangingIndent(marked, text);
       return `<span class="c${side}"${indent ? ` style="--i: ${indent}ch"` : ""}>${html}</span>`;
     };
+    /** A line's classes: one whose whitespace alone changed is faint (`dim`), or as if unchanged (`quiet`). */
+    const kindOf = (i) => (quiet.has(i) ? "x quiet" : lines[i].twin ? `${lines[i].kind} dim` : lines[i].kind) + (lines[i].test ? " t" : "");
     const half = (i, side) => {
       if (i === null) return `<span class="n ${side} none"></span><span class="c ${side} none"></span>`;
       const line = lines[i];
-      const kinds = ` ${side} ${line.kind}${line.test ? " t" : ""}`;
+      const kinds = ` ${side} ${kindOf(i)}`;
       return number(side === "o" ? line.old : line.now, kinds) + content(i, kinds);
     };
-    const rows = split ? pairLines(lines) : lines.map((_, i) => [i, i]);
+    const rows = element._rows = rowsOf(lines, split, quiet);
     const parts = ['<div class="lines">'];
     for (let start = 0; start < rows.length; start += linesPerChunk) {
       const end = Math.min(start + linesPerChunk, rows.length);
@@ -918,7 +1139,7 @@ const PRDesk = (() => {
         } else if (split) {
           parts.push(`<div class="l">${half(left, "o")}${half(right, "w")}</div>`);
         } else {
-          parts.push(`<div class="l ${line.kind}${line.test ? " t" : ""}">${number(line.old)}${number(line.now)}${content(right)}</div>`);
+          parts.push(`<div class="l ${kindOf(right)}">${number(lines[left].old)}${number(line.now)}${content(right)}</div>`);
         }
       }
       parts.push("</div>");
@@ -939,12 +1160,12 @@ const PRDesk = (() => {
     const diff = element.children[1];
     const lines = composeLines(element);
     const isSideBySide = diff.classList.contains("split");
-    const rows = isSideBySide ? pairLines(lines) : lines.map((_, i) => [i, i]);
+    const rows = element._built ? element._rows : lines.map((_, i) => [i, i]);
     const cell = isSideBySide ? `.c.${diff.dataset.side ?? "w"}` : ".c";
     const elements = element._built ? diff.querySelectorAll(".l") : [];
     const runs = [[]];
     const picked = [];
-    // Side by side, a change's old lines come before its new ones, as in any diff.
+    // A change's old lines come before its new ones, as in any diff, whatever row they are in.
     const flush = () => {
       runs[runs.length - 1].push(...[...new Set(picked.splice(0))].sort((a, b) => a - b).map((i) => lines[i]));
     };

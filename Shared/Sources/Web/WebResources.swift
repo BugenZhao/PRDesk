@@ -7,13 +7,14 @@ enum WebResources {
     private static let detailCSS = text("detail", "css")
     private static let detailJS = text("detail", "js") + "\nwindow.PRDesk = PRDesk;"
     private static let highlightJS = [text("highlight.min", "js"), text("hljs-cmake.min", "js"), text("hljs-dockerfile.min", "js")]
+    private static let differJS = text("vscode-diff", "js")
 
     /// Mermaid, which draws the diagrams in bodies: megabytes, so only sent to a page that has one
     /// (`loadMermaid` in `detail.js`), and read from the bundle on first use.
     static let mermaidJS = text("mermaid.min", "js") + "\nPRDesk.mermaidLoaded();"
 
     static func scripts(for kind: WebDocument.Kind) -> [String] {
-        (kind == .files ? highlightJS : []) + [detailJS]
+        (kind == .files ? highlightJS + [differJS] : []) + [detailJS]
     }
 
     static func page(_ kind: WebDocument.Kind) -> String {

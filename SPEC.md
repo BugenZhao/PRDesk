@@ -839,6 +839,16 @@ the iPad to read rather than work out again (§9, Badges).
     makes no link or mention of it; soft wrap can be
     toggled, and all files expanded or collapsed; an expanded file's diff is generated only when
     it nears the screen, and filled in before ⌘F finds
+  - **What changed in a line**: the lines are GitHub's, with their numbers and counts, gone over with
+    VS Code's differ (the page does it as a file is built, from the patch alone): the parts changed are
+    a deeper red or green. Lines nearly all new are left as whole lines, but for one between lines
+    that aren't, as where a formatter breaks a line in several and one is new. Side by side, lines go
+    beside those they were. A file that takes longer than 0.1 s shows the rest as GitHub has it.
+    Lines with only the whitespace at their ends changed (an indentation, mostly) go by the language:
+    where it means nothing (Rust, C++, JavaScript, JSON, …) the new line alone, as an unchanged one with
+    a faint `~`; where it does (Python, YAML, Markdown, any language not known, and within strings of
+    several lines) both lines, faint, with spaces added or taken at a line's end marked. Copy as Diff
+    Block has them as GitHub does
   - **The current file**: the one the tree has selected and, in the Mac's focus, `j`, `k` and `v` are
     for, outlined there in the accent color on its header. It is the file at the top as the diff
     scrolls; over the last screenful the place that counts goes down to the foot, so the last files
