@@ -428,8 +428,9 @@ html[data-platform="phone"] .gap-steps { width: auto; }
 .hljs-bullet { color: #953800; }
 .hljs-emphasis { font-style: italic; }
 .hljs-strong { font-weight: bold; }
-/* What only a parsed file tells (`highlighter.js`). Variables and fields stay the text's color. */
-.code-type { color: #1b7c83; }
+/* What only a parsed file tells (`highlighter.js`). Variables and fields stay the text's color.
+   A type's is a deep teal: GitHub's own (#1b7c83) was too faint on an added line's green. */
+.code-type { color: #00627a; }
 .code-parameter, .code-label, .code-escape { color: #953800; }
 @media (prefers-color-scheme: dark) {
   .hljs-doctag, .hljs-keyword, .hljs-meta .hljs-keyword, .hljs-template-tag, .hljs-template-variable, .hljs-type, .hljs-variable.language_ { color: #ff7b72; }
