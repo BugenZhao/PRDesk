@@ -425,7 +425,17 @@ final class RunsCellView: NSTableCellView {
         case let .avatar(image):
             let size = Self.imageSize
             let target = NSRect(x: rect.minX, y: rect.midY - size / 2, width: size, height: size)
-            if let image {
+            if let image, emphasized {
+                // A white ring, like the badges' outline: a dark or blue picture is lost on the accent.
+                let ring = Self.avatarRing
+                drawRaster(.image(Self.identity(of: image)), shape: .ringed, in: target.insetBy(dx: -ring, dy: -ring)) { bounds in
+                    NSColor.white.setFill()
+                    NSBezierPath(ovalIn: bounds).fill()
+                    let circle = bounds.insetBy(dx: ring, dy: ring)
+                    NSBezierPath(ovalIn: circle).addClip()
+                    image.draw(in: circle)
+                }
+            } else if let image {
                 drawRaster(.image(Self.identity(of: image)), shape: .circle, in: target) { bounds in image.draw(in: bounds) }
             } else {
                 NSColor.quaternaryLabelColor.setFill()
@@ -520,7 +530,7 @@ final class RunsCellView: NSTableCellView {
         case marked(StateIcon, mark: String, color: NSColor)
     }
 
-    private enum RasterShape: Hashable { case none, circle, rounded, sticker }
+    private enum RasterShape: Hashable { case none, circle, rounded, sticker, ringed }
 
     private struct RasterKey: Hashable {
         var source: RasterSource
@@ -588,7 +598,7 @@ final class RunsCellView: NSTableCellView {
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
         appearance.performAsCurrentDrawingAppearance {
             switch shape {
-            case .none, .sticker: break
+            case .none, .sticker, .ringed: break
             case .circle: NSBezierPath(ovalIn: bounds).addClip()
             case .rounded: NSBezierPath(roundedRect: bounds, xRadius: 3, yRadius: 3).addClip()
             }
@@ -597,6 +607,10 @@ final class RunsCellView: NSTableCellView {
         NSGraphicsContext.restoreGraphicsState()
         return context.makeImage()
     }
+
+    /// The ring around a selected row's avatars: whole points, which keep them on their pixels, and
+    /// a little thinner than a sticker's outline, as a circle has an edge of its own.
+    private static let avatarRing: CGFloat = 1
 
     /// How far a sticker's outline reaches past the logo, and the room its bitmap leaves for it on
     /// each side: whole points, so the logo stays on the pixels it is on without the outline.

@@ -603,7 +603,7 @@ the brand color with an abbreviation; llm-d's is the hexagon mark from its websi
 members of the `vllm-project` org and repository collaborators (triage permission or above) who
 aren't committers. On the Mac list's selected rows, where the accent color swallowed the dark and
 blue ones, each logo is a sticker: its light variant, in either appearance, on a white outline that
-follows its shape.
+follows its shape. The avatars there have a thin white ring for the same reason.
 
 Sources, from highest priority to lowest; the first match wins, and hovering shows which one
 matched:
