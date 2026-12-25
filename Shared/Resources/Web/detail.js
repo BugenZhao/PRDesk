@@ -1146,6 +1146,7 @@ const PRDesk = (() => {
     }
     parts.push("</div>");
     diff.innerHTML = parts.join("");
+    for (const chunk of diff.querySelectorAll(".chunk")) nearby.observe(chunk);
     markLinked(element);
   }
 
@@ -1413,7 +1414,15 @@ const PRDesk = (() => {
         if (!element._built && !element.classList.contains("collapsed")) buildDiff(element);
       }
     });
-  }, { rootMargin: "1500px 0px" });
+  }, { rootMargin: "3000px 0px" });
+
+  // Rows are laid out some way from the screen: left to `content-visibility: auto`, WebKit does it
+  // only once they are on it, and a fling showed files as white boxes for a frame or two.
+  const nearby = new IntersectionObserver((entries) => {
+    holdingPlace(() => {
+      for (const { target, isIntersecting } of entries) target.classList.toggle("near", isIntersecting);
+    });
+  }, { rootMargin: "2000px 0px" });
 
   /**
    * Makes a change to the files' heights. WebKit keeps what is on the screen in its place

@@ -315,6 +315,7 @@ html[data-platform="phone"] .fhead > :is(.vbox, .file-more)::after { content: ""
 .diff { font: 11px/16px var(--mono); --nw: 4ch; tab-size: 4; }
 .diff .lines { min-width: 100%; }
 .chunk { content-visibility: auto; }
+.chunk.near { content-visibility: visible; }
 /* Not a grid: with the page at another width, WebKit left a grid's rows as tall as they were, so
    lines ran into each other or stood apart. */
 .l { display: flex; }

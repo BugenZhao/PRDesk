@@ -468,6 +468,11 @@ are used off the main actor); no glass on content (cards, chips, rows).
 - A row in a chunk of a diff that isn't near the screen (`content-visibility: auto`) is measured by its
   real lines, while the chunk is still as tall as it was taken for: with wrapped lines the row came out
   past its file's end, and scrolling there showed the next file. `goToLine` lays the chunk out first.
+- WebKit lays such a chunk out only once it is on the screen, with no margin: a fling showed files as
+  white boxes for a frame or two (a recording at 9,000 pt/s: 23 frames of 221 with a quarter of the
+  screen or more blank). `nearby` lays chunks out within 2,000 px of the screen (`.near`), and files are
+  built within 3,000 (1 frame then). What is left at twice that speed is WebKit's own tiles, in the
+  page's gray.
 - A link can arrive before the stored items are read (Handoff or the hot key starting the
   app): `AppModel.open` holds it until the first snapshot. Opened at once it found nothing,
   fetched the item and listed it as opened from a link on the tab last shown.
