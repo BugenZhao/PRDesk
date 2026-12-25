@@ -601,7 +601,9 @@ transparent; text-only logos (Intel, IBM, Arm, Samsung, EmbeddedLLM, Canva) are 
 the brand color with an abbreviation; llm-d's is the hexagon mark from its website's logo
 (Apache-2.0, with its own dark variant). vLLM also has a lower, gray tier (the logo desaturated) for
 members of the `vllm-project` org and repository collaborators (triage permission or above) who
-aren't committers.
+aren't committers. On the Mac list's selected rows, where the accent color swallowed the dark and
+blue ones, each logo is a sticker: its light variant, in either appearance, on a white outline that
+follows its shape.
 
 Sources, from highest priority to lowest; the first match wins, and hovering shows which one
 matched:

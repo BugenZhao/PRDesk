@@ -386,8 +386,19 @@ final class RunsCellView: NSTableCellView {
 
         case let .image(image):
             let size = Self.imageSize
-            drawRaster(.image(Self.identity(of: image)), shape: .rounded, in: NSRect(x: rect.minX, y: rect.midY - size / 2, width: size, height: size)) { bounds in
-                image.draw(in: bounds)
+            let target = NSRect(x: rect.minX, y: rect.midY - size / 2, width: size, height: size)
+            // Logos are drawn for a white or a dark ground, and many are lost on the selection's
+            // accent: there each is a sticker, the light logo on a white outline of its own shape.
+            if emphasized, let light = NSAppearance(named: .aqua) {
+                let scale = window?.backingScaleFactor ?? 2
+                let margin = Self.stickerMargin
+                drawRaster(.image(Self.identity(of: image)), shape: .sticker, appearance: light, in: target.insetBy(dx: -margin, dy: -margin)) { bounds in
+                    guard let logo = Self.rasterize(size: target.size, scale: scale, shape: .rounded, appearance: light, draw: { image.draw(in: $0) }),
+                          let sticker = Self.sticker(logo, scale: scale) else { return }
+                    NSGraphicsContext.current?.cgContext.draw(sticker, in: bounds)
+                }
+            } else {
+                drawRaster(.image(Self.identity(of: image)), shape: .rounded, in: target) { bounds in image.draw(in: bounds) }
             }
 
         case let .tile(string, color):
@@ -509,7 +520,7 @@ final class RunsCellView: NSTableCellView {
         case marked(StateIcon, mark: String, color: NSColor)
     }
 
-    private enum RasterShape: Hashable { case none, circle, rounded }
+    private enum RasterShape: Hashable { case none, circle, rounded, sticker }
 
     private struct RasterKey: Hashable {
         var source: RasterSource
@@ -533,11 +544,14 @@ final class RunsCellView: NSTableCellView {
         return id
     }
 
-    /// Draws what `draw` paints into a `rect`-sized box, from a bitmap made on first use.
-    private func drawRaster(_ source: RasterSource, color: NSColor? = nil, shape: RasterShape, in rect: NSRect, draw: (NSRect) -> Void) {
+    /// Draws what `draw` paints into a `rect`-sized box, from a bitmap made on first use, in
+    /// `appearance` or else the current one.
+    private func drawRaster(
+        _ source: RasterSource, color: NSColor? = nil, shape: RasterShape, appearance: NSAppearance? = nil, in rect: NSRect, draw: (NSRect) -> Void
+    ) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         let scale = window?.backingScaleFactor ?? 2
-        let appearance = NSAppearance.currentDrawing()
+        let appearance = appearance ?? NSAppearance.currentDrawing()
         let key = RasterKey(source: source, color: color, shape: shape, size: rect.size, scale: scale, appearance: appearance.name)
         let raster: CGImage
         if let cached = Self.rasters[key] {
@@ -574,13 +588,67 @@ final class RunsCellView: NSTableCellView {
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
         appearance.performAsCurrentDrawingAppearance {
             switch shape {
-            case .none: break
+            case .none, .sticker: break
             case .circle: NSBezierPath(ovalIn: bounds).addClip()
             case .rounded: NSBezierPath(roundedRect: bounds, xRadius: 3, yRadius: 3).addClip()
             }
             draw(bounds)
         }
         NSGraphicsContext.restoreGraphicsState()
+        return context.makeImage()
+    }
+
+    /// How far a sticker's outline reaches past the logo, and the room its bitmap leaves for it on
+    /// each side: whole points, so the logo stays on the pixels it is on without the outline.
+    private static let stickerOutline: CGFloat = 1.25
+    private static let stickerMargin: CGFloat = 2
+
+    /// `logo` on a white outline that follows its shape, with the holes in it (the middle of AMD's
+    /// arrow, llm-d's hexagons) white too: the accent showing through them would read as part of it.
+    private static func sticker(_ logo: CGImage, scale: CGFloat) -> CGImage? {
+        let margin = Int((stickerMargin * scale).rounded())
+        let width = logo.width + 2 * margin
+        let height = logo.height + 2 * margin
+        guard let context = CGContext(
+            data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: rasterColorSpace,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ), let data = context.data else { return nil }
+        let target = CGRect(x: margin, y: margin, width: logo.width, height: logo.height)
+        // The outline's shape: the logo drawn at points on two circles around its place.
+        for radius in [stickerOutline / 2, stickerOutline] {
+            for step in 0 ..< 32 {
+                let angle = CGFloat(step) / 32 * 2 * .pi
+                context.draw(logo, in: target.offsetBy(dx: cos(angle) * radius * scale, dy: sin(angle) * radius * scale))
+            }
+        }
+        let pixels = data.bindMemory(to: UInt8.self, capacity: width * height * 4)
+        // What is outside it, reached from a corner, which the margin keeps clear.
+        var outside = [Bool](repeating: false, count: width * height)
+        outside[0] = true
+        var pending = [0]
+        while let index = pending.popLast() {
+            let x = index % width
+            let y = index / width
+            for (nextX, nextY) in [(x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)]
+                where (0 ..< width).contains(nextX) && (0 ..< height).contains(nextY) {
+                let next = nextY * width + nextX
+                guard !outside[next], pixels[next * 4 + 3] < 128 else { continue }
+                outside[next] = true
+                pending.append(next)
+            }
+        }
+        // White: smooth at the outer edge, as drawn, and solid everywhere within it.
+        for y in 0 ..< height {
+            for x in 0 ..< width {
+                let isEdge = (max(0, y - 1) ... min(height - 1, y + 1)).contains { nearY in
+                    (max(0, x - 1) ... min(width - 1, x + 1)).contains { outside[nearY * width + $0] }
+                }
+                let index = (y * width + x) * 4
+                let alpha = isEdge ? pixels[index + 3] : 255
+                for channel in 0 ..< 4 { pixels[index + channel] = alpha }
+            }
+        }
+        context.draw(logo, in: target)
         return context.makeImage()
     }
 
