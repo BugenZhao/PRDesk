@@ -34,7 +34,7 @@ extension WebDocument {
         let menu: NSMenu? = switch request {
         case let .login(login): loginMenu?(login)
         case let .reaction(subject): reactionMenu?(subject)
-        case let .file(path, url, viewed, isWhole): fileMenu(path: path, url: url, viewed: viewed, isWhole: isWhole)
+        case let .file(path, url, viewed, isWhole, foldsTests): fileMenu(path: path, url: url, viewed: viewed, isWhole: isWhole, foldsTests: foldsTests)
         case let .link(url): linkMenu(url)
         }
         guard let menu else { return }
@@ -52,13 +52,16 @@ extension WebDocument {
         return menu
     }
 
-    private func fileMenu(path: String, url: String, viewed: Bool?, isWhole: Bool?) -> NSMenu {
+    private func fileMenu(path: String, url: String, viewed: Bool?, isWhole: Bool?, foldsTests: Bool?) -> NSMenu {
         let menu = NSMenu()
         if let viewed, let script = Self.jsonLiteral(path).map({ "PRDesk.toggleViewed(\($0))" }) {
             menu.addItem(ClosureMenuItem("Viewed", state: viewed ? .on : .off) { [weak self] in self?.run(script) })
         }
         if let isWhole, let script = Self.jsonLiteral(path).map({ "PRDesk.toggleWholeFile(\($0))" }) {
             menu.addItem(ClosureMenuItem("Show Whole File", state: isWhole ? .on : .off) { [weak self] in self?.run(script) })
+        }
+        if let foldsTests, let script = Self.jsonLiteral(path).map({ "PRDesk.toggleTests(\($0))" }) {
+            menu.addItem(ClosureMenuItem("Fold Tests", state: foldsTests ? .on : .off) { [weak self] in self?.run(script) })
         }
         if menu.numberOfItems > 0 { menu.addItem(.separator()) }
         menu.addItem(ClosureMenuItem("Copy Path") { Platform.copy(path) })

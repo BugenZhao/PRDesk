@@ -221,6 +221,7 @@ const PRDesk = (() => {
     return {
       path, url: url || "", viewed: viewed ? viewed === "VIEWED" : null,
       whole: isExpandable(element) ? isWholeShown(element) : null,
+      testsFolded: testRunsOf(element).length ? !testRunsOf(element).some(isTestsOpen) : null,
     };
   }
 
@@ -709,6 +710,75 @@ const PRDesk = (() => {
   }
 
   /**
+   * The tests inside a file (`TestCode`), to be folded: its hunks' lines as runs of them, across
+   * the hunks and what is left out between, with the blank lines before one. Each line of a run has
+   * it as `fold`. Only runs with a change in them, as only those take room.
+   */
+  function findTestRuns(hunks) {
+    for (const { lines } of hunks) {
+      for (let i = lines.length - 1; i >= 0; i--) {
+        lines[i].isFolding = lines[i].test || (!lines[i].text.trim() && !!lines[i + 1]?.isFolding);
+      }
+      for (const [from, middle, to] of changeRuns(lines)) partTests(lines, from, middle, to);
+    }
+    const runs = [];
+    let run = null;
+    for (const hunk of hunks) {
+      for (const line of hunk.lines) {
+        if (!line.isFolding) { run = null; continue; }
+        if (!run) runs.push(run = { lines: [], hunks: new Set(), additions: 0, deletions: 0, heading: "" });
+        run.hunks.add(hunk);
+        run.lines.push(line);
+        if (line.test && line.kind === "a") run.additions++;
+        if (line.test && line.kind === "d") run.deletions++;
+      }
+    }
+    // A run that goes on to the end of the diff is in a test item still, as is the file after it.
+    if (run) run.isLast = true;
+    const changed = runs.filter((run) => run.additions + run.deletions);
+    for (const run of changed) {
+      for (const line of run.lines) line.fold = run;
+      run.heading = testHeading(run);
+    }
+    return changed;
+  }
+
+  /**
+   * Changed lines in a row, some of them tests: put so that the tests, old and new, are together,
+   * which leaves the order of either file as it is. Where they can't be, none of them folds.
+   */
+  function partTests(lines, from, middle, to) {
+    const sides = [lines.slice(from, middle), lines.slice(middle, to)];
+    const all = sides.flat();
+    if (from === middle || middle === to || all.every((line) => line.isFolding === all[0].isFolding)) return;
+    const goes = (first) => sides.every((side) => {
+      const turn = side.findIndex((line) => line.isFolding !== first);
+      return turn < 0 || side.slice(turn).every((line) => line.isFolding !== first);
+    });
+    const first = [false, true].find(goes);
+    if (first === undefined) {
+      for (const line of all) line.isFolding = false;
+      return;
+    }
+    const part = (isFolding) => sides.flatMap((side) => side.filter((line) => line.isFolding === isFolding));
+    lines.splice(from, all.length, ...part(first), ...part(!first));
+  }
+
+  /** What a run of tests is in: the item it begins with, else the one its hunk is in. */
+  function testHeading({ lines, hunks }) {
+    const [first, second] = hunks;
+    const begins = lines.find((line) => line.text.trim());
+    if (!begins || /^[\s})\]]/.test(begins.text)) return first.heading;
+    // Only its attribute may be in the first hunk, which is in what comes before.
+    return lines.find((line) => /^[^\s#/})\]]/.test(line.text))?.text ?? second?.heading ?? "";
+  }
+
+  /** As the viewer left it; else folded, unless every file was opened (Expand All). */
+  function isTestsOpen(run) {
+    return run.isOpen ?? files.all === true;
+  }
+
+  /**
    * Highlights each hunk twice, as the old and as the new code, so constructs spanning lines
    * (strings, comments) color the way they read on each side; returns HTML per line, and the
    * lines (by index) that start within a string, and that end in one. It is what shows until the
@@ -937,14 +1007,18 @@ const PRDesk = (() => {
     }
   }
 
-  /** The runs of changed lines, as `[first, first added, end)`; every other line is outside them. */
+  /**
+   * The runs of changed lines, as `[first, first added, end)`; every other line is outside them.
+   * Tests that fold are apart from what is beside them, folded or not.
+   */
   function changeRuns(lines) {
     const runs = [];
     for (let index = 0; index < lines.length;) {
       const from = index;
-      while (lines[index]?.kind === "d") index++;
+      const isOf = (kind) => lines[index]?.kind === kind && lines[index].fold === lines[from].fold;
+      while (isOf("d")) index++;
       const middle = index;
-      while (lines[index]?.kind === "a") index++;
+      while (isOf("a")) index++;
       if (index > from) runs.push([from, middle, index]); else index++;
     }
     return runs;
@@ -1165,17 +1239,40 @@ const PRDesk = (() => {
     return element._hunks ??= file.patch == null ? [] : parsePatch(file.patch, file.testLines);
   }
 
+  /** The runs of tests that fold in a file, if the app has them do so in this one (`FileFolding`). */
+  function testRunsOf(element) {
+    return element._testRuns ??= element._file.foldsTests ? findTestRuns(hunksOf(element)) : [];
+  }
+
   /**
    * The diff's lines as they show: the hunks', and between them the lines brought out of the
    * file (`element._shown`: by gap, how many from its top and from its foot) and a row of kind
    * "g" for the rest of the gap. The gap after the last hunk is as long as the file, unknown
-   * (null) until its text is here.
+   * (null) until its text is here. A run of tests that is folded is such a row too (`tests`), or
+   * in the one of the gap right before it; the gaps within it go with it.
    */
   function composeLines(element) {
     const hunks = hunksOf(element);
-    if (!isExpandable(element)) return hunks.flatMap((hunk) => hunk.lines);
-    const text = element._text;
+    const runs = testRunsOf(element);
     const lines = [];
+    const foldedAt = (line) => (line?.fold && !isTestsOpen(line.fold) ? line.fold : null);
+    const addHunk = (hunk) => {
+      for (const line of hunk.lines) {
+        const tests = foldedAt(line);
+        if (!tests) { lines.push(line); continue; }
+        if (tests.lines[0] !== line) continue;
+        const above = lines[lines.length - 1];
+        // The row of a gap that ends here, not of tests before it.
+        const row = above?.kind === "g" && !above.tests ? above : null;
+        if (row) Object.assign(row, { tests: runs.indexOf(tests), heading: tests.heading });
+        else lines.push({ kind: "g", text: "", hidden: 0, tests: runs.indexOf(tests), heading: tests.heading });
+      }
+    };
+    if (!isExpandable(element)) {
+      hunks.forEach(addHunk);
+      return lines;
+    }
+    const text = element._text;
     const gap = (index, start, end, offset, heading) => {
       const total = end === null ? null : end - start;
       if (total !== null && total <= 0) return;
@@ -1194,18 +1291,29 @@ const PRDesk = (() => {
     };
     hunks.forEach((hunk, index) => {
       const before = hunks[index - 1];
-      gap(index, before ? before.nowEnd : 1, hunk.now, hunk.old - hunk.now, hunk.heading);
-      lines.push(...hunk.lines);
+      const tests = foldedAt(before?.lines.at(-1));
+      if (!tests || tests !== hunk.lines[0]?.fold) gap(index, before ? before.nowEnd : 1, hunk.now, hunk.old - hunk.now, hunk.heading);
+      addHunk(hunk);
     });
     const last = hunks[hunks.length - 1];
+    if (foldedAt(last.lines.at(-1))) return lines;
     // Fewer than three lines after the last change: the file ends there.
     const context = last.lines.length - 1 - last.lines.findLastIndex((line) => line.kind !== "x");
     if (context >= 3) gap(hunks.length, last.nowEnd, text ? text.length + 1 : null, last.oldEnd - last.nowEnd, "");
     return lines;
   }
 
-  /** The row standing for lines left out: ⌄ and ⌃ bring out a few, the count all of them. */
-  function gapRow(line, state) {
+  /**
+   * The row standing for lines left out: ⌄ and ⌃ bring out a few, the count all of them; and for
+   * tests folded, whose changes it counts.
+   */
+  function gapRow(line, runs, state) {
+    const run = runs[line.tests];
+    const heading = `<span class="gap-heading">${escapeHTML(line.heading)}</span></span></div>`;
+    const sizes = run && [run.additions && `+${run.additions}`, run.deletions && `−${run.deletions}`].filter(Boolean).join(" ");
+    const tests = run
+      ? `<button class="gap-all" data-tests="${line.tests}" title="Show the tests">Tests <span class="gap-size">${sizes}</span></button>` : "";
+    if (line.gap === undefined) return `<div class="l g"><span class="gap-body"><span class="gap-steps"></span>${tests}${heading}`;
     const count = line.hidden === null ? "Rest of the file" : `${line.hidden} unchanged line${line.hidden === 1 ? "" : "s"}`;
     const steps = line.hidden === null || line.hidden > expandStep;
     const button = (how, symbol, title) => `<button class="gap-act" data-how="${how}" title="${title}"><i class="sym s-${symbol}"></i></button>`;
@@ -1213,9 +1321,10 @@ const PRDesk = (() => {
       : state === "changed" ? '<span class="gap-note">The file has changed since; refresh to see it</span>' : "";
     return `<div class="l g" data-gap="${line.gap}"><span class="gap-body"><span class="gap-steps">`
       + (steps && !line.isFirst ? button("top", "chevron-down", `Show ${expandStep} more lines from above`) : "")
-      + (steps && !line.isLast ? button("foot", "chevron-up", `Show ${expandStep} more lines from below`) : "")
+      // Before tests folded, only what is after the code above is worth a few lines.
+      + (steps && !line.isLast && (!run || line.isFirst) ? button("foot", "chevron-up", `Show ${expandStep} more lines from below`) : "")
       + `</span><button class="gap-all" data-how="all" title="Show all of them">${count}</button>`
-      + `${note}<span class="gap-heading">${escapeHTML(line.heading)}</span></span></div>`;
+      + note + tests + heading;
   }
 
   /** Builds the diff's rows, anew when something about them changed. */
@@ -1261,7 +1370,7 @@ const PRDesk = (() => {
         const [left, right] = rows[row];
         const line = lines[right ?? left];
         if (line.kind === "g") {
-          parts.push(gapRow(line, element._textState));
+          parts.push(gapRow(line, testRunsOf(element), element._textState));
         } else if (split) {
           parts.push(`<div class="l">${half(left, "o")}${half(right, "w")}</div>`);
         } else {
@@ -1364,7 +1473,7 @@ const PRDesk = (() => {
   function rowOf(element, now) {
     let gap = null;
     for (const row of element.querySelectorAll(".l")) {
-      if (row.dataset.gap !== undefined) { gap = row; continue; }
+      if (row.classList.contains("g")) { gap = row; continue; }
       const number = Number(row.querySelector(".n.w, .n:nth-child(2)").dataset.n);
       if (!number) continue;
       if (number === now) return row;
@@ -1381,7 +1490,7 @@ const PRDesk = (() => {
       if (chunk.getBoundingClientRect().bottom <= top) continue;
       for (const row of chunk.children) {
         const rect = row.getBoundingClientRect();
-        if (rect.bottom <= top || row.dataset.gap !== undefined) continue;
+        if (rect.bottom <= top || row.classList.contains("g")) continue;
         const now = Number(row.querySelector(".n.w, .n:nth-child(2)").dataset.n);
         if (now) return { now, top: rect.top };
       }
@@ -1394,7 +1503,7 @@ const PRDesk = (() => {
     const row = (node?.closest ? node : node?.parentElement)?.closest(".file .l");
     if (!row) return null;
     const file = row.closest(".file");
-    const rows = [...file.querySelectorAll(".l:not([data-gap])")];
+    const rows = [...file.querySelectorAll(".l:not(.g)")];
     const after = rows.slice(Math.max(0, rows.indexOf(row)));
     const line = after.map((row) => Number(row.querySelector(".n.w, .n:nth-child(2)")?.dataset.n)).find(Boolean);
     return { path: file.dataset.path, line: line ?? null };
@@ -1433,6 +1542,26 @@ const PRDesk = (() => {
     showExpanded(element, index);
   }
 
+  /** Shows a run of tests that is folded, from where its row is. */
+  function openTests(element, index) {
+    const run = testRunsOf(element)[index];
+    const row = element.querySelector(`[data-tests="${index}"]`)?.closest(".l");
+    const now = composeLines(element).find((line) => line.tests === index)?.start ?? run.lines.find((line) => line.now)?.now;
+    run.isOpen = true;
+    rebuildDiff(element, row && now ? { now, top: row.getBoundingClientRect().top, isAsked: true } : undefined);
+  }
+
+  /** Folds a file's tests, or shows them all once they are. */
+  function toggleTests(element) {
+    const runs = element ? testRunsOf(element) : [];
+    if (!runs.length) return;
+    const open = !runs.some(isTestsOpen);
+    for (const run of runs) run.isOpen = open;
+    if (open && !isFileExpanded(element)) setFileExpanded(element, true);
+    if (isFileExpanded(element)) rebuildDiff(element);
+    else element._built = false;
+  }
+
   function isWholeShown(element) {
     return isExpandable(element) && !!element._text && !composeLines(element).some((line) => line.kind === "g");
   }
@@ -1443,9 +1572,13 @@ const PRDesk = (() => {
     const show = !isWholeShown(element);
     element._shown.clear();
     if (show) for (let i = 0; i <= hunksOf(element).length; i++) element._shown.set(i, { top: Infinity, foot: 0 });
+    const tests = testRunsOf(element);
+    const hidesTests = tests.some((run) => !isTestsOpen(run));
+    for (const run of tests) run.isOpen = show || undefined;
     if (!isFileExpanded(element)) setFileExpanded(element, true);
+    // The tests are here already, whatever comes of the file's text.
+    if (!show || hidesTests) rebuildDiff(element);
     if (show) showExpanded(element);
-    else rebuildDiff(element);
   }
 
   /** Shows what was asked for, once the file's text is here: the app fetches it, once a file. */
@@ -1523,14 +1656,21 @@ const PRDesk = (() => {
     const split = diffMode === "split" || (diffMode === "auto" && innerWidth >= splitWidth);
     if (split === isSplit) return;
     isSplit = split;
+    remakeRows(files.elements.values());
+  }
+
+  /** Makes files' rows anew: at once on the screen, the rest as they come near it. */
+  function remakeRows(elements) {
     const reading = currentFile();
     const onScreen = [];
-    for (const element of files.elements.values()) {
+    let isReadingIn = false;
+    for (const element of elements) {
       if (!element._built) continue;
       const diff = element.children[1];
       const isOpen = !element.classList.contains("collapsed");
       const rect = element.getBoundingClientRect();
       if (isOpen && element !== reading && rect.bottom > 0 && rect.top < innerHeight) onScreen.push(element);
+      if (isOpen && element === reading) isReadingIn = true;
       if (isOpen && (element === reading || onScreen.includes(element))) continue;
       // The rest is made anew as it comes near the screen.
       if (isOpen) diff.style.minHeight = `${diff.offsetHeight}px`;
@@ -1538,7 +1678,7 @@ const PRDesk = (() => {
       element._built = false;
       if (isOpen) builder.observe(element);
     }
-    if (reading?._built) rebuildDiff(reading);
+    if (isReadingIn) rebuildDiff(reading);
     onScreen.forEach(buildDiff);
   }
 
@@ -1628,12 +1768,17 @@ const PRDesk = (() => {
     });
   }
 
+  /** About how many rows a file's diff has, before it is built. */
+  function lineCount(element) {
+    return testRunsOf(element).reduce((count, run) => count - (isTestsOpen(run) ? 0 : run.lines.length), element._lineCount);
+  }
+
   function applyFileExpansion(element) {
     const open = isFileExpanded(element);
     element.classList.toggle("collapsed", !open);
     if (open && !element._built) {
       // Reserve the diff's height until it is built, so the scroll bar stays honest.
-      element.children[1].style.minHeight = `${element._lineCount * lineHeight}px`;
+      element.children[1].style.minHeight = `${lineCount(element) * lineHeight}px`;
       builder.observe(element);
     }
   }
@@ -1727,7 +1872,7 @@ const PRDesk = (() => {
     }
     const elements = data.files.map((file) => {
       let element = files.elements.get(file.name);
-      if (element && element._file.patch !== file.patch) {
+      if (element && (element._file.patch !== file.patch || element._file.foldsTests !== file.foldsTests)) {
         builder.unobserve(element);
         element = null;
       }
@@ -1825,9 +1970,16 @@ const PRDesk = (() => {
   }
 
   function setAllFiles(open) {
+    const elements = [...files.elements.values()];
+    const openTests = (element) => testRunsOf(element).filter(isTestsOpen).length;
+    const before = elements.map(openTests);
     files.expanded.clear();
     files.all = open;
-    for (const element of files.elements.values()) applyFileExpansion(element);
+    for (const element of elements) {
+      for (const run of testRunsOf(element)) run.isOpen = undefined;
+      applyFileExpansion(element);
+    }
+    remakeRows(elements.filter((element, i) => openTests(element) !== before[i]));
     reportCurrentFile();
   }
 
@@ -1986,6 +2138,18 @@ const PRDesk = (() => {
     return false;
   }
 
+  /** Shows the folded tests a line is in, or in a gap of; false if it is in none. */
+  function openTestsAt(element, { old, number }) {
+    const side = old ? "old" : "now";
+    const run = testRunsOf(element).find((run) => {
+      if (isTestsOpen(run)) return false;
+      const numbers = run.lines.map((line) => line[side]).filter(Boolean);
+      return numbers.length > 0 && number >= numbers[0] && (run.isLast || number <= numbers.at(-1));
+    });
+    if (run) run.isOpen = true;
+    return !!run;
+  }
+
   /** Scrolls to the lines a link named, a few lines above them in sight; false if they aren't shown. */
   function goToLine(element) {
     const linked = element._linked;
@@ -2034,7 +2198,9 @@ const PRDesk = (() => {
       } else {
         markLinked(element);
       }
-      const missing = [from, to ?? from].filter((line) => !rowOfLine(element, line));
+      const isMissing = (line) => !rowOfLine(element, line);
+      if ([from, to ?? from].filter(isMissing).filter((line) => openTestsAt(element, line)).length) buildDiff(element);
+      const missing = [from, to ?? from].filter(isMissing);
       if (hidden && missing.filter((line) => bringOut(element, line)).length) {
         if (element._text) {
           buildDiff(element);
@@ -2215,6 +2381,10 @@ const PRDesk = (() => {
       return;
     }
     const gapButton = event.target.closest(".gap-act, .gap-all");
+    if (gapButton?.dataset.tests) {
+      openTests(gapButton.closest(".file"), Number(gapButton.dataset.tests));
+      return;
+    }
     if (gapButton) {
       expandGap(gapButton.closest(".file"), Number(gapButton.closest(".g").dataset.gap), gapButton.dataset.how);
       return;
@@ -2249,6 +2419,7 @@ const PRDesk = (() => {
     startHighlighter,
     setFileText,
     toggleWholeFile(path) { toggleWholeFile(files.elements.get(path)); },
+    toggleTests(path) { toggleTests(files.elements.get(path)); },
     showWholeFile(path) {
       const file = files.elements.get(path);
       if (!file) return;

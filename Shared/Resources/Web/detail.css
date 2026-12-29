@@ -377,6 +377,8 @@ html[data-platform="phone"] .fhead > :is(.vbox, .file-more)::after { content: ""
 /* Code, which says where one is: darker than the count beside it. */
 .gap-heading { color: var(--label); white-space: pre; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .gap-note { color: -apple-system-orange; }
+/* The changes in tests folded, in the gray tests have in a file's header. */
+.gap-size { color: var(--diff-gray); font-variant-numeric: tabular-nums; }
 .file.loading .l.g { opacity: .5; }
 .whole-act { display: none; }
 html:not([data-platform="phone"]) .file.expandable:not(.collapsed) .whole-act { display: inline-flex; }

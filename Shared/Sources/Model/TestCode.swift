@@ -19,6 +19,8 @@ enum TestCode {
         var deletions = 0
         /// The whole file is a test.
         var isTestFile = false
+        /// Changed lines outside the tests with nothing in them: before a test module added, say.
+        var blankOthers = 0
         /// The patch's lines (split at "\n", hunk headers included) that are test code.
         var lines: [Range<Int>] = []
 
@@ -106,6 +108,7 @@ enum TestCode {
                 if mark == Byte.plus { split.additions += 1 } else if mark == Byte.minus { split.deletions += 1 }
             } else {
                 close(&start, at: index, into: &split)
+                if mark != Byte.space, (code ..< lineEnd).allSatisfy({ Byte.isWhitespace(bytes[$0]) }) { split.blankOthers += 1 }
             }
             if ends { inTest = false }
         }

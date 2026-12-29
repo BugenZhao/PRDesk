@@ -29,6 +29,8 @@ enum FilesDocument {
         var testAdditions: Int?
         var testDeletions: Int?
         var testLines: [[Int]]?
+        /// They are folded (`FileFolding`).
+        var foldsTests: Bool?
     }
 
     /// The page's JSON, with what of the change is tests.
@@ -60,7 +62,8 @@ enum FilesDocument {
                 folded: rendered.changes[index].startsFolded ? true : nil,
                 test: split.isTestFile ? true : nil,
                 testAdditions: inline ? split.additions : nil, testDeletions: inline ? split.deletions : nil,
-                testLines: inline ? split.lines.map { [$0.lowerBound, min($0.upperBound, Int(Int32.max))] } : nil
+                testLines: inline ? split.lines.map { [$0.lowerBound, min($0.upperBound, Int(Int32.max))] } : nil,
+                foldsTests: rendered.changes[index].foldsTests ? true : nil
             )
         }
         let document = Document(key: key, url: pullURL, source: source, files: entries)

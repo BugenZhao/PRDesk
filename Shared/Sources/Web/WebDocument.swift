@@ -23,8 +23,9 @@ final class WebDocument: NSObject {
         case login(String)
         case reaction(subject: String)
         /// `viewed` is the file's "Viewed" mark, nil when the page offers none; `isWhole` whether
-        /// all of the file is shown, nil when the diff leaves nothing of it out.
-        case file(path: String, url: String, viewed: Bool?, isWhole: Bool?)
+        /// all of the file is shown, nil when the diff leaves nothing of it out; `foldsTests` whether
+        /// the tests inside it are folded, nil when it has none that would be.
+        case file(path: String, url: String, viewed: Bool?, isWhole: Bool?, foldsTests: Bool?)
         /// A comment's own link, from the "More" button under it (iOS).
         case link(String)
     }
@@ -314,7 +315,11 @@ extension WebDocument: WKScriptMessageHandler {
         #endif
         case "fileMenu":
             if let path = body["path"] as? String {
-                showMenu(.file(path: path, url: body["url"] as? String ?? "", viewed: body["viewed"] as? Bool, isWhole: body["whole"] as? Bool), at: point, size: size)
+                let menu = MenuRequest.file(
+                    path: path, url: body["url"] as? String ?? "", viewed: body["viewed"] as? Bool,
+                    isWhole: body["whole"] as? Bool, foldsTests: body["testsFolded"] as? Bool
+                )
+                showMenu(menu, at: point, size: size)
             }
         case "fileText":
             if let key = body["key"] as? String, let path = body["path"] as? String { sendFileText(key: key, path: path) }

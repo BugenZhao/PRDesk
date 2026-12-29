@@ -845,8 +845,9 @@ the iPad to read rather than work out again (§9, Badges).
     a review are gone when it is done, and which was the PR's can't be told
   - The diff: files start folded, for an overview of the PR beside the list. In the Mac's focus,
     where the diff is what is read, they start open except what a review seldom reads line by line:
-    tests (unless there is nothing else), generated files (by name: lock files, `_pb2.py`,
-    `.min.js`, …), deleted and merely renamed ones, any of more than 400 changed lines, and those
+    tests (unless there is nothing else), files with nothing but the tests inside them changed,
+    generated files (by name: lock files, `_pb2.py`,
+    `.min.js`, …), deleted and merely renamed ones, any of more than 400 changed lines (without the tests folded in it), and those
     viewed. A file opened or folded by hand stays so in both, and the one being read stays in its
     place, and open, on going from one to the other. File headers stick
     while scrolling; code is colored by its language (see **Colors**); copying leaves out line numbers and +/-, and Copy as
@@ -906,6 +907,16 @@ the iPad to read rather than work out again (§9, Badges).
     file's header (also in its menu) shows the whole file, and the changes alone again. The file's
     text comes from REST `contents/<path>` at the head of the range, once, kept for the run; if the
     diff doesn't agree with it (a push since), the row says so instead
+  - **Tests inside a file** (`mod tests` at the end of a Rust file, mostly) are folded wherever the file
+    is open, if they have changes: a row as those of unchanged lines, `Tests +49 −12` and the item
+    they are in, their count in the tests' gray. What is left out right before them is in the same
+    row, with its own buttons; what is between them, or after them to the file's end, goes with
+    them. Pressed, it shows all of them, from the patch alone. Fold Tests in the file's menu folds them
+    again; Show Whole File shows them and, pressed again, folds them; Expand All shows every file's,
+    Collapse All folds them. A link to a line in them shows them. ⌘F doesn't find what is folded, and Copy as
+    Diff Block leaves it out, as with the lines between changes. Not in a file with nothing else
+    changed, which is as a test file: folded as a whole, and with its tests shown once open. Python
+    tests outside test files aren't told apart
   - **Layout**, in the diff's options: Automatic, Unified, or Side by Side (the old file and the
     new, deletions beside the additions that took their place, always wrapped). Automatic is side
     by side from 1,400 pt of diff. A selection stays in the column it began in. A file added or

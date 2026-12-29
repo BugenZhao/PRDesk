@@ -12,8 +12,12 @@ struct ChangedFile: Identifiable, Hashable, Sendable {
     let isTest: Bool
     let testAdditions: Int
     let testDeletions: Int
+    /// The whole file is a test, or nothing but the tests in it changed.
+    let changesOnlyTests: Bool
     /// The diff starts with it folded (`FileFolding`).
     var startsFolded = false
+    /// The tests in it are folded where the diff shows it (`FileFolding`).
+    var foldsTests = false
 
     var id: String { path }
     var name: String { path.split(separator: "/").last.map(String.init) ?? path }
@@ -29,24 +33,32 @@ struct ChangedFile: Identifiable, Hashable, Sendable {
         isTest = split.isTestFile
         testAdditions = split.additions
         testDeletions = split.deletions
+        let tests = split.additions + split.deletions
+        changesOnlyTests = split.isTestFile || (tests > 0 && additions + deletions - tests == split.blankOthers)
     }
 }
 
 /// Which files a diff starts with folded in the Mac's focus (elsewhere all are): what a review
 /// seldom reads line by line. The rest is open, as on GitHub, whose own limits are near these.
+/// And which have the tests inside them folded, wherever they are open. (In vllm's 243 latest Rust
+/// commits, 530 files had such tests changed, 526 of them in one run of lines, 44% of their diffs.)
 enum FileFolding {
-    /// Changed lines past which a file is folded. (Of the changed files that aren't tests in 22 of
-    /// the desk's PRs, half have 12 or fewer and 98% no more than this.)
+    /// Changed lines past which a file is folded, without the tests folded in it. (Of the changed
+    /// files that aren't tests in 22 of the desk's PRs, half have 12 or fewer and 98% no more than
+    /// this.)
     static let lineLimit = 400
 
     /// Folds tests, generated and deleted files, files only moved, those with no diff to show and
-    /// the very long; not the tests of a PR that is nothing else.
+    /// the very long; not the tests of a PR that is nothing else. A file with nothing but its tests
+    /// changed is folded as a test file is, and shows them once opened.
     static func fold(_ files: [ChangedFile], patches: (Int) -> String?) -> [ChangedFile] {
-        let isOnlyTests = files.allSatisfy { $0.isTest || isGenerated($0.path) }
+        let isOnlyTests = files.allSatisfy { $0.changesOnlyTests || isGenerated($0.path) }
         return files.enumerated().map { index, file in
             var file = file
-            file.startsFolded = (file.isTest && !isOnlyTests) || isGenerated(file.path) || file.status == "removed"
-                || patches(index) == nil || file.additions + file.deletions > lineLimit
+            file.foldsTests = !file.changesOnlyTests && file.testAdditions + file.testDeletions > 0
+            let shown = file.foldsTests ? file.productionAdditions + file.productionDeletions : file.additions + file.deletions
+            file.startsFolded = (file.changesOnlyTests && !isOnlyTests) || isGenerated(file.path) || file.status == "removed"
+                || patches(index) == nil || shown > lineLimit
             return file
         }
     }
