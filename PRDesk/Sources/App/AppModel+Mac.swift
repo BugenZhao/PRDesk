@@ -64,7 +64,9 @@ extension AppModel {
                 if target == nil { target = await placeInDiff?(item) }
                 if target == nil { target = item.headCommit.map { CodePlace(commit: $0) } }
                 guard let target else { return }
-                try await withActivity("#\(item.number) → Zed") { try await worktree.show(target, repo: item.repo) }
+                try await withActivity("#\(item.number) → Zed") { step in
+                    try await worktree.show(target, repo: item.repo, step: step)
+                }
             } catch {
                 logger.error("Opening in Zed failed: \(error.localizedDescription, privacy: .public)")
                 zedError = error.localizedDescription

@@ -16,7 +16,8 @@ struct WriteStatus: View {
                 capsule(activity).transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(.snappy(duration: 0.25), value: model.activity)
+        .animation(.snappy(duration: 0.25), value: model.activity?.id)
+        .animation(.snappy(duration: 0.25), value: model.activity?.isDone)
         .animation(.snappy(duration: 0.25), value: isShown)
         .allowsHitTesting(false)
         .onChange(of: model.writesDone) {
@@ -43,9 +44,8 @@ struct WriteStatus: View {
                 }
             }
             .frame(width: 20, height: 20)
-            Text(activity.text)
+            ActivityText(activity: activity)
                 .font(.subheadline.weight(.medium))
-                .monospacedDigit()
                 .lineLimit(1)
                 .truncationMode(.middle)
         }

@@ -296,7 +296,9 @@ private struct StatusBar: View {
                     }
                 }
                 .layoutPriority(-1)
-                .animation(.easeInOut(duration: 0.25), value: model.activity)
+                // Not the steps and seconds of one, which would fade at each change.
+                .animation(.easeInOut(duration: 0.25), value: model.activity?.id)
+                .animation(.easeInOut(duration: 0.25), value: model.activity?.isDone)
                 Spacer(minLength: 12)
                 Text([model.viewer, model.mode == .parity ? "\(Parity.repo) → \(SyncEngine.repo)" : SyncEngine.repo].compactMap(\.self).joined(separator: " · "))
                 Text("·")
@@ -338,7 +340,7 @@ private struct ActivityLine: View {
             }
             .frame(width: 12)
             // Dimmed by opacity rather than .secondary: hierarchical styles switch without animating.
-            Text(activity.text)
+            ActivityText(activity: activity)
                 .foregroundStyle(.primary)
                 .opacity(activity.isDone ? 0.6 : 1)
                 .truncationMode(.tail)

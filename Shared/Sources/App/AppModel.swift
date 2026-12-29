@@ -416,7 +416,24 @@ final class AppModel {
     struct Activity: Equatable {
         let id: UUID
         var text: String
-        var isDone = false
+        /// The step it is at, for work of several: "Fetching from GitHub 45%".
+        var step: String?
+        let startedAt = Date.now
+        var finishedAt: Date?
+
+        var isDone: Bool { finishedAt != nil }
+
+        /// The step, once a second has gone by: quick work is over before one could be read.
+        func stepShown(at date: Date) -> String? {
+            !isDone && date.timeIntervalSince(startedAt) > 0.9 ? step : nil
+        }
+
+        /// How long it has taken, in whole seconds; nil up to three, which most writes stay within.
+        func secondsShown(at date: Date) -> Int? {
+            let seconds = (finishedAt ?? date).timeIntervalSince(startedAt)
+            // Rounded: a tick of the clock can come out a hair under its whole second.
+            return seconds > 2.9 ? Int(seconds.rounded()) : nil
+        }
     }
 
     private(set) var activity: Activity?
@@ -428,17 +445,29 @@ final class AppModel {
     /// Runs `work` while the status bar shows `text`, then shows it done (unless a newer write
     /// took the status bar meanwhile).
     func withActivity<T>(_ text: String, _ work: () async throws -> T) async rethrows -> T {
+        try await withActivity(text) { _ in try await work() }
+    }
+
+    /// The same for work of several steps, which says each as it comes to it, from any thread.
+    func withActivity<T>(_ text: String, _ work: (_ step: @escaping @Sendable (String) -> Void) async throws -> T) async rethrows -> T {
         let id = UUID()
         activity = Activity(id: id, text: text)
         do {
-            let result = try await work()
+            let result = try await work { step in
+                // The main queue keeps them in order, which a task for each might not.
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        if self.activity?.id == id { self.activity?.step = step }
+                    }
+                }
+            }
             #if DEBUG
                 // A dry run is over at once; about as long as GitHub takes shows what there is to see.
                 if UserDefaults.standard.bool(forKey: "PRDeskDryRunWrites") { try? await Task.sleep(for: .seconds(1.2)) }
             #endif
             writesDone += 1
             if activity?.id == id {
-                activity?.isDone = true
+                activity?.finishedAt = .now
                 Task {
                     try? await Task.sleep(for: .seconds(3))
                     if activity?.id == id { activity = nil }

@@ -405,12 +405,15 @@ parity, so they are on the Dashboard, in a group of their own.
 ```
 
 The left of the status bar normally shows shortcut hints; while a write is in flight it shows that
-write instead (a spinner plus e.g. `#63887 → Desk`, `🔥 #63887 → Richard Loop`,
-`Approve #63887`), then a checkmark for 3 seconds when done before going back; on failure it goes
-straight back, and the error still shows in an alert. This covers every write to GitHub the viewer
-makes: board Status / Priority / Pin, sends to Grok Bots, comments / reviews, reactions, Close,
-Rename, Ready / Draft and Park / Resume, a file's Viewed, and marking read what has a notification
-(not the read that comes of opening an item); with several at once, the newest shows.
+write instead (a spinner plus e.g. `#63887 → Desk`, `🔥 #63887 → Richard Loop`, `Approve #63887`),
+then a checkmark for 3 seconds when done before going back; on failure it goes straight back, and
+the error still shows in an alert. One that takes over 3 seconds also says for how long it has been
+going (`#63887 → Zed 12 s`), and how long it took once done. Open in Zed, the one of several steps,
+says after a second which it is at, with git's percentage where there is one (`Fetching from GitHub
+45%`; §6). This covers every write to GitHub the viewer makes: board Status / Priority / Pin, sends
+to Grok Bots, comments / reviews, reactions, Close, Rename, Ready / Draft and Park / Resume, a
+file's Viewed, and marking read what has a notification (not the read that comes of opening an
+item); with several at once, the newest shows.
 
 After a relaunch the window comes back as it was: Dashboard / Parity / Inbox, the selected item (only
 selected, not opened: not marked read and not added to Recently viewed), and whether the detail
@@ -838,8 +841,10 @@ the iPad to read rather than work out again (§9, Badges).
     GitHub only if it isn't there (the connection, most of the wait, is kept for an hour after its last
     use, or until the app quits, and made again if it has died), then has Zed open the worktree and the file at the line: the one
     right-clicked or selected, else the first in sight of the current file; from the conversation or the list
-    the worktree alone, as for a file the change deletes. One PR at a time; the status bar says so
-    meanwhile, and a failure is an alert, with Zed not opened, as it would show another PR's code. A
+    the worktree alone, as for a file the change deletes. One PR at a time; the status bar says
+    the step meanwhile (connecting, or making a lost connection again; checking the worktree; fetching;
+    switching files; opening in Zed, whose own connecting after that isn't seen), and a failure is an
+    alert that names the step, with Zed not opened, as it would show another PR's code. A
     worktree on a branch is refused (it is one worked in), and files changed by hand are never
     overwritten. The app doesn't make the worktree, nor look for the one an agent's session had: those for
     a review are gone when it is done, and which was the PR's can't be told
@@ -1287,7 +1292,7 @@ A pull request's Conversation and Changes are pages side by side: a swipe turns 
 tabs, and each keeps its own place. Changes loads when first shown or swiped towards.
 
 A write (§4's status bar lists them) says how it goes in a capsule of glass over the pane's foot,
-above the bar there, in the Mac status bar's words: a spinner, then a green
+above the bar there, in the Mac status bar's words (its seconds too): a spinner, then a green
 check for three seconds; a failure takes it away and is an alert. Touches go through it. Not while
 the list floats over the pane, whose own button says it. Wherever it was made, a write that goes
 through and one that fails are also felt, on an iPhone (an iPad has nothing to feel them by).
