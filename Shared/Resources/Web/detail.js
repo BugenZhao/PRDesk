@@ -1416,6 +1416,10 @@ const PRDesk = (() => {
     holdingPlace(() => {
       buildDiff(element);
       const row = place && (isInside || place.isAsked) ? rowOf(element, place.now) : null;
+      // What is read is laid out at once, not once it is seen to be near (`nearby`): with nothing of it
+      // laid out, WebKit held the place by a file further down, and wrapped lines pushed this one away.
+      const chunk = row?.parentElement ?? element.querySelector(".chunk");
+      for (const near of [chunk, chunk?.nextElementSibling]) near?.classList.add("near");
       if (row) scrollBy(0, row.getBoundingClientRect().top - place.top);
     });
   }
