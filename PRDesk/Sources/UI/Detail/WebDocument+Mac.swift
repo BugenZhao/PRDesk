@@ -324,7 +324,8 @@ final class WebDocumentContainer: NSView, @MainActor NSTextFinderBarContainer {
         arrange()
     }
 
-    /// The find bar across the top, the page below it.
+    /// The find bar across the top, the page below it, while it is here: the pane's container is laid
+    /// out under the focus too, and gave the page, in the focus's by then, the pane's size.
     private func arrange() {
         var top: CGFloat = 0
         if findBarShown, let findBarView {
@@ -332,8 +333,9 @@ final class WebDocumentContainer: NSView, @MainActor NSTextFinderBarContainer {
             let frame = NSRect(x: 0, y: 0, width: bounds.width, height: top)
             if findBarView.frame != frame { findBarView.frame = frame }
         }
+        guard let webView, webView.superview === self else { return }
         let frame = NSRect(x: 0, y: top, width: bounds.width, height: max(0, bounds.height - top))
-        if webView?.frame != frame { webView?.frame = frame }
+        if webView.frame != frame { webView.frame = frame }
     }
 }
 

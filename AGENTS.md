@@ -580,6 +580,9 @@ are used off the main actor); no glass on content (cards, chips, rows).
   saying otherwise in the same change isn't asked. A hidden view still takes key equivalents:
   under the focus the pane's composer took ⌘↩ and sent its own old text (`isUnderFocus` takes it
   out as the focus begins). Try a key that sends with different text in the two.
+  It is still laid out, too, now and then after the focus has the pages: a container sets the frame of
+  a web view only while it is its superview (the page was left as wide as the pane in the focus, the
+  outline over it, at some of the entries after the first).
 - Mentions (`MentionCompletion`) are drawn by us in the text view of the `TextEditor`: the system's
   inline predictions take no words from an app. The Mac's text view has ⇥ and the arrows before
   `onKeyPress`, so a local event monitor takes them while a name shows. On iOS a name taken by the
